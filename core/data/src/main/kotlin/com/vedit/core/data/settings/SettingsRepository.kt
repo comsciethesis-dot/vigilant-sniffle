@@ -23,14 +23,30 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun current(): AppSettings = settings.first()
 
-    suspend fun setDefaultAspect(a: AspectRatio) = store.edit { it[ASPECT_W] = a.width; it[ASPECT_H] = a.height }
-    suspend fun setDefaultShortSide(s: Int) = store.edit { it[SHORT_SIDE] = s }
-    suspend fun setDefaultFrameRate(f: FrameRate) = store.edit { it[FPS_NUM] = f.numerator; it[FPS_DEN] = f.denominator }
-    suspend fun setAutosaveInterval(sec: Int) = store.edit { it[AUTOSAVE] = sec }
-    suspend fun setBackupCount(n: Int) = store.edit { it[BACKUPS] = n.coerceIn(AppSettings.BACKUP_COUNT_RANGE) }
-    suspend fun setTheme(t: ThemeMode) = store.edit { it[THEME] = t.name }
-    suspend fun setProjectSort(s: ProjectSort) = store.edit { it[SORT] = s.name }
-    suspend fun setBackupMirrorUri(uri: String?) = store.edit { if (uri == null) it.remove(MIRROR) else it[MIRROR] = uri }
+    suspend fun setDefaultAspect(a: AspectRatio) {
+        store.edit { it[ASPECT_W] = a.width; it[ASPECT_H] = a.height }
+    }
+    suspend fun setDefaultShortSide(s: Int) {
+        store.edit { it[SHORT_SIDE] = s }
+    }
+    suspend fun setDefaultFrameRate(f: FrameRate) {
+        store.edit { it[FPS_NUM] = f.numerator; it[FPS_DEN] = f.denominator }
+    }
+    suspend fun setAutosaveInterval(sec: Int) {
+        store.edit { it[AUTOSAVE] = sec }
+    }
+    suspend fun setBackupCount(n: Int) {
+        store.edit { it[BACKUPS] = n.coerceIn(AppSettings.BACKUP_COUNT_RANGE) }
+    }
+    suspend fun setTheme(t: ThemeMode) {
+        store.edit { it[THEME] = t.name }
+    }
+    suspend fun setProjectSort(s: ProjectSort) {
+        store.edit { it[SORT] = s.name }
+    }
+    suspend fun setBackupMirrorUri(uri: String?) {
+        store.edit { if (uri == null) it.remove(MIRROR) else it[MIRROR] = uri }
+    }
 
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()

@@ -1,0 +1,168 @@
+package com.vedit.feature.projects
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vedit.core.data.ProjectIndexing
+import com.vedit.core.data.ProjectRepository
+import com.vedit.core.data.ProjectSessionManager
+import com.vedit.core.data.ProjectSort
+import com.vedit.core.data.RecoveryOffer
+import com.vedit.core.data.RecoveryRepository
+import com.vedit.core.data.db.ProjectEntity
+import com.vedit.core.data.settings.AppSettings
+import com.vedit.core.data.settings.SettingsRepository
+import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.VLog
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+/** Folder filter on the projects screen (PRJ-18). */
+sealed interface FolderFilter {
+    data object All : FolderFilter
+    data object None : FolderFilter
+    data class Named(val name: String) : FolderFilter
+}
+
+data class ProjectsUiState(
+    val loading: Boolean = true,
+    val query: String = "",
+    val sort: ProjectSort = ProjectSort.LAST_OPENED,
+    val folderFilter: FolderFilter = FolderFilter.All,
+    val folders: List<String> = emptyList(),
+    val projects: List<ProjectEntity> = emptyList(),
+    val recent: List<ProjectEntity> = emptyList(),
+    val settings: AppSettings = AppSettings(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class ProjectsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: ProjectRepository,
+    private val sessions: ProjectSessionManager,
+    private val settingsRepository: SettingsRepository,
+    recovery: RecoveryRepository,
+) : ViewModel() {
+    private val recoveryRepository = recovery
+    private val query = MutableStateFlow("")
+    private val folderFilter = MutableStateFlow<FolderFilter>(FolderFilter.All)
+    private val _busy = MutableStateFlow<String?>(null)
+    val busy: StateFlow<String?> = _busy.asStateFlow()
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _openProject = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val openProject: SharedFlow<String> = _openProject
+
+    val recoveryOffers: StateFlow<List<RecoveryOffer>> = recovery.offers
+
+    val state: StateFlow<ProjectsUiState> = combine(
+        query.flatMapLatest { repository.search(it) },
+        repository.folders(),
+        settingsRepository.settings,
+        query,
+        folderFilter,
+    ) { rows, folders, settings, q, folder ->
+        val filtered = rows.filter {
+            when (folder) {
+                FolderFilter.All -> true
+                FolderFilter.None -> it.folder == null
+                is FolderFilter.Named -> it.folder == folder.name
+            }
+        }
+        ProjectsUiState(
+            loading = false,
+            query = q,
+            sort = settings.projectSort,
+            folderFilter = folder,
+            folders = folders,
+            projects = ProjectIndexing.sort(filtered, settings.projectSort),
+            recent = if (q.isBlank() && folder == FolderFilter.All) ProjectIndexing.recent(rows) else emptyList(),
+            settings = settings,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectsUiState())
+
+    fun setQuery(q: String) { query.value = q }
+    fun setFolderFilter(f: FolderFilter) { folderFilter.value = f }
+    fun setSort(s: ProjectSort) = viewModelScope.launch { settingsRepository.setProjectSort(s) }
+    fun dismissMessage() { _message.value = null }
+
+    fun thumbnail(p: ProjectEntity): File? = p.thumbnailMediaId?.let { repository.thumbnailFile(p.id, it) }
+
+    fun create(name: String, settings: ProjectSettings, folder: String?) = run("Creating project…") {
+        val m = repository.create(name, settings, folder)
+        _openProject.tryEmit(m.id)
+    }
+
+    fun rename(p: ProjectEntity, name: String) = run("Renaming…") { repository.rename(p.id, name) }
+
+    fun duplicate(p: ProjectEntity, name: String) = run("Duplicating…") {
+        repository.duplicate(p.id, name)
+        _message.value = "Created \"$name\"."
+    }
+
+    fun delete(p: ProjectEntity) = run("Deleting…") {
+        sessions.discard(p.id)
+        repository.delete(p.id)
+        _message.value = "Deleted \"${p.name}\". Your media files were not touched."
+    }
+
+    fun setFolder(p: ProjectEntity, folder: String?) = run("Moving…") { repository.setFolder(p.id, folder) }
+
+    fun exportVedit(p: ProjectEntity, target: Uri) = run("Exporting \"${p.name}\"…") {
+        val out = context.contentResolver.openOutputStream(target, "wt") ?: error("The chosen location cannot be written.")
+        out.use { repository.exportVedit(p.id, it) }
+        _message.value = "Exported \"${p.name}\" as a .vedit file (project and thumbnails; media files are not included)."
+    }
+
+    fun importVedit(source: Uri) = run("Importing project…") {
+        val input = context.contentResolver.openInputStream(source) ?: error("The chosen file cannot be read.")
+        val result = input.use { repository.importVedit(it) }
+        _message.value = if (result.importedAsCopy) {
+            "This project already exists, so it was imported as a copy: \"${result.manifest.name}\"."
+        } else {
+            "Imported \"${result.manifest.name}\"."
+        }
+    }
+
+    fun openRecovery(offer: RecoveryOffer) {
+        recoveryRepository.dismiss(offer.projectId)
+        _openProject.tryEmit(offer.projectId)
+    }
+
+    fun dismissRecovery(offer: RecoveryOffer) = recoveryRepository.dismiss(offer.projectId)
+
+    /** Runs a project operation with progress, after saving and closing any open project. */
+    private fun run(label: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            _busy.value = label
+            try {
+                sessions.close()
+                block()
+            } catch (e: Exception) {
+                VLog.e(TAG, "$label failed", e)
+                _message.value = e.message ?: e.javaClass.simpleName
+            } finally {
+                _busy.value = null
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "ProjectsVM"
+    }
+}
