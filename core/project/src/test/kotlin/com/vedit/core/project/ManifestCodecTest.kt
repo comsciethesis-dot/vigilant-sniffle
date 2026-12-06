@@ -1,0 +1,107 @@
+package com.vedit.core.project
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class ManifestCodecTest {
+    private val codec = ManifestCodec()
+    private val manifest = ProjectManifest(
+        id = "abc", name = "Trip", createdAtMs = 1, modifiedAtMs = 2, lastOpenedAtMs = 3, folder = "Travel",
+        settings = sampleSettings, media = listOf(sampleMedia(1), sampleMedia(2)),
+    )
+
+    @Test fun roundTripIsExact() {
+        val text = codec.encode(manifest)
+        val decoded = codec.decode(text)
+        assertEquals(manifest, decoded)
+        assertEquals(text, codec.encode(decoded))
+        assertTrue(text.contains("\"schemaVersion\": 1"))
+    }
+
+    @Test fun newerSchemaIsRefusedWithClearMessage() {
+        val text = codec.encode(manifest).replace("\"schemaVersion\": 1", "\"schemaVersion\": 7")
+        try {
+            codec.decode(text)
+            fail("expected refusal")
+        } catch (e: ManifestException.NewerVersion) {
+            assertEquals(7, e.found)
+            assertEquals(1, e.supported)
+            assertTrue(e.message!!.contains("newer version of VEDIT Studio"))
+            assertTrue(e.message!!.contains("project format 7"))
+        }
+    }
+
+    @Test(expected = ManifestException.Corrupt::class)
+    fun missingVersionIsCorrupt() {
+        codec.decode("""{"id":"x"}""")
+    }
+
+    @Test fun truncatedJsonIsCorrupt() {
+        val text = codec.encode(manifest)
+        try {
+            codec.decode(text.substring(0, text.length / 2))
+            fail()
+        } catch (e: ManifestException.Corrupt) {
+            assertTrue(e.message!!.startsWith("The project file is damaged"))
+        }
+    }
+
+    @Test(expected = ManifestException.Corrupt::class)
+    fun emptyFileIsCorrupt() {
+        codec.decode("")
+    }
+
+    @Test(expected = ManifestException.Corrupt::class)
+    fun unknownFieldsAreRejected() {
+        codec.decode(codec.encode(manifest).replaceFirst("{", "{\"bogus\": 1,"))
+    }
+
+    // Migration framework, exercised with two synthetic steps on top of format 1.
+    private fun rename(obj: JsonObject, from: String, to: String, version: Int, transform: (String) -> String = { it }) =
+        JsonObject(
+            obj.entries.associate { (k, v) ->
+                if (k == from) to to JsonPrimitive(transform((v as JsonPrimitive).content)) else k to v
+            } + ("schemaVersion" to JsonPrimitive(version)),
+        )
+
+    @Test fun migrationStepsRunInOrder() {
+        val steps = listOf(
+            Migration(1) { rename(it, "name", "projectTitle", 2) },
+            Migration(2) { rename(it, "projectTitle", "name", 3) { t -> t.uppercase() } },
+        )
+        val decoded = ManifestCodec(steps, currentVersion = 3).decode(codec.encode(manifest))
+        assertEquals("TRIP", decoded.name)
+        assertEquals(3, decoded.schemaVersion)
+        assertEquals(manifest.media, decoded.media)
+    }
+
+    @Test fun missingStepFails() {
+        val withGap = ManifestCodec(emptyList(), currentVersion = 2)
+        try {
+            withGap.decode(codec.encode(manifest))
+            fail()
+        } catch (e: ManifestException.MigrationFailed) {
+            assertEquals(1, e.fromVersion)
+        }
+    }
+
+    @Test fun stepThatForgetsVersionFails() {
+        val bad = ManifestCodec(listOf(Migration(1) { it }), currentVersion = 2)
+        try {
+            bad.decode(codec.encode(manifest))
+            fail()
+        } catch (e: ManifestException.MigrationFailed) {
+            assertTrue(e.message!!.contains("expected 2"))
+        }
+    }
+
+    @Test fun realMigrationListIsContiguous() {
+        val froms = Migrations.ALL.map { it.fromVersion }
+        assertEquals((1 until ManifestCodec.CURRENT_SCHEMA_VERSION).toList(), froms)
+    }
+}
+

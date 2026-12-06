@@ -1,0 +1,72 @@
+package com.vedit.studio
+
+import android.app.Application
+import com.vedit.core.data.BackupMirror
+import com.vedit.core.data.ProjectRepository
+import com.vedit.core.data.RecoveryRepository
+import com.vedit.core.data.di.ApplicationScope
+import com.vedit.core.data.log.FileLogSink
+import com.vedit.core.data.settings.SettingsRepository
+import com.vedit.core.model.VLog
+import com.vedit.core.project.BackupManager
+import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltAndroidApp
+class VeditApplication : Application() {
+    @Inject lateinit var logSink: FileLogSink
+    @Inject lateinit var recovery: RecoveryRepository
+    @Inject lateinit var projects: ProjectRepository
+    @Inject lateinit var backups: BackupManager
+    @Inject lateinit var mirror: BackupMirror
+    @Inject lateinit var settings: SettingsRepository
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    private val _startupDone = MutableStateFlow(false)
+    /** True once crash detection and the index rebuild have run; the UI waits for this. */
+    val startupDone: StateFlow<Boolean> = _startupDone.asStateFlow()
+
+    override fun onCreate() {
+        super.onCreate()
+        VLog.install(logSink)
+        installCrashLogger()
+        VLog.i(TAG, "Start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        mirror.install(backups)
+        appScope.launch {
+            try {
+                // Order matters: read the unclean-shutdown markers before anything can open a project.
+                recovery.detectAtLaunch()
+                // The Room index is derived data; keep it in step with the manifests on disk (PRJ-17).
+                projects.rebuildIndex()
+            } catch (e: Exception) {
+                VLog.e(TAG, "Startup tasks failed", e)
+            } finally {
+                _startupDone.value = true
+            }
+        }
+        appScope.launch {
+            // When the owner changes the backup count, trim existing backups to it.
+            settings.settings.map { it.backupCount }.distinctUntilChanged().drop(1).collect { projects.applyBackupCount(it) }
+        }
+    }
+
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            VLog.e(TAG, "Uncaught exception on ${thread.name}", error)
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private companion object {
+        const val TAG = "App"
+    }
+}
