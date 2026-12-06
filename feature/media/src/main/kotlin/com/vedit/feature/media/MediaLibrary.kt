@@ -1,0 +1,173 @@
+package com.vedit.feature.media
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.vedit.core.data.ProjectRepository
+import com.vedit.core.data.ProjectSession
+import com.vedit.core.data.di.IoDispatcher
+import com.vedit.core.model.FingerprintMismatch
+import com.vedit.core.model.Formatting
+import com.vedit.core.model.MediaItem
+import com.vedit.core.model.VLog
+import com.vedit.engine.media.MediaProber
+import com.vedit.engine.media.ProbeResult
+import com.vedit.engine.media.ThumbnailGenerator
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class ImportFailure(val name: String, val reason: String)
+data class ImportDuplicate(val name: String, val existingName: String)
+data class ImportReport(
+    val added: List<MediaItem>,
+    val duplicates: List<ImportDuplicate>,
+    val failures: List<ImportFailure>,
+)
+
+sealed interface RelinkCheck {
+    data class Match(val candidate: Uri, val probe: ProbeResult.Supported) : RelinkCheck
+    data class Mismatch(val candidate: Uri, val probe: ProbeResult.Supported, val differences: List<String>) : RelinkCheck
+    data class Unusable(val reason: String) : RelinkCheck
+}
+
+/**
+ * Media operations on the open project (MED-01, 04, 05, 08, 09, 10, 11). Files are only ever read:
+ * nothing here writes to, moves or deletes an imported file.
+ */
+@Singleton
+class MediaLibrary @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: ProjectRepository,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) {
+    private val resolver = context.contentResolver
+    private val prober = MediaProber(resolver)
+    private val thumbnails = ThumbnailGenerator(resolver)
+
+    /** Imports [uris] into [session], skipping duplicates. [onProgress] gets (index, total, name). */
+    suspend fun import(
+        session: ProjectSession,
+        uris: List<Uri>,
+        binId: String?,
+        onProgress: (Int, Int, String) -> Unit,
+    ): ImportReport = withContext(io) {
+        val added = mutableListOf<MediaItem>()
+        val duplicates = mutableListOf<ImportDuplicate>()
+        val failures = mutableListOf<ImportFailure>()
+        uris.forEachIndexed { index, uri ->
+            onProgress(index, uris.size, uri.lastPathSegment.orEmpty())
+            val existing = session.manifest.value.media + added
+            existing.firstOrNull { it.uri == uri.toString() }?.let {
+                duplicates += ImportDuplicate(it.displayName, it.displayName)
+                return@forEachIndexed
+            }
+            when (val probe = prober.probe(uri)) {
+                is ProbeResult.Unsupported -> failures += ImportFailure(probe.displayName, probe.reason)
+                is ProbeResult.Supported -> {
+                    val dup = existing.firstOrNull { it.fingerprint.matches(probe.fingerprint) }
+                    if (dup != null) {
+                        duplicates += ImportDuplicate(probe.displayName, dup.displayName)
+                        return@forEachIndexed
+                    }
+                    try {
+                        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (e: SecurityException) {
+                        failures += ImportFailure(probe.displayName, "Android did not grant lasting access to this file, so the project could not reopen it later (${e.message}).")
+                        return@forEachIndexed
+                    }
+                    val item = MediaItem(
+                        id = UUID.randomUUID().toString(),
+                        uri = uri.toString(),
+                        displayName = probe.displayName,
+                        type = probe.type,
+                        metadata = probe.metadata,
+                        fingerprint = probe.fingerprint,
+                        importedAtMs = System.currentTimeMillis(),
+                        binId = binId,
+                    )
+                    makeThumbnail(session.id, item)
+                    added += item
+                    session.update { m -> m.copy(media = m.media + item) }
+                    VLog.i(TAG, "Imported ${item.type} ${item.metadata.container} into ${session.id}")
+                }
+            }
+        }
+        onProgress(uris.size, uris.size, "")
+        failures.forEach { VLog.w(TAG, "Import refused: ${it.name}: ${it.reason}") }
+        ImportReport(added, duplicates, failures)
+    }
+
+    /** Ids of media whose files cannot be opened now, with the reason (MED-09). */
+    suspend fun findMissing(items: List<MediaItem>): Map<String, String> = withContext(io) {
+        items.mapNotNull { item ->
+            val reason: String? = try {
+                val pfd = resolver.openFileDescriptor(Uri.parse(item.uri), "r")
+                if (pfd == null) "The file could not be opened." else { pfd.close(); null }
+            } catch (e: SecurityException) {
+                "Access to the file was revoked."
+            } catch (e: Exception) {
+                e.message ?: "The file could not be found."
+            }
+            reason?.let { item.id to it }
+        }.toMap()
+    }
+
+    /** Creates thumbnails that are missing on disk for available items. Returns how many were made. */
+    suspend fun ensureThumbnails(projectId: String, items: List<MediaItem>, missing: Set<String>): Int = withContext(io) {
+        items.filter { it.id !in missing && !repository.thumbnailFile(projectId, it.id).isFile }
+            .count { makeThumbnail(projectId, it) }
+    }
+
+    /** Compares the file at [candidate] with [item]'s fingerprint (MED-10). */
+    suspend fun checkRelink(item: MediaItem, candidate: Uri): RelinkCheck = withContext(io) {
+        when (val probe = prober.probe(candidate)) {
+            is ProbeResult.Unsupported -> RelinkCheck.Unusable(probe.reason)
+            is ProbeResult.Supported -> {
+                val diffs = item.fingerprint.mismatches(probe.fingerprint).map { describe(it) }.toMutableList()
+                if (probe.type != item.type) diffs.add(0, "It is ${probe.type.name.lowercase()}, but the missing file was ${item.type.name.lowercase()}.")
+                if (diffs.isEmpty()) RelinkCheck.Match(candidate, probe) else RelinkCheck.Mismatch(candidate, probe, diffs)
+            }
+        }
+    }
+
+    /** Points [item] at [candidate]. With a mismatch, the new file's metadata and fingerprint are recorded. */
+    suspend fun applyRelink(session: ProjectSession, item: MediaItem, candidate: Uri, probe: ProbeResult.Supported): Result<Unit> =
+        withContext(io) {
+            try {
+                resolver.takePersistableUriPermission(candidate, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                return@withContext Result.failure(IllegalStateException("Android did not grant lasting access to the chosen file (${e.message})."))
+            }
+            val updated = item.copy(
+                uri = candidate.toString(), type = probe.type, metadata = probe.metadata, fingerprint = probe.fingerprint,
+            )
+            session.update { m -> m.copy(media = m.media.map { if (it.id == item.id) updated else it }) }
+            repository.thumbnailFile(session.id, item.id).delete()
+            makeThumbnail(session.id, updated)
+            VLog.i(TAG, "Relinked media ${item.id} in ${session.id}")
+            Result.success(Unit)
+        }
+
+    /** Removes [item] from the project (MED-11). The file itself is untouched. */
+    suspend fun remove(session: ProjectSession, item: MediaItem) = withContext(io) {
+        session.update { m -> m.copy(media = m.media.filterNot { it.id == item.id }) }
+        repository.thumbnailFile(session.id, item.id).delete()
+    }
+
+    private fun makeThumbnail(projectId: String, item: MediaItem): Boolean =
+        thumbnails.generate(Uri.parse(item.uri), item.type, item.metadata.durationUs, repository.thumbnailFile(projectId, item.id))
+
+    private fun describe(m: FingerprintMismatch): String = when (m) {
+        is FingerprintMismatch.Size -> "Size differs: expected ${Formatting.bytes(m.expected)}, this file is ${Formatting.bytes(m.actual)}."
+        is FingerprintMismatch.Duration -> "Duration differs: expected ${m.expectedUs?.let(Formatting::durationUs) ?: "none"}, this file is ${m.actualUs?.let(Formatting::durationUs) ?: "none"}."
+        FingerprintMismatch.Content -> "Content differs: the start or end of the file is not the same."
+    }
+
+    private companion object {
+        const val TAG = "MediaLibrary"
+    }
+}

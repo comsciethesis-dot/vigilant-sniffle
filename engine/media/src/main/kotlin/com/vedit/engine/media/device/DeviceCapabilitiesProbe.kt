@@ -100,7 +100,7 @@ class DeviceCapabilitiesProbe(private val context: Context) {
             widthPx = mode.physicalWidth,
             heightPx = mode.physicalHeight,
             refreshRateHz = mode.refreshRate,
-            hdrTypes = d.hdrCapabilities?.supportedHdrTypes?.map { hdrName(it) }.orEmpty(),
+            hdrTypes = mode.supportedHdrTypes.map { hdrName(it) },
         )
     } catch (_: Exception) {
         null
