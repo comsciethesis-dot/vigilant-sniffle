@@ -43,3 +43,6 @@ The instrumented test uses `file://` URIs, which can't take persistable permissi
 
 ### 2026-12-06 — CI test results in the release notes
 The `debug-latest` release notes include the unit and instrumented test totals, so the owner can read them on the phone without opening Actions logs. CI uses the SDK manager preinstalled on the runner, because `android-actions/setup-android@v3` failed trying to install the removed `tools` package.
+
+### 2026-12-06 — Instrumented tests run only by hand in CI
+At the owner's request, the emulator job runs only on a manual `workflow_dispatch`, not on every push. Two attempts failed before any test ran: first the runner lost contact, then the emulator lacked disk space. A third attempt, with more disk freed, was cancelled. Push builds still build the APK, run unit tests and the manifest policy check, and publish `debug-latest`. Their release notes say that instrumented tests were not run.

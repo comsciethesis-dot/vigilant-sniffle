@@ -48,6 +48,6 @@ If KSP fails with "Number of loaded files in snapshots differs", run `./gradlew 
    5. Upload test reports.
    6. Move the `debug-latest` tag to the commit.
    7. Publish `vedit-studio-debug.apk` to the `debug-latest` pre-release, with the unit-test totals in the release notes.
-2. **Instrumented job**: runs after the build job on an API 36 x86_64 emulator (KVM), then writes its totals into the same release notes.
+2. **Instrumented job**: runs **only when the workflow is started by hand** (Actions → Android CI → Run workflow). It runs after the build job, on an API 36 x86_64 emulator (KVM), and writes its totals into the same release notes. It frees runner disk first, because the emulator needs about 7 GB.
 
 Results: the repository's **Actions** tab, or the notes of the `debug-latest` release.

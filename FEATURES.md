@@ -33,7 +33,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | INF-01 | Multi-module Gradle project with version catalog | 1 | MUST | IMPLEMENTED | 9 modules; assembleDebug passed locally |
 | INF-02 | Hilt, Room, DataStore, kotlinx.serialization wired up | 1 | MUST | IMPLEMENTED |  |
 | INF-03 | Project-specific debug keystore used by all builds | 1 | MUST | IMPLEMENTED | Keeps updates installable without data loss. `keystore/vedit-debug.keystore`; APK signer SHA-256 C6:4D:5D:27…AD:7F checked with apksigner |
-| INF-04 | GitHub Actions: build APK, unit tests, `debug-latest` pre-release with APK | 1 | MUST | IMPLEMENTED | `.github/workflows/android.yml`; instrumented job on an API 36 emulator |
+| INF-04 | GitHub Actions: build APK, unit tests, `debug-latest` pre-release with APK | 1 | MUST | IMPLEMENTED | `.github/workflows/android.yml`; CI build passed. Emulator job runs only by hand |
 | INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | TESTED | `verify<Variant>ManifestPolicy` + CI aapt2 check; ManifestPolicyTest 4/4; adding INTERNET made the build fail |
 | INF-06 | `allowBackup=false` and data-extraction rules excluding cloud backup | 1 | MUST | TESTED | ManifestPolicyTest checks allowBackup and the rules |
 | INF-07 | DEVELOPMENT_STATUS.md, DECISIONS.md, DEPENDENCIES.md created and maintained | 1 | MUST | IMPLEMENTED |  |
@@ -83,15 +83,15 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
 | MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | IMPLEMENTED |  |
-| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | IMPLEMENTED | Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) runs in CI; subject to device decoders |
-| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | IMPLEMENTED | Covered by instrumented tests in CI |
-| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | IMPLEMENTED | Sniffer unit-tested; prober reasons covered by instrumented tests in CI |
-| MED-05 | Thumbnails with disk cache | 1 | MUST | IMPLEMENTED | Instrumented thumbnailsForVideoAndImages in CI |
+| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | IMPLEMENTED | Subject to device decoders. Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
+| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | IMPLEMENTED | Instrumented MediaProberTest written, not yet run |
+| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | IMPLEMENTED | Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
+| MED-05 | Thumbnails with disk cache | 1 | MUST | IMPLEMENTED | Instrumented thumbnailsForVideoAndImages written, not yet run |
 | MED-06 | Media grid with sort, filter by type, search | 1 | MUST | TESTED | MediaQueryTest |
 | MED-07 | Single-file preview (ExoPlayer for video/audio, image viewer) | 1 | MUST | IMPLEMENTED | ExoPlayer for video/audio; ImageDecoder for images |
-| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | TESTED | FingerprinterTest; instrumented duplicate tests in CI |
-| MED-09 | Missing-media detection on project open | 1 | MUST | IMPLEMENTED | Instrumented MediaLibraryTest in CI |
-| MED-10 | Relink with fingerprint check | 1 | MUST | IMPLEMENTED | Instrumented MediaLibraryTest in CI; mismatch warning with override |
+| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | TESTED | FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
+| MED-09 | Missing-media detection on project open | 1 | MUST | IMPLEMENTED | Instrumented MediaLibraryTest written, not yet run |
+| MED-10 | Relink with fingerprint check | 1 | MUST | IMPLEMENTED | Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run |
 | MED-11 | Remove from project (file untouched) | 1 | MUST | IMPLEMENTED |  |
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
@@ -103,7 +103,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | IMPLEMENTED | Real API values only; instrumented deviceCapabilitiesComeFromRealApis in CI |
+| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | IMPLEMENTED | Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
 | DEV-02 | Export capabilities report as a text file | 1 | MUST | IMPLEMENTED | Saved as a .txt file through the system picker |
 | DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | NOT STARTED | |
 | DEV-04 | Runtime codec checks before decode and export | 2 | MUST | NOT STARTED | |
