@@ -1,0 +1,333 @@
+# FEATURES.md — VEDIT Studio
+
+Every feature, its milestone (M), priority and status. Update statuses in the same commit as the code. Status definitions are in `CLAUDE.md`.
+
+## Milestones
+
+| M | Milestone | Done when |
+|---|---|---|
+| 1 | Foundation | Projects and media are created, imported, saved, backed up and recovered reliably; the APK builds in CI. |
+| 2 | Core editor + render pipeline | Multi-track cutting with real preview, and a basic 1080p export from the same renderer. |
+| 3 | Layers, text, keyframes | Overlays, transforms, text and subtitles, animated with keyframes; preview matches export. |
+| 4 | Audio | Mixing, automation, processing and voiceover. |
+| 5 | Effects, transitions, color | Shader effect framework, transitions, grading and LUTs; Effects Studio appears. |
+| 6 | Export, proxies, performance | Full export options, queue, proxies, thermal and memory handling, benchmarks on the device. |
+| 7 | Offline AI | Model manager, captions, silence detection, TTS, background removal, noise reduction; AI Studio appears. |
+| 8 | Advanced | Masks, speed ramps, reverse, stabilization, tracking and other research-grade items. |
+| 9 | Release | Full test pass, docs, licensing review, completion report. |
+
+Export arrives in M2, not after effects, so that every later visual feature is built into the one shared render path and checked in real exports as it lands.
+
+## Priorities
+
+- **MUST** — required for the milestone to count as done.
+- **SHOULD** — do after the milestone's MUSTs are done and tested.
+- **STRETCH** — research-grade. Attempt only once earlier milestones are solid. BLOCKED with a written reason is an acceptable outcome.
+
+---
+
+## 1. Infrastructure (INF)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| INF-01 | Multi-module Gradle project with version catalog | 1 | MUST | NOT STARTED | |
+| INF-02 | Hilt, Room, DataStore, kotlinx.serialization wired up | 1 | MUST | NOT STARTED | |
+| INF-03 | Project-specific debug keystore used by all builds | 1 | MUST | NOT STARTED | Keeps updates installable without data loss |
+| INF-04 | GitHub Actions: build APK, unit tests, `debug-latest` pre-release with APK | 1 | MUST | NOT STARTED | |
+| INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | NOT STARTED | |
+| INF-06 | `allowBackup=false` and data-extraction rules excluding cloud backup | 1 | MUST | NOT STARTED | |
+| INF-07 | DEVELOPMENT_STATUS.md, DECISIONS.md, DEPENDENCIES.md created and maintained | 1 | MUST | NOT STARTED | |
+| INF-08 | Local log file and in-app log export (never uploaded) | 1 | SHOULD | NOT STARTED | Lets the owner send logs back |
+
+## 2. App shell and UI (UI)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| UI-01 | Dark Material 3 theme, typography, consistent icon set | 1 | MUST | NOT STARTED | |
+| UI-02 | Bottom navigation showing only working sections | 1 | MUST | NOT STARTED | Projects, Settings in M1 |
+| UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | NOT STARTED | |
+| UI-04 | Portrait layouts for projects and settings | 1 | MUST | NOT STARTED | |
+| UI-05 | Landscape editor workspace | 2 | MUST | NOT STARTED | |
+| UI-06 | Editor tab resumes the last project | 2 | SHOULD | NOT STARTED | |
+| UI-07 | Effects Studio section | 5 | MUST | NOT STARTED | |
+| UI-08 | AI Studio section | 7 | MUST | NOT STARTED | |
+| UI-09 | Accessibility pass: content descriptions, touch targets, font scaling | 9 | MUST | NOT STARTED | |
+
+## 3. Projects (PRJ)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | NOT STARTED | |
+| PRJ-02 | Open project | 1 | MUST | NOT STARTED | |
+| PRJ-03 | Atomic save | 1 | MUST | NOT STARTED | |
+| PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | NOT STARTED | |
+| PRJ-05 | Rename project | 1 | MUST | NOT STARTED | |
+| PRJ-06 | Duplicate project | 1 | MUST | NOT STARTED | |
+| PRJ-07 | Delete project (media untouched) | 1 | MUST | NOT STARTED | |
+| PRJ-08 | Recent projects | 1 | MUST | NOT STARTED | |
+| PRJ-09 | Project search and sort | 1 | MUST | NOT STARTED | |
+| PRJ-10 | Project thumbnails | 1 | MUST | NOT STARTED | First media item in M1; timeline frame from M2 |
+| PRJ-11 | Project settings screen | 1 | MUST | NOT STARTED | |
+| PRJ-12 | Manifest v1 with `schemaVersion`, migration framework | 1 | MUST | NOT STARTED | v1 has no timeline |
+| PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | NOT STARTED | First real migration |
+| PRJ-14 | Rolling backups and restore | 1 | MUST | NOT STARTED | Also covers "project history" |
+| PRJ-15 | Crash recovery after unclean shutdown | 1 | MUST | NOT STARTED | |
+| PRJ-16 | `.vedit` export and import | 1 | MUST | NOT STARTED | Manifest + thumbnails, no media |
+| PRJ-17 | Rebuild Room index from manifests | 1 | SHOULD | NOT STARTED | |
+| PRJ-18 | Project folders | 1 | SHOULD | NOT STARTED | |
+| PRJ-19 | Mirror backups to a user-chosen folder | 1 | SHOULD | NOT STARTED | Survives uninstall |
+| PRJ-20 | Project templates | 3 | SHOULD | NOT STARTED | |
+
+## 4. Media library (MED)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | NOT STARTED | |
+| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | NOT STARTED | Subject to device decoders |
+| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | NOT STARTED | |
+| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | NOT STARTED | |
+| MED-05 | Thumbnails with disk cache | 1 | MUST | NOT STARTED | |
+| MED-06 | Media grid with sort, filter by type, search | 1 | MUST | NOT STARTED | |
+| MED-07 | Single-file preview (ExoPlayer for video/audio, image viewer) | 1 | MUST | NOT STARTED | |
+| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | NOT STARTED | |
+| MED-09 | Missing-media detection on project open | 1 | MUST | NOT STARTED | |
+| MED-10 | Relink with fingerprint check | 1 | MUST | NOT STARTED | |
+| MED-11 | Remove from project (file untouched) | 1 | MUST | NOT STARTED | |
+| MED-12 | Favorites | 1 | SHOULD | NOT STARTED | |
+| MED-13 | Media bins (folders) | 1 | SHOULD | NOT STARTED | |
+| MED-14 | MKV and WebM where the device can decode them | 1 | SHOULD | NOT STARTED | |
+| MED-15 | Audio waveforms with cache | 2 | MUST | NOT STARTED | |
+| MED-16 | Optional "copy media into project" mode | 6 | SHOULD | NOT STARTED | |
+
+## 5. Device and system (DEV)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | NOT STARTED | Real API values only |
+| DEV-02 | Export capabilities report as a text file | 1 | MUST | NOT STARTED | |
+| DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | NOT STARTED | |
+| DEV-04 | Runtime codec checks before decode and export | 2 | MUST | NOT STARTED | |
+| DEV-05 | Memory-pressure handling and cache eviction | 2 | MUST | NOT STARTED | |
+| DEV-06 | Thermal monitoring, throttling and warnings | 6 | MUST | NOT STARTED | |
+
+## 6. Timeline (TL)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| TL-01 | Timeline model and rational frame/time math | 2 | MUST | NOT STARTED | |
+| TL-02 | Multiple video, image and audio tracks | 2 | MUST | NOT STARTED | |
+| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | NOT STARTED | |
+| TL-04 | Lock, hide, mute tracks | 2 | MUST | NOT STARTED | |
+| TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
+| TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
+| TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
+| TL-08 | Add clips from the media library | 2 | MUST | NOT STARTED | |
+| TL-09 | Move clips within and between tracks | 2 | MUST | NOT STARTED | |
+| TL-10 | Split | 2 | MUST | NOT STARTED | |
+| TL-11 | Trim head and tail | 2 | MUST | NOT STARTED | |
+| TL-12 | Delete and ripple delete | 2 | MUST | NOT STARTED | |
+| TL-13 | Duplicate, copy, paste | 2 | MUST | NOT STARTED | |
+| TL-14 | Replace clip | 3 | SHOULD | NOT STARTED | |
+| TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
+| TL-16 | Multi-clip selection | 2 | MUST | NOT STARTED | |
+| TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | NOT STARTED | |
+| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | NOT STARTED | |
+| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | NOT STARTED | |
+| TL-20 | Ripple editing mode | 2 | SHOULD | NOT STARTED | |
+| TL-21 | Markers | 2 | SHOULD | NOT STARTED | |
+| TL-22 | In and out points | 2 | SHOULD | NOT STARTED | |
+| TL-23 | Undo and redo | 2 | MUST | NOT STARTED | |
+| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | NOT STARTED | |
+| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | NOT STARTED | "Track synchronization" |
+| TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
+
+## 7. Preview (PRV)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| PRV-01 | Decode → GL compositor → SurfaceView preview | 2 | MUST | NOT STARTED | Shared render path |
+| PRV-02 | Play and pause with audio as master clock | 2 | MUST | NOT STARTED | |
+| PRV-03 | Frame-accurate seeking and stepping | 2 | MUST | NOT STARTED | |
+| PRV-04 | Loop playback and preview playback speed | 2 | SHOULD | NOT STARTED | |
+| PRV-05 | Full-screen preview | 2 | SHOULD | NOT STARTED | |
+| PRV-06 | Safe-area and aspect-ratio guides | 3 | SHOULD | NOT STARTED | |
+| PRV-07 | Adaptive preview resolution | 6 | MUST | NOT STARTED | |
+| PRV-08 | Proxy generation and proxy preview | 6 | MUST | NOT STARTED | For 4K sources |
+| PRV-09 | Before/after comparison | 5 | SHOULD | NOT STARTED | |
+| PRV-10 | Rendering status (preview scale, dropped frames) | 6 | SHOULD | NOT STARTED | |
+
+## 8. Video and compositing (VID)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| VID-01 | Image clips with adjustable duration | 2 | MUST | NOT STARTED | |
+| VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
+| VID-03 | Crop | 3 | MUST | NOT STARTED | |
+| VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |
+| VID-05 | Opacity | 3 | MUST | NOT STARTED | |
+| VID-06 | Resize: fit, fill, background color or blur | 3 | MUST | NOT STARTED | |
+| VID-07 | Multiple overlay layers, picture-in-picture | 3 | MUST | NOT STARTED | |
+| VID-08 | Blend modes | 3 | SHOULD | NOT STARTED | |
+| VID-09 | Constant speed change, with keep-pitch option | 3 | MUST | NOT STARTED | |
+| VID-10 | Freeze frame | 3 | MUST | NOT STARTED | |
+| VID-11 | Chroma key / green screen | 5 | SHOULD | NOT STARTED | |
+| VID-12 | Shape masks with feathering | 8 | SHOULD | NOT STARTED | |
+| VID-13 | Scene detection (split suggestions) | 8 | SHOULD | NOT STARTED | |
+| VID-14 | Speed ramping (keyframed speed) | 8 | STRETCH | NOT STARTED | |
+| VID-15 | Reverse playback | 8 | STRETCH | NOT STARTED | Needs pre-rendering |
+| VID-16 | Stabilization | 8 | STRETCH | NOT STARTED | |
+| VID-17 | Optical-flow frame interpolation | 8 | STRETCH | NOT STARTED | |
+| VID-18 | Motion and object tracking (attach overlay to tracked point) | 8 | STRETCH | NOT STARTED | |
+
+## 9. Keyframes (KF)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| KF-01 | Keyframe engine: linear, ease in, ease out, ease in-out | 3 | MUST | NOT STARTED | |
+| KF-02 | Custom Bézier curves | 3 | SHOULD | NOT STARTED | |
+| KF-03 | Animate position, scale X/Y, rotation, opacity, crop | 3 | MUST | NOT STARTED | |
+| KF-04 | Animate volume | 4 | MUST | NOT STARTED | |
+| KF-05 | Animate blur, color and effect parameters | 5 | MUST | NOT STARTED | |
+| KF-06 | Keyframe UI: add, delete, move, markers on clips | 3 | MUST | NOT STARTED | |
+| KF-07 | Curve editor | 3 | SHOULD | NOT STARTED | |
+| KF-08 | Copy and paste keyframes | 3 | SHOULD | NOT STARTED | |
+
+## 10. Text and subtitles (TXT)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| TXT-01 | Add, edit, delete text clips on text tracks | 3 | MUST | NOT STARTED | |
+| TXT-02 | Built-in fonts plus TTF/OTF import | 3 | MUST | NOT STARTED | |
+| TXT-03 | Size, weight, color, alignment, letter and line spacing | 3 | MUST | NOT STARTED | |
+| TXT-04 | Outline, shadow, background box | 3 | MUST | NOT STARTED | |
+| TXT-05 | Text transform and opacity via keyframes | 3 | MUST | NOT STARTED | |
+| TXT-06 | Text style presets | 3 | SHOULD | NOT STARTED | |
+| TXT-07 | Animated text presets (fade, slide, typewriter) | 5 | SHOULD | NOT STARTED | |
+| TXT-08 | Subtitle tracks with per-cue timing | 3 | MUST | NOT STARTED | |
+| TXT-09 | Track-wide subtitle styling | 3 | MUST | NOT STARTED | |
+| TXT-10 | SRT import and export | 3 | MUST | NOT STARTED | |
+| TXT-11 | Multiple subtitle tracks | 3 | SHOULD | NOT STARTED | |
+| TXT-12 | Test: text in preview matches text in export | 3 | MUST | NOT STARTED | |
+
+Auto captions are AI-03; text-to-speech is AI-08.
+
+## 11. Audio (AUD)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| AUD-01 | Audio engine: decode, resample to 48 kHz float, mix | 2 | MUST | NOT STARTED | Needed for preview and export |
+| AUD-02 | Audio clip editing via timeline operations | 2 | MUST | NOT STARTED | |
+| AUD-03 | Clip volume, fade in, fade out | 4 | MUST | NOT STARTED | |
+| AUD-04 | Volume automation | 4 | MUST | NOT STARTED | Uses KF-04 |
+| AUD-05 | Extract audio from a video clip | 4 | MUST | NOT STARTED | |
+| AUD-06 | Mono and stereo handling, channel mapping | 4 | MUST | NOT STARTED | |
+| AUD-07 | Voiceover recording: preview, trim, insert at playhead | 4 | MUST | NOT STARTED | Needs RECORD_AUDIO |
+| AUD-08 | Equalizer | 4 | SHOULD | NOT STARTED | |
+| AUD-09 | Compressor and limiter | 4 | SHOULD | NOT STARTED | |
+| AUD-10 | Loudness normalization | 4 | SHOULD | NOT STARTED | |
+| AUD-11 | Ducking under a voice track | 4 | SHOULD | NOT STARTED | |
+| AUD-12 | Reverb and echo | 4 | SHOULD | NOT STARTED | |
+| AUD-13 | Pitch shift | 4 | SHOULD | NOT STARTED | |
+| AUD-14 | Test: A/V drift ≤ 1 frame after a 10-minute export | 6 | MUST | NOT STARTED | |
+| AUD-15 | Beat detection to markers | 8 | SHOULD | NOT STARTED | |
+| AUD-16 | Align two recordings by waveform | 8 | STRETCH | NOT STARTED | |
+
+Noise reduction and voice isolation are AI-10 and AI-11.
+
+## 12. Effects and transitions (FX)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| FX-01 | Effect framework: shader effects with typed, keyframable parameters | 5 | MUST | NOT STARTED | Inside the shared render path |
+| FX-02 | Adjustment tracks | 5 | MUST | NOT STARTED | |
+| FX-03 | Searchable effects library (Effects Studio) | 5 | MUST | NOT STARTED | |
+| FX-04 | Gaussian blur, sharpen, vignette, grain/noise | 5 | MUST | NOT STARTED | Also used by color grading |
+| FX-05 | Glow, chromatic aberration / RGB split, pixelation, distortion | 5 | SHOULD | NOT STARTED | |
+| FX-06 | Glitch, VHS, film scratches, light leaks, lens flare, shake | 5 | SHOULD | NOT STARTED | |
+| FX-07 | Directional motion blur | 5 | SHOULD | NOT STARTED | |
+| FX-08 | Transition framework: overlap, duration, easing | 5 | MUST | NOT STARTED | |
+| FX-09 | Fade, dissolve, crossfade (with audio crossfade), dip to black | 5 | MUST | NOT STARTED | |
+| FX-10 | Slide, wipe, zoom, spin, blur, glitch, whip pan | 5 | SHOULD | NOT STARTED | |
+| FX-11 | Save and load effect and transition presets | 5 | SHOULD | NOT STARTED | Covers "custom transitions" |
+
+## 13. Color (COL)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| COL-01 | Exposure, brightness, contrast, saturation, temperature, tint | 5 | MUST | NOT STARTED | |
+| COL-02 | Highlights, shadows, whites, blacks | 5 | MUST | NOT STARTED | |
+| COL-03 | HSL by hue range | 5 | SHOULD | NOT STARTED | |
+| COL-04 | RGB curves | 5 | SHOULD | NOT STARTED | |
+| COL-05 | Color wheels (lift, gamma, gain) | 5 | SHOULD | NOT STARTED | |
+| COL-06 | `.cube` LUT import with intensity | 5 | MUST | NOT STARTED | |
+| COL-07 | Color presets | 5 | SHOULD | NOT STARTED | |
+| COL-08 | Test: color in preview matches export | 5 | MUST | NOT STARTED | |
+
+Vignette, sharpen and grain are FX-04; before/after is PRV-09.
+
+## 14. Export (EXP)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| EXP-01 | Basic export: whole timeline, 1080p30, H.264 + AAC, MP4, via shared compositor | 2 | MUST | NOT STARTED | |
+| EXP-02 | Foreground service with progress and cancel; partial files deleted | 2 | MUST | NOT STARTED | |
+| EXP-03 | Write to temp file, then copy to the chosen destination | 2 | MUST | NOT STARTED | |
+| EXP-04 | Custom filename and destination | 2 | MUST | NOT STARTED | |
+| EXP-05 | Failed export leaves the project untouched and reports why | 2 | MUST | NOT STARTED | |
+| EXP-06 | 480p, 720p, 1080p, 1440p; 4K where the encoder supports it | 6 | MUST | NOT STARTED | |
+| EXP-07 | 24, 25, 30, 50, 60 fps (plus 23.976 and 29.97) | 6 | MUST | NOT STARTED | |
+| EXP-08 | HEVC where supported | 6 | MUST | NOT STARTED | |
+| EXP-09 | Bitrate control, quality presets, size estimate | 6 | MUST | NOT STARTED | |
+| EXP-10 | Report hardware limits before export starts | 6 | MUST | NOT STARTED | |
+| EXP-11 | Export history | 6 | MUST | NOT STARTED | |
+| EXP-12 | Export a range or individual clips | 6 | SHOULD | NOT STARTED | |
+| EXP-13 | Audio-only export (M4A, WAV) | 6 | SHOULD | NOT STARTED | |
+| EXP-14 | Export queue | 6 | SHOULD | NOT STARTED | |
+| EXP-15 | MOV container | 8 | STRETCH | NOT STARTED | MediaMuxer can't write MOV; needs a custom muxer |
+
+## 15. Offline AI (AI)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| AI-01 | Model manager: import from file, checksum, size, requirements, remove, storage use | 7 | MUST | NOT STARTED | No downloads |
+| AI-02 | One large model at a time; progress, cancel, errors | 7 | MUST | NOT STARTED | |
+| AI-03 | Speech-to-text captions onto a subtitle track (word timestamps where the model provides them) | 7 | MUST | NOT STARTED | sherpa-onnx |
+| AI-04 | Voice activity and silence detection with cut suggestions | 7 | MUST | NOT STARTED | sherpa-onnx |
+| AI-05 | Background removal for images | 7 | MUST | NOT STARTED | MediaPipe |
+| AI-06 | Subject segmentation for video (pre-rendered matte) | 7 | SHOULD | NOT STARTED | |
+| AI-07 | Face and object detection | 7 | SHOULD | NOT STARTED | MediaPipe |
+| AI-08 | Offline text-to-speech into an audio clip | 7 | MUST | NOT STARTED | sherpa-onnx |
+| AI-09 | CPU or accelerator choice with compatibility check | 7 | SHOULD | NOT STARTED | |
+| AI-10 | Noise reduction / speech enhancement | 7 | SHOULD | NOT STARTED | Pick model, log in DECISIONS.md |
+| AI-11 | Voice isolation from music | 8 | STRETCH | NOT STARTED | |
+| AI-12 | Smart reframe to another aspect ratio | 8 | STRETCH | NOT STARTED | |
+| AI-13 | Highlight detection and automatic clip selection | 8 | STRETCH | NOT STARTED | |
+| AI-14 | Image and video enhancement | 8 | STRETCH | NOT STARTED | |
+| AI-15 | Subtitle translation with a local model | 8 | STRETCH | NOT STARTED | |
+| AI-16 | Script assistance with a local language model | 8 | STRETCH | NOT STARTED | |
+
+## 16. Settings (SET)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| SET-01 | Default aspect ratio, resolution, frame rate | 1 | MUST | NOT STARTED | |
+| SET-02 | Autosave interval and backup count | 1 | MUST | NOT STARTED | |
+| SET-03 | Storage usage; clear cache and temp files | 1 | MUST | NOT STARTED | |
+| SET-04 | Theme: dark or true black | 1 | SHOULD | NOT STARTED | |
+| SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | NOT STARTED | |
+| SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 6 | MUST | NOT STARTED | |
+| SET-07 | AI defaults: model, accelerator, quality | 7 | MUST | NOT STARTED | |
+| SET-08 | Language | 9 | SHOULD | NOT STARTED | |
+
+## 17. Testing and release (QA)
+
+| ID | Feature | M | Priority | Status | Notes |
+|---|---|---|---|---|---|
+| QA-01 | Owner runs each milestone's phone checklist in airplane mode | every | MUST | NOT STARTED | Owner-run |
+| QA-02 | Preview/export parity test across a multi-track project (frame comparison at sample times) | 6 | MUST | NOT STARTED | |
+| QA-03 | Large-file test: 10-minute 4K source | 6 | MUST | NOT STARTED | |
+| QA-04 | Low-memory test via simulated trim-memory events | 6 | MUST | NOT STARTED | |
+| QA-05 | Benchmark on the GT 50 Pro with a report template | 6 | MUST | NOT STARTED | Owner-run |
+| QA-06 | Build, install and user documentation | 9 | MUST | NOT STARTED | |
+| QA-07 | Licensing review of DEPENDENCIES.md | 9 | MUST | NOT STARTED | |
+| QA-08 | Feature completion report | 9 | MUST | NOT STARTED | |
