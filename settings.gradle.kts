@@ -23,3 +23,4 @@ rootProject.name = "VEDIT-Studio"
 
 include(":app")
 include(":core:model")
+include(":core:project")
