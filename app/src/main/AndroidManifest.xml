@@ -4,6 +4,8 @@
 
     <!-- Hard rule 5: the app is fully offline. Strip INTERNET even if a library requests it. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Added by Media3 ExoPlayer for bandwidth estimation; meaningless offline and handled when absent. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:name=".VeditApplication"

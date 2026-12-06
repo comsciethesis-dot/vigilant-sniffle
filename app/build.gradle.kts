@@ -28,17 +28,53 @@ android {
         debug { signingConfig = signingConfigs.getByName("debug") }
         release { signingConfig = signingConfigs.getByName("debug") }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+// INF-05 / INF-06: every variant's merged manifest is checked before it can be assembled or packaged.
+// The build fails if INTERNET appears, if allowBackup is not false, or if cloud backup is not excluded.
+androidComponents {
+    onVariants { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val merged = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
+        val rules = layout.projectDirectory.file("src/main/res/xml/data_extraction_rules.xml")
+        val report = layout.buildDirectory.file("reports/manifest-policy/${variant.name}.txt")
+        val verify = tasks.register("verify${cap}ManifestPolicy") {
+            group = "verification"
+            description = "Fails if the ${variant.name} merged manifest breaks the offline/no-backup rules."
+            inputs.file(merged)
+            inputs.file(rules)
+            outputs.file(report)
+            doLast {
+                val problems = ManifestPolicy.verify(merged.get().asFile, rules.asFile)
+                val out = report.get().asFile
+                out.parentFile.mkdirs()
+                out.writeText(if (problems.isEmpty()) "OK\n" else problems.joinToString("\n", postfix = "\n"))
+                if (problems.isNotEmpty()) {
+                    throw GradleException("Manifest policy violated (${variant.name}):\n - " + problems.joinToString("\n - "))
+                }
+                logger.lifecycle("Manifest policy OK for ${variant.name}: no INTERNET permission, allowBackup=false, cloud backup excluded.")
+            }
+        }
+        tasks.matching { it.name in setOf("assemble$cap", "package$cap", "bundle$cap", "check") }.configureEach { dependsOn(verify) }
+    }
 }
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:data"))
+    implementation(project(":core:ui"))
+    implementation(project(":feature:projects"))
+    implementation(project(":feature:media"))
+    implementation(project(":feature:settings"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.material3)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
