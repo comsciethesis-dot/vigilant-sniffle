@@ -1,0 +1,50 @@
+# DEPENDENCIES.md
+
+Every third-party dependency, pinned in `gradle/libs.versions.toml` at Milestone 1 setup (2026-12-06). None of them are upgraded mid-milestone.
+
+## Build tooling
+
+| Dependency | Version | License | Why |
+|---|---|---|---|
+| Gradle (wrapper) | 9.9.3 | Apache-2.0 | Build system |
+| Android Gradle Plugin | 9.5.3 | Apache-2.0 | Android builds; also provides Kotlin compilation (built-in Kotlin) |
+| Kotlin (compose, serialization, jvm plugins) | 2.4.21 | Apache-2.0 | Language. Pinned below 2.5 because of Hilt (see DECISIONS.md) |
+| KSP | 2.3.15 | Apache-2.0 | Annotation processing for Room and Hilt (no kapt) |
+| Room Gradle plugin | 2.8.5 | Apache-2.0 | Exports the Room schema to `core/data/schemas` |
+
+## Runtime libraries
+
+| Dependency | Version | License | Why |
+|---|---|---|---|
+| kotlinx-coroutines-core / -android | 1.11.0 | Apache-2.0 | Async work and Flow |
+| kotlinx-serialization-json | 1.13.0 | Apache-2.0 | `project.json` manifest |
+| Hilt (`hilt-android`, `hilt-compiler`) | 2.61 | Apache-2.0 | Dependency injection |
+| `javax.inject` | 1 | Apache-2.0 | `@Inject` in pure-Kotlin modules |
+| AndroidX Hilt lifecycle-viewmodel-compose | 1.4.0 | Apache-2.0 | `hiltViewModel()` in Compose |
+| AndroidX Core KTX | 1.19.1 | Apache-2.0 | Kotlin extensions |
+| AndroidX Activity Compose | 1.13.0 | Apache-2.0 | Compose host activity, SAF result contracts |
+| AndroidX Navigation Compose | 2.10.2 | Apache-2.0 | Screen navigation |
+| AndroidX Lifecycle (runtime-compose, viewmodel-compose) | 2.11.1 | Apache-2.0 | ViewModels, lifecycle-aware state |
+| Compose BOM | 2026.12.00 | Apache-2.0 | UI, graphics, Material 3, tooling |
+| Compose Material Icons Extended | 1.7.8 | Apache-2.0 | Icon set; no longer in the BOM, so pinned to its last release |
+| Room (runtime, ktx, compiler) | 2.8.5 | Apache-2.0 | Project index for lists and search |
+| DataStore Preferences | 1.3.0 | Apache-2.0 | App settings |
+| Media3 ExoPlayer + UI | 1.11.1 | Apache-2.0 | Single-file preview in the media library only |
+| AndroidX DocumentFile | 1.1.0 | Apache-2.0 | Writing to the user-chosen backup mirror folder (SAF tree) |
+| AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Image rotation when probing photos |
+
+## Test-only
+
+| Dependency | Version | License | Why |
+|---|---|---|---|
+| JUnit 4 | 4.13.2 | EPL-1.0 | Unit and instrumented tests |
+| kotlinx-coroutines-test | 1.11.0 | Apache-2.0 | Testing coroutines |
+| AndroidX Test core / runner / ext-junit | 1.7.0 / 1.7.0 / 1.3.0 | Apache-2.0 | Instrumented tests |
+
+## CI (GitHub Actions)
+
+`actions/checkout@v4`, `actions/setup-java@v4`, `gradle/actions/setup-gradle@v4`, `actions/upload-artifact@v4`, `reactivecircus/android-emulator-runner@v2` (instrumented tests). All are MIT-licensed. The release is published with the preinstalled `gh` CLI.
+
+## Manifest permissions removed
+
+- **Media3 ExoPlayer** declares `android.permission.ACCESS_NETWORK_STATE` (and, through its network data sources, may pull in `INTERNET`). Both are removed in `app/src/main/AndroidManifest.xml` with `tools:node="remove"`. Media3's `NetworkTypeObserver` catches the resulting `SecurityException`, and playback only uses `content://` URIs. The build check (`verify<Variant>ManifestPolicy`) and the CI aapt2 check confirm that neither permission is in the merged manifest.
