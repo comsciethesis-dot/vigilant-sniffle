@@ -1,5 +1,6 @@
 package com.vedit.feature.media
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -39,11 +40,19 @@ sealed interface RelinkCheck {
  * nothing here writes to, moves or deletes an imported file.
  */
 @Singleton
-class MediaLibrary @Inject constructor(
-    @ApplicationContext private val context: Context,
+class MediaLibrary internal constructor(
+    context: Context,
     private val repository: ProjectRepository,
-    @IoDispatcher private val io: CoroutineDispatcher,
+    private val io: CoroutineDispatcher,
+    /** Takes a lasting read grant for a picked URI. Replaceable only so tests can use plain file URIs. */
+    private val persistReadAccess: (ContentResolver, Uri) -> Unit,
 ) {
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        repository: ProjectRepository,
+        @IoDispatcher io: CoroutineDispatcher,
+    ) : this(context, repository, io, { resolver, uri -> resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+
     private val resolver = context.contentResolver
     private val prober = MediaProber(resolver)
     private val thumbnails = ThumbnailGenerator(resolver)
@@ -74,7 +83,7 @@ class MediaLibrary @Inject constructor(
                         return@forEachIndexed
                     }
                     try {
-                        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        persistReadAccess(resolver, uri)
                     } catch (e: SecurityException) {
                         failures += ImportFailure(probe.displayName, "Android did not grant lasting access to this file, so the project could not reopen it later (${e.message}).")
                         return@forEachIndexed
@@ -138,7 +147,7 @@ class MediaLibrary @Inject constructor(
     suspend fun applyRelink(session: ProjectSession, item: MediaItem, candidate: Uri, probe: ProbeResult.Supported): Result<Unit> =
         withContext(io) {
             try {
-                resolver.takePersistableUriPermission(candidate, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                persistReadAccess(resolver, candidate)
             } catch (e: SecurityException) {
                 return@withContext Result.failure(IllegalStateException("Android did not grant lasting access to the chosen file (${e.message})."))
             }

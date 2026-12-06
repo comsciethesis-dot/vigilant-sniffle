@@ -1,0 +1,173 @@
+# INF-04: on every push, build the debug APK, run unit tests and the manifest policy check (INF-05),
+# publish the APK to the `debug-latest` pre-release, and run instrumented tests on an emulator.
+name: Android CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_PLATFORM: "platforms;android-37.2"
+  ANDROID_BUILD_TOOLS: "build-tools;37.0.0"
+
+jobs:
+  build:
+    name: Build, unit tests, debug-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Manifest policy unit tests (buildSrc)
+        run: ./gradlew -p buildSrc test
+
+      - name: Assemble debug APK and run unit tests
+        run: ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace
+
+      - name: Check the built APK has no INTERNET permission (INF-05)
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee permissions.txt
+          if grep -q "android.permission.INTERNET" permissions.txt; then
+            echo "::error::The APK requests android.permission.INTERNET"; exit 1
+          fi
+          cat app/build/reports/manifest-policy/debug.txt
+
+      - name: Summarise unit tests
+        if: always()
+        run: |
+          python3 .github/scripts/test_summary.py "Unit tests" "**/build/test-results/**/*.xml" | tee unit-summary.md
+          cat unit-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+            app/build/reports/manifest-policy/
+          if-no-files-found: ignore
+
+      - name: Publish APK to the debug-latest pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk vedit-studio-debug.apk
+          sha=$(sha256sum vedit-studio-debug.apk | cut -d' ' -f1)
+          {
+            echo "Debug build of VEDIT Studio from \`${GITHUB_REF_NAME}\` at commit ${GITHUB_SHA::7}, built $(date -u '+%Y-%m-%d %H:%M UTC') by run ${GITHUB_RUN_ID}."
+            echo
+            echo "Install **vedit-studio-debug.apk** on the phone. It is signed with the project's debug key, so it installs over earlier builds without losing projects."
+            echo
+            echo "SHA-256: \`$sha\`"
+            echo
+            echo "**CI build:** passed (assembleDebug)"
+            echo
+            cat unit-summary.md
+            echo
+            echo "**Manifest policy:** $(cat app/build/reports/manifest-policy/debug.txt)"
+            echo
+            echo "**Instrumented tests:** running…"
+          } > notes.md
+          git tag -f debug-latest "$GITHUB_SHA"
+          git push -f origin refs/tags/debug-latest
+          if gh release view debug-latest > /dev/null 2>&1; then
+            gh release edit debug-latest --prerelease --title "Debug build (latest)" --notes-file notes.md
+          else
+            gh release create debug-latest --prerelease --title "Debug build (latest)" --notes-file notes.md
+          fi
+          gh release upload debug-latest vedit-studio-debug.apk --clobber
+
+  instrumented:
+    name: Instrumented tests (emulator, API 36)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest --continue
+
+      - name: Summarise instrumented tests
+        if: always()
+        run: |
+          python3 .github/scripts/test_summary.py "Instrumented tests (emulator API 36)" "**/build/outputs/androidTest-results/connected/**/*.xml" | tee inst-summary.md
+          cat inst-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload instrumented reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: |
+            **/build/reports/androidTests/
+            **/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+
+      - name: Add results to the debug-latest release notes
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view debug-latest --json body --jq .body > notes.md || exit 0
+          grep -q "${GITHUB_SHA::7}" notes.md || exit 0
+          python3 - <<'PY'
+          notes = open("notes.md").read()
+          summary = open("inst-summary.md").read().strip() or "**Instrumented tests:** no results were produced (see the CI run)."
+          open("notes.md", "w").write(notes.replace("**Instrumented tests:** running…", summary))
+          PY
+          gh release edit debug-latest --notes-file notes.md
