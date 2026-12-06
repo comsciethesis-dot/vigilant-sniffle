@@ -1,0 +1,86 @@
+package com.vedit.core.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class MediaType { VIDEO, AUDIO, IMAGE }
+
+/**
+ * Technical metadata recorded at import, as reported by the device's own media APIs.
+ * Durations are microseconds. Fields the source does not report are null.
+ */
+@Serializable
+data class MediaMetadata(
+    /** Container format detected from the file's bytes, for example "MP4", "MOV", "MP3", "PNG". */
+    val container: String,
+    /** MIME type reported for the file. */
+    val mimeType: String? = null,
+    val videoCodec: String? = null,
+    val audioCodec: String? = null,
+    val durationUs: Long? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Display-only frame rate as reported by the container. Never used for timeline maths. */
+    val frameRate: Double? = null,
+    /** Clockwise rotation in degrees the player must apply (0, 90, 180, 270). */
+    val rotationDegrees: Int = 0,
+    val bitrate: Int? = null,
+    val audioSampleRate: Int? = null,
+    val audioChannels: Int? = null,
+    val sizeBytes: Long,
+    /** True if the source uses an HDR transfer (PQ/HLG) or an HDR profile. */
+    val isHdr: Boolean = false,
+    /** Non-fatal issues found at import, for example an audio track the device cannot decode. */
+    val warnings: List<String> = emptyList(),
+)
+
+/**
+ * Identity of a media file used for duplicate detection and relinking:
+ * size, duration, and SHA-256 of the first and last mebibyte.
+ */
+@Serializable
+data class Fingerprint(
+    val sizeBytes: Long,
+    val durationUs: Long?,
+    val headSha256: String,
+    val tailSha256: String,
+) {
+    fun matches(other: Fingerprint): Boolean = mismatches(other).isEmpty()
+
+    /** Human-readable differences between this fingerprint and [other]; empty if they match. */
+    fun mismatches(other: Fingerprint): List<FingerprintMismatch> = buildList {
+        if (sizeBytes != other.sizeBytes) add(FingerprintMismatch.Size(sizeBytes, other.sizeBytes))
+        if (durationUs != other.durationUs) add(FingerprintMismatch.Duration(durationUs, other.durationUs))
+        if (headSha256 != other.headSha256 || tailSha256 != other.tailSha256) add(FingerprintMismatch.Content)
+    }
+
+    companion object {
+        const val SAMPLE_BYTES: Int = 1024 * 1024
+    }
+}
+
+sealed interface FingerprintMismatch {
+    data class Size(val expected: Long, val actual: Long) : FingerprintMismatch
+    data class Duration(val expectedUs: Long?, val actualUs: Long?) : FingerprintMismatch
+    data object Content : FingerprintMismatch
+}
+
+/** A media file referenced by a project. The file itself is never copied or modified. */
+@Serializable
+data class MediaItem(
+    val id: String,
+    /** Persisted Storage Access Framework URI. */
+    val uri: String,
+    val displayName: String,
+    val type: MediaType,
+    val metadata: MediaMetadata,
+    val fingerprint: Fingerprint,
+    val importedAtMs: Long,
+    val favorite: Boolean = false,
+    /** Media bin this item is in, or null for none. */
+    val binId: String? = null,
+)
+
+/** A named folder for organising media within a project. */
+@Serializable
+data class MediaBin(val id: String, val name: String)
