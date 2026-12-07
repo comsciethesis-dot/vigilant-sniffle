@@ -29,7 +29,9 @@ _Last updated: 2026-12-07, end of the Milestone 2 Part B session (portrait edito
     - feature:editor 18
     - feature:media 3
   - APK: `app/build/outputs/apk/debug/app-debug.apk`, about 79 MB; versionCode 3, versionName `0.2.0-m2b`.
-- **CI:** run 47868215192 on 91f1676 passed: assembleDebug, 203 unit tests (incl. 4 buildSrc), 0 failed, manifest policy OK; APK published to `debug-latest`. The instrumented job is triggered once by hand at the end of the session (see the report).
+- **CI:** run 47868215192 on 91f1676 passed: assembleDebug, 203 unit tests (incl. 4 buildSrc), 0 failed, manifest policy OK; APK published to `debug-latest`. Instrumented job, run by hand:
+    - Run 47869515283 was cancelled before it started, by the workflow's `cancel-in-progress` concurrency rule: the push run for the same commit started right after it.
+    - Run 47870469048 (b947e9a) ran it: 10 instrumented tests (`:engine:media`, `:feature:media`) on an API 36 emulator, 10 passed, 0 failed. The same run's build job had 203 unit tests, 0 failed.
 
 ## Test notes
 
@@ -50,7 +52,7 @@ _Last updated: 2026-12-07, end of the Milestone 2 Part B session (portrait edito
   - 4K decode budget behaviour
   - full-screen rotation
   - release and restore after leaving the app
-- **Instrumented tests** (`:engine:media`, `:feature:media`) have still never run on an emulator.
+- **No instrumented tests yet for `:engine:render` and `:engine:audio`.** The existing 10 instrumented tests (`:engine:media`, `:feature:media`) passed on an emulator for the first time this session. An emulator decode/GL smoke test for the compositor would be a good addition in Part C.
 
 ## Known gaps
 
