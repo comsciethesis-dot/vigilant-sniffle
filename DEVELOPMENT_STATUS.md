@@ -38,8 +38,19 @@ _Last updated: 2026-12-08, end of the Milestone 2 Part C session (export and own
 
 ## Instrumented tests
 
-- The first manual run (47899780580) stayed queued for 30 minutes without starting a job. GitHub refused to cancel it ("has not been queued yet"), so it was dispatched again once.
-- **Run 47903133927** (emulator, API 36): `:engine:media`, `:feature:media` and `:engine:export` (`ExporterTest`, 5 tests). Results are not known yet; until they are, the export items stay IMPLEMENTED, not TESTED.
+Emulator: API 36, x86_64, swiftshader GPU, CI workflow_dispatch.
+
+- **Runs:**
+  - 47899780580 stayed queued and never started.
+  - 47903133927 was cancelled by my own status push (the workflow's cancel-in-progress rule), not by infrastructure.
+  - 47905632904, 47909908667 and 47914015338 ran.
+- **Last run, 47914015338:** 16 tests, 11 passed, 5 failed.
+  - `:engine:media` and `:feature:media`: all 10 passed.
+  - `ExporterTest.copyToTheDestinationDeletesTheTempFile` passed.
+  - The other 5 `ExporterTest` tests failed for one reason: "The video decoder c2.goldfish.h264.decoder stopped producing frames."
+- **Diagnosis:** the new `previewPathDrawsEveryFixtureWithoutAnEncoder` fails the same way. It runs the preview path alone, with no encoder, and the emulator's host-backed decoder returns no frames to a SurfaceTexture under swiftshader. The owner verified the same decode path on the GT 50 Pro on 2026-12-08 (PRV-01).
+- **Result:** the emulator export checks (size, fps, frame times, A/V lengths, AAC, PSNR parity, cancel, forced failure) did not run to completion. Following the brief, EXP items stay IMPLEMENTED, not TESTED.
+- **Fix for next time:** let the instrumented test pick the software decoder `c2.android.avc.decoder` (a test-only decoder override in `VideoClipDecoder`), or run `ExporterTest` on the phone with `./gradlew :engine:export:connectedDebugAndroidTest`.
 
 ## Test notes
 
