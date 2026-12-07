@@ -167,6 +167,14 @@ class ExporterTest {
         }
     }
 
+    /** Diagnosis: the preview path alone (no encoder) decodes and draws each fixture on this device. */
+    @Test fun previewPathDrawsEveryFixtureWithoutAnEncoder() {
+        val list = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+        Log.i(TAG, "AVC decoders: " + list.filter { !it.isEncoder && MediaFormat.MIMETYPE_VIDEO_AVC in it.supportedTypes }.joinToString { "${it.name} (hw=${it.isHardwareAccelerated})" })
+        Log.i(TAG, "AVC encoders: " + list.filter { it.isEncoder && MediaFormat.MIMETYPE_VIDEO_AVC in it.supportedTypes }.joinToString { "${it.name} (hw=${it.isHardwareAccelerated})" })
+        renderWithCompositor(listOf(fm.timeOf(0), fm.timeOf(30), fm.timeOf(75), fm.timeOf(120)))
+    }
+
     @Test fun cancelDeletesThePartialFile() {
         val out = File(dir, "cancel.mp4")
         try {
