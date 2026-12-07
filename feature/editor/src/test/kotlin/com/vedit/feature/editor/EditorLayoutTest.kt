@@ -79,9 +79,8 @@ class EditorLayoutTest {
 
     /** Buttons of the toolbar that are fully on screen (the row scrolls sideways). */
     private fun visibleTools(): Int {
-        val width = compose.onRoot().fetchSemanticsNode().size.width
         return compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG))).fetchSemanticsNodes()
-            .count { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= width + 1 }
+            .count { it.boundsInRoot.width >= it.size.width - 1 } // bounds are clipped to the visible part
     }
 
     private fun tool(label: String) {
@@ -222,6 +221,7 @@ class EditorLayoutTest {
         val elsewhere = mutableSetOf<String>()
         described("Video 1 options"); elsewhere += clickable(); press("Rename"); press("Cancel")
         described("Audio 1 options"); elsewhere += clickable(); press("Lock"); described("Audio 1 options"); press("Unlock")
+        described("Audio 2 options"); elsewhere += clickable(); press("Rename"); press("Cancel") // the lower track: Move up
         described("Project menu"); elsewhere += clickable(); press("Project media, settings and backups")
         press("Add media"); elsewhere += clickable(); described("Close media")
         val rest = listOf(

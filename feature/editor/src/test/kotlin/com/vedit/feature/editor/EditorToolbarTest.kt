@@ -221,7 +221,8 @@ class EditorToolbarTest {
         assertEquals(6_500_000L, clip(photo.id).endUs)
         assertEquals(at + 2_000_000, clip(video.id).startUs)
         assertEquals(at + 2_000_000, clip(sound).startUs)
-        group("Edit options", "Ripple mode", "Snapping") // ripple off, snapping on
+        group("Edit options", "Ripple mode", "Snapping") // ripple off, snapping on (going back to the main level deselects)
+        tapVideo(3_500_000) // select the photo again
 
         // TL-19: with snapping on, a clip dropped 0.08 s before the "Chorus" marker lands on it.
         drag(3_500_000, 3_500_000 + 3_920_000)

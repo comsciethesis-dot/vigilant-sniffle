@@ -118,3 +118,39 @@ PRV-04 is a SHOULD. Looping (back to the in point, or the start, at the out poin
 
 ### 2026-12-07 — Version code 3
 The Milestone 2 Part B build is `versionCode 3`, `versionName 0.2.0-m2b`. It installs over 0.2.0-m2a with the same signing key. The manifest schema is unchanged (v2).
+
+### 2026-12-08 — "Original" aspect ratio is the default (owner request)
+New projects and the Settings default are "Original": the canvas takes the displayed shape of the first video or photo added (rotation honoured, so a portrait phone video gives 9:16), at the resolution class chosen (for example 1080). The shape is snapped to a preset ratio within 1%, otherwise reduced exactly. A ratio picked at project creation wins. Once the canvas has a shape, later media doesn't change it. Stored as `originalAspect` in the project settings, with no schema change (the field has a default).
+
+### 2026-12-08 — Aspect ratio tool and undo of settings
+The Aspect ratio tool (Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9) keeps the short side of the resolution (1080 stays 1080, so 21:9 at 1080 is 2520×1080). Clips stay fitted and centred, because placement is computed from the canvas at draw time. Undo/redo now snapshots the timeline and the project settings together (`UndoHistory<ProjectState>`), so a canvas change undoes like an edit. A frame-rate change still conforms the timeline and starts the history over.
+
+### 2026-12-08 — Bottom toolbar without pop-up sheets (owner request)
+The More sheet is removed. The bottom toolbar is one horizontally scrollable row of 72 dp buttons (about five in view on the GT 50 Pro). Group buttons open their level in the same bar, with a back arrow fixed at the left that returns one level. Selecting a clip or marker swaps the bar to its tools, and that back arrow deselects and returns to the main level. Snapping, Ripple mode and Loop playback are switches under Edit options. Every action that was in More is at most two taps from the main level (`EditorLayoutTest`). Media picking and export still use full-screen sheets.
+
+### 2026-12-08 — Preview size and the resize fix
+The preview starts at 50% of the editor's height (it was 52% of the space between the bars). The divider moves it between 120 dp and the height that still leaves the timeline a 24 dp ruler and three 48 dp rows. The SurfaceView now always fills the preview area. The canvas is drawn into a viewport fitted and centred with integer maths (`CanvasPlacement`, tested at many sizes), using the buffer size EGL reports. On every size change the current frame is redrawn at once, even while paused, and again 48 ms later, because the window buffer can follow the new size a frame late.
+
+### 2026-12-08 — Timeline end and time display
+The playhead can't move past the end of the last clip (`PlayheadLimit.clamp`); at the end the last frame stays on screen. Empty space is still drawn after the end, and dragging a clip past it extends the timeline. The time reads MM:SS / MM:SS, with H:MM:SS when the timeline is an hour or longer. "+FFf" frames are shown only while stepping frame by frame or when zoomed in to at least 12 dp per frame.
+
+### 2026-12-08 — Export bitrates (until Milestone 6 presets)
+H.264, by the pixel count of the frame (portrait uses the same row): up to 720p 8 Mbps (12 Mbps above 30 fps); up to 1080p 16 (24); up to 1440p 24 (36); up to 2160p 45 (68); larger frames scale the 2160p figure by pixel count. AAC-LC 48 kHz stereo at 192 kbps. Keyframe every second; the encoder's default rate-control mode. Estimate = (video + audio bitrate) × duration.
+
+### 2026-12-08 — Free space needed to export
+The export is written to app storage and then copied to the destination, and both are usually on the same phone storage. So it starts only if free space ≥ 2 × estimate × 1.1 + 256 MB. The 10% covers bitrate overshoot and the MP4 index, and 256 MB is left free for the system. Otherwise the sheet shows the numbers and refuses.
+
+### 2026-12-08 — Encoder choice and no silent fallback
+The H.264 encoder is chosen at run time from `MediaCodecList`: the first hardware encoder whose capabilities support the project's size and frame rate, else a software encoder that does, else the export is refused with each encoder's limit. The size and rate are never lowered silently. On the GT 50 Pro the software encoder stops at 1808 px, so 1080p and above need the MediaTek hardware encoder. The encoder is tagged BT.709, limited range, SDR.
+
+### 2026-12-08 — Windowed-sinc resampler for export
+Export resamples non-48 kHz sources with our own Kaiser-windowed sinc: 32 zero crossings, β = 9, cutoff 0.94 × the lower Nyquist frequency, and a table of 512 steps per zero crossing with linear interpolation between them. `SincResamplerTest` measures a 44.1 kHz 1 kHz tone at over 80 dB SNR, a 30 kHz tone in a 96 kHz source attenuated by more than 60 dB, and timing exact to the sample. The preview keeps the linear resampler, which is cheaper. No library was added. Samples are converted to 16-bit for the AAC encoder with triangular dither.
+
+### 2026-12-08 — Export runs on a frozen copy and never skips a clip
+Starting an export freezes the timeline, settings, media and codec results into an `ExportJob`. Later edits don't change a running export, and the export never writes the project. If any visible clip can't be drawn (missing file, decoder failure, more overlapping videos than the measured decoder budget), or any audible clip can't be decoded, the export stops with that reason rather than leaving the clip out. The compositor now reports layers dropped for the decoder budget as problems; the preview shows them too.
+
+### 2026-12-08 — Thermal pause during export
+While PowerManager reports SEVERE or hotter, the export pauses between frames. It resumes once the status is MODERATE or cooler, so it doesn't toggle at the boundary. The sheet and notification say it is paused for heat. Slowing down at MODERATE is not done in v1.
+
+### 2026-12-08 — Version code 4
+The Milestone 2 Part C build is `versionCode 4`, `versionName 0.2.0-m2c`, with the same signing key. The manifest schema is unchanged (v2); `originalAspect` defaults to false for existing projects.

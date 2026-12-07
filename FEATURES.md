@@ -47,7 +47,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | UI-02 | Bottom navigation showing only working sections | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Projects, Settings in M1 |
 | UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `:core:ui` Components.kt |
 | UI-04 | Portrait layouts for projects and settings | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
-| UI-05 | Portrait editor workspace (CapCut-style; owner decision 2026-12-07, was landscape) | 2 | MUST | TESTED | Part B: portrait, locked; slim top bar, live preview (full width, 52% of the split by default, draggable divider), control row (play/pause, time, undo, redo, full screen), timeline with fixed centre playhead, contextual bottom toolbar (≤6 actions), More sheet, full-screen media grid, compact track icons with menus. `EditorLayoutTest` (3), `EditorScreenTest` (2), `EditorToolbarTest` (1) at 403×881 dp portrait (≈1208×2644 px) |
+| UI-05 | Portrait editor workspace (CapCut-style; owner decision 2026-12-07, was landscape) | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Part C (not yet on the phone): the More sheet is gone; the bottom toolbar is one horizontally scrollable row (about 5 buttons in view) whose group buttons (Add track, Aspect ratio, Playhead, Markers, In/Out, Edit options) open their level in place with a back arrow fixed at the left; clip and marker selections swap to their tools and back deselects; Export button in the top bar; preview about 50% of the screen height, divider kept, timeline always shows ≥3 tracks (24 dp ruler, 48 dp rows); the canvas re-fits and redraws on every size change (`CanvasPlacementTest`). `EditorLayoutTest` (4), `EditorScreenTest` (2), `EditorToolbarTest` (1) at 403×881 dp |
 | UI-06 | Editor tab resumes the last project | 2 | SHOULD | TESTED | `EditorScreenTest.editorTabExplainsWhenThereIsNoProjectAndResumesTheLastOne`: resumes the project opened last, not the newest; with none, shows "No project to edit" and "Go to Projects". The bottom-bar tab in `:app` has no test |
 | UI-07 | Effects Studio section | 5 | MUST | NOT STARTED | |
 | UI-08 | AI Studio section | 7 | MUST | NOT STARTED | |
@@ -57,7 +57,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Store layer tested (ProjectStoreTest) |
+| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Part C adds "Original" (the default for new projects and in Settings): the canvas takes the shape of the first video or photo added, rotation honoured; a ratio picked at creation wins. Aspect ratio tool (Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9) keeps the resolution class and is undoable. `CanvasRulesTest`, `ProjectSessionEditTest.originalTakesTheFirstPictureAndTheAspectToolIsUndoable`, `EditorLayoutTest.aspectToolChangesTheCanvasAndIsUndoable`. Original needs the phone |
 | PRJ-02 | Open project | 1 | MUST | IMPLEMENTED |  |
 | PRJ-03 | Atomic save | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). crashMidWriteKeepsLastGoodVersion |
 | PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). SessionAndAutosaveTest |
@@ -106,8 +106,8 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 |---|---|---|---|---|---|
 | DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
 | DEV-02 | Export capabilities report as a text file | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Saved as a .txt file through the system picker |
-| DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | NOT STARTED | |
-| DEV-04 | Runtime codec checks before decode and export | 2 | MUST | IMPLEMENTED | `PlaybackSupport.check`: each track matched with `MediaCodecList.findDecoderForFormat` before decoding; the preview shows "Can't show …: reason". `EditorScreenTest` shows the notice for a file that is not a real video, but Robolectric's codec list is not the phone's, so the real check needs the device. Export side comes in Part C |
+| DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | IMPLEMENTED | Export refuses to start unless free space ≥ 2 × estimate × 1.1 + 256 MB (temp file plus the copy, DECISIONS.md), with the numbers in the message. `ExportPlannerTest.lowStorageIsRefusedWithTheNumbers`. Proxy jobs come in Milestone 6 |
+| DEV-04 | Runtime codec checks before decode and export | 2 | MUST | IMPLEMENTED | Decode: `PlaybackSupport.check` (Part B). Export: the H.264 encoder is chosen from `MediaCodecList` for the project size and rate, hardware first, software only if it reports support; otherwise the sheet shows each encoder and its limit (`EncoderChoiceTest`). The phone's own list needs the device |
 | DEV-05 | Memory-pressure handling and cache eviction | 2 | MUST | IMPLEMENTED | Editor stop → playback stops, decoders, GL context and AudioTrack released; `onTrimMemory` (UI hidden, running low/critical) drops decoders and photo textures; photo textures LRU-capped at 96 MB. Needs the phone to confirm |
 | DEV-06 | Thermal monitoring, throttling and warnings | 6 | MUST | NOT STARTED | |
 
@@ -118,7 +118,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-01 | Timeline model and rational frame/time math | 2 | MUST | TESTED | `FrameMathTest` (frame ↔ time round trip at 5 rates over 10 h), `FrameRateTest`; timeline invariants checked after every edit (`TimelineValidator`) |
 | TL-02 | Multiple video, image and audio tracks | 2 | MUST | TESTED | `ClipPlacementTest` (video, image and audio placement across tracks); the UI tests use video, photo and audio tracks |
 | TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | TESTED | `TrackEditsTest`; `EditorToolbarTest` adds, renames, moves and deletes a track from the header menu |
-| TL-04 | Lock, hide, mute tracks | 2 | MUST | TESTED | `TrackEditsTest`, `DeleteTest` (locked tracks refuse with the reason); `EditorScreenTest` shows the lock message; `EditorToolbarTest` hides and mutes. Mute becomes audible with playback in Part B |
+| TL-04 | Lock, hide, mute tracks | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. `TrackEditsTest`, `DeleteTest` (locked tracks refuse with the reason); `EditorScreenTest` shows the lock message; `EditorToolbarTest` hides and mutes. Mute becomes audible with playback in Part B |
 | TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
@@ -132,7 +132,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
 | TL-16 | Multi-clip selection | 2 | MUST | TESTED | `EditorScreenTest`: a tap selects a clip with its linked sound; a long-press adds another clip |
 | TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | TESTED | `TimelineGeometryTest`; `EditorScreenTest` pinch zoom; `EditorToolbarTest` drag-scroll with fling |
-| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | TESTED | Playhead fixed at centre. `EditorScreenTest`: a ruler tap lands on a frame, and the preview shows the real decoder result. `EditorToolbarTest`: scrolling settles on a frame; ±1 frame steps exactly one |
+| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | TESTED | Playhead fixed at centre. `EditorScreenTest`: a ruler tap lands on a frame, and the preview shows the real decoder result. `EditorToolbarTest`: scrolling settles on a frame; ±1 frame steps exactly one. Part C: the playhead stops at the end of the last clip, and the time reads MM:SS / MM:SS (hours only past an hour, frames only while stepping or zoomed in): `TimeFormatTest` (5), `DragEditsTest.draggingPastTheEndExtendsTheTimeline` |
 | TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | TESTED | `SnappingTest`, `DragEditsTest`; `EditorToolbarTest` drops a clip next to a marker and it snaps onto it |
 | TL-20 | Ripple editing mode | 2 | SHOULD | TESTED | `TrimEditsTest`, `RippleLinkTest`; `EditorToolbarTest` ripple-trims a photo and the later clip and its linked sound move |
 | TL-21 | Markers | 2 | SHOULD | TESTED | `MarkerEditsTest`; `EditorToolbarTest` adds, names, selects and deletes markers |
@@ -146,11 +146,11 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| PRV-01 | Decode → GL compositor → SurfaceView preview | 2 | MUST | IMPLEMENTED | `:engine:render`: MediaExtractor/MediaCodec → SurfaceTexture → GL ES 3 `Compositor.renderFrame(timeline, timeUs, target, scale)` → SurfaceView. Fit/centre, rotation, track order, hidden tracks, opaque-cover skipping: `PlacementTest` (4), `FramePlanTest` (8), `TexCoordsTest` (2). HDR tone-mapped in the shader (DECISIONS.md). The GL path itself runs only on a device |
-| PRV-02 | Play and pause with audio as master clock | 2 | MUST | IMPLEMENTED | AudioTrack position is the master clock, system clock when nothing is audible. `PlaybackClockTest` (5): 10 simulated minutes at 24/30/60 fps never more than 1 frame off. Real A/V sync needs the phone |
-| PRV-03 | Frame-accurate seeking and stepping | 2 | MUST | IMPLEMENTED | Paused: every playhead change (scrub, ruler tap, frame step, edit jump) draws the composited frame at that frame's start; decoder seeks to the previous sync frame and decodes forward to the exact frame. Needs the phone |
-| PRV-04 | Loop playback and preview playback speed | 2 | SHOULD | IN PROGRESS | Loop playback built (More › Loop playback: in point/start → out point/end). Playback speed not built: AudioTrack position-to-timeline mapping at other speeds can't be verified without the phone (DECISIONS.md) |
-| PRV-05 | Full-screen preview | 2 | SHOULD | IMPLEMENTED | Full screen: preview only, rotation allowed (full user sensor), system bars hidden, Back or the exit button returns to portrait. Layout checked in `EditorLayoutTest.previewIsFullWidthAndTheLargestElement`; rotation needs the phone |
+| PRV-01 | Decode → GL compositor → SurfaceView preview | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. `:engine:render`: MediaExtractor/MediaCodec → SurfaceTexture → GL ES 3 `Compositor.renderFrame(timeline, timeUs, target, scale)` → SurfaceView. Fit/centre, rotation, track order, hidden tracks, opaque-cover skipping: `PlacementTest` (4), `FramePlanTest` (8), `TexCoordsTest` (2). HDR tone-mapped in the shader (DECISIONS.md). The GL path itself runs only on a device |
+| PRV-02 | Play and pause with audio as master clock | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. AudioTrack position is the master clock, system clock when nothing is audible. `PlaybackClockTest` (5): 10 simulated minutes at 24/30/60 fps never more than 1 frame off. Real A/V sync needs the phone |
+| PRV-03 | Frame-accurate seeking and stepping | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Paused: every playhead change (scrub, ruler tap, frame step, edit jump) draws the composited frame at that frame's start; decoder seeks to the previous sync frame and decodes forward to the exact frame. Needs the phone |
+| PRV-04 | Loop playback and preview playback speed | 2 | SHOULD | IN PROGRESS | Loop playback built (Edit options › Loop playback). Playback speed not built in Part C: export took the session; it stays a SHOULD for later (DECISIONS.md 2026-12-07) |
+| PRV-05 | Full-screen preview | 2 | SHOULD | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Full screen: preview only, rotation allowed (full user sensor), system bars hidden, Back or the exit button returns to portrait. Layout checked in `EditorLayoutTest.previewIsFullWidthAndTheLargestElement`; rotation needs the phone |
 | PRV-06 | Safe-area and aspect-ratio guides | 3 | SHOULD | NOT STARTED | |
 | PRV-07 | Adaptive preview resolution | 6 | MUST | NOT STARTED | |
 | PRV-08 | Proxy generation and proxy preview | 6 | MUST | NOT STARTED | For 4K sources |
@@ -161,7 +161,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| VID-01 | Image clips with adjustable duration | 2 | MUST | TESTED | `TrimEditsTest`; `EditorToolbarTest` sets a photo's duration in the dialog |
+| VID-01 | Image clips with adjustable duration | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. `TrimEditsTest`; `EditorToolbarTest` sets a photo's duration in the dialog |
 | VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
 | VID-03 | Crop | 3 | MUST | NOT STARTED | |
 | VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |
@@ -216,8 +216,8 @@ Auto captions are AI-03; text-to-speech is AI-08.
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| AUD-01 | Audio engine: decode, resample to 48 kHz float, mix | 2 | MUST | IMPLEMENTED | `:engine:audio`: MediaCodec decode → float PCM → linear resample to 48 kHz stereo → mix of unmuted audio tracks (incl. linked video sound) → float AudioTrack. `AudioMixTest` (7): which clips are heard, sample-exact offsets, muted tracks, PCM conversion, resampling. Decoding runs only on a device |
-| AUD-02 | Audio clip editing via timeline operations | 2 | MUST | TESTED | Audio clips use the same timeline edits as video (move, trim, split, delete, link): core:model edit tests, `EditorScreenTest`/`EditorToolbarTest` (linked sound moved, trimmed, rippled). `AudioMixTest` checks the mix follows the edited clips (start, source offset, mute) |
+| AUD-01 | Audio engine: decode, resample to 48 kHz float, mix | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. `:engine:audio`: MediaCodec decode → float PCM → linear resample to 48 kHz stereo → mix of unmuted audio tracks (incl. linked video sound) → float AudioTrack. `AudioMixTest` (7): which clips are heard, sample-exact offsets, muted tracks, PCM conversion, resampling. Decoding runs only on a device |
+| AUD-02 | Audio clip editing via timeline operations | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Audio clips use the same timeline edits as video (move, trim, split, delete, link): core:model edit tests, `EditorScreenTest`/`EditorToolbarTest` (linked sound moved, trimmed, rippled). `AudioMixTest` checks the mix follows the edited clips (start, source offset, mute) |
 | AUD-03 | Clip volume, fade in, fade out | 4 | MUST | NOT STARTED | |
 | AUD-04 | Volume automation | 4 | MUST | NOT STARTED | Uses KF-04 |
 | AUD-05 | Extract audio from a video clip | 4 | MUST | NOT STARTED | |
@@ -270,11 +270,11 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| EXP-01 | Basic export: whole timeline, 1080p30, H.264 + AAC, MP4, via shared compositor | 2 | MUST | NOT STARTED | |
-| EXP-02 | Foreground service with progress and cancel; partial files deleted | 2 | MUST | NOT STARTED | |
-| EXP-03 | Write to temp file, then copy to the chosen destination | 2 | MUST | NOT STARTED | |
-| EXP-04 | Custom filename and destination | 2 | MUST | NOT STARTED | |
-| EXP-05 | Failed export leaves the project untouched and reports why | 2 | MUST | NOT STARTED | |
+| EXP-01 | Basic export: whole timeline, 1080p30, H.264 + AAC, MP4, via shared compositor | 2 | MUST | IMPLEMENTED | `:engine:export`: each frame drawn by the preview's own `Compositor.renderFrame` into the H.264 encoder's input surface (EGL), PTS `FrameMath.timeOf(n)` (constant frame rate), project size and rate; sound from the shared `TimelineMixer` through a windowed-sinc resampler into AAC-LC 48 kHz stereo 192 kbps; MediaMuxer MP4. Bitrate table in DECISIONS.md. HDR tone-mapped as in the preview. Any clip that can't be drawn or heard fails the export with its reason. Unit: `ExportPlannerTest` (6), `EncoderChoiceTest` (3), `SincResamplerTest` (4). Device: `ExporterTest` (emulator, see DEVELOPMENT_STATUS.md) |
+| EXP-02 | Foreground service with progress and cancel; partial files deleted | 2 | MUST | IMPLEMENTED | `ExportService`: foreground service of type mediaProcessing with a partial wake lock (keeps going with the screen off), notification with progress, time left and Cancel; also handles Android's mediaProcessing time limit. Cancel or failure deletes the temp file and the destination document (`ExporterTest.cancelDeletesThePartialFile`). Pauses while the phone is SEVERE or hotter, resumes at MODERATE (`ThermalGate`) |
+| EXP-03 | Write to temp file, then copy to the chosen destination | 2 | MUST | IMPLEMENTED | Written to app storage (no-backup files), then copied to the destination with truncate + sync, then the temp file is deleted (`ExporterTest.copyToTheDestinationDeletesTheTempFile`) |
+| EXP-04 | Custom filename and destination | 2 | MUST | IMPLEMENTED | Export sheet: destination and file name through the system Create document picker; default name "<project> yyyy-MM-dd HH.mm.mp4". When done: "Saved to …" with Open and Share. A picked but unused destination is deleted again |
+| EXP-05 | Failed export leaves the project untouched and reports why | 2 | MUST | IMPLEMENTED | The export works on a frozen copy of the timeline and never writes the project. The sheet lists every reason before starting (empty timeline, missing or undecodable media, no usable encoder, low storage); failures during the export show the reason. `ExporterTest.failureLeavesNoFileAndTheManifestByteIdentical` |
 | EXP-06 | 480p, 720p, 1080p, 1440p; 4K where the encoder supports it | 6 | MUST | NOT STARTED | |
 | EXP-07 | 24, 25, 30, 50, 60 fps (plus 23.976 and 29.97) | 6 | MUST | NOT STARTED | |
 | EXP-08 | HEVC where supported | 6 | MUST | NOT STARTED | |

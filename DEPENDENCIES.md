@@ -45,6 +45,10 @@ Milestone 2 Part B (playback) adds no third-party library. `:engine:render` and 
 | Robolectric | 4.18.1 | MIT | Added in M2 Part A (2026-12-07). Runs the editor screen on the JVM with native graphics, so real touches can be tested without an emulator (this container has no KVM, and the CI emulator job is manual) |
 | Compose UI test (`ui-test-junit4`, `ui-test-manifest`) | from Compose BOM 2026.12.00 | Apache-2.0 | Added in M2 Part A. Drives the editor screen in the Robolectric test: taps, swipes, long-press, pinch, screenshots |
 
+## No new library in M2 Part C
+
+Export uses only platform APIs (MediaCodec, MediaMuxer, EGL, foreground service). The high-quality resampler for export is our own Kaiser-windowed sinc in `:engine:audio` (`SincResampler`, DECISIONS.md 2026-12-08), not a library.
+
 ## CI (GitHub Actions)
 
 `actions/checkout@v4`, `actions/setup-java@v4`, `gradle/actions/setup-gradle@v4`, `actions/upload-artifact@v4`, `reactivecircus/android-emulator-runner@v2` (instrumented tests). All are MIT-licensed. The release is published with the preinstalled `gh` CLI.

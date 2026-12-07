@@ -41,8 +41,12 @@ class TimelineManifestTest {
         assertEquals(listOf(sampleMedia(1), sampleMedia(2)), migrated.media)
 
         // Every v1 field survives unchanged: the v2 JSON minus the timeline is the v1 JSON with version 2.
+        // The only addition is settings.originalAspect (M2 Part C), whose default keeps the v1 canvas.
         val v2Json = ManifestCodec.json.parseToJsonElement(codec.encode(migrated)).jsonObject
-        assertEquals(JsonObject(v1Json + ("schemaVersion" to JsonPrimitive(2))), JsonObject(v2Json - "timeline"))
+        val v2Settings = v2Json.getValue("settings").jsonObject
+        assertEquals(JsonPrimitive(false), v2Settings["originalAspect"])
+        val comparable = v2Json - "timeline" + ("settings" to JsonObject(v2Settings - "originalAspect"))
+        assertEquals(JsonObject(v1Json + ("schemaVersion" to JsonPrimitive(2))), JsonObject(comparable))
     }
 
     @Test fun migrationStepIsExactlyOneVersionAndRefusesATimelineInV1() {
