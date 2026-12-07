@@ -9,7 +9,6 @@ import com.vedit.core.data.OpenResult
 import com.vedit.core.data.ProjectRepository
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.data.ProjectSessionManager
-import com.vedit.core.data.di.ApplicationScope
 import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.model.ProjectSettings
@@ -19,7 +18,6 @@ import com.vedit.core.project.BackupInfo
 import com.vedit.core.project.ProjectStore
 import com.vedit.core.ui.formatDateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +32,10 @@ sealed interface WorkspaceState {
     data class Ready(val session: ProjectSession) : WorkspaceState
 }
 
-/** Opens a project (PRJ-02) and serves its settings (PRJ-11) and backups (PRJ-14) tabs. */
+/**
+ * The project workspace, reached from the editor: media (MED-*), settings (PRJ-11) and backups (PRJ-14).
+ * The editor owns the open project and closes it when the owner leaves the editor.
+ */
 @HiltViewModel
 class WorkspaceViewModel @Inject constructor(
     savedState: SavedStateHandle,
@@ -42,7 +43,6 @@ class WorkspaceViewModel @Inject constructor(
     private val repository: ProjectRepository,
     settingsRepository: SettingsRepository,
     mirror: BackupMirror,
-    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     val projectId: String = checkNotNull(savedState["projectId"])
 
@@ -133,11 +133,6 @@ class WorkspaceViewModel @Inject constructor(
             _busy.value = null
             loadBackups()
         }
-    }
-
-    override fun onCleared() {
-        // Leaving the workspace saves and closes the project, even though this ViewModel is gone.
-        appScope.launch { sessions.close() }
     }
 
     private companion object {

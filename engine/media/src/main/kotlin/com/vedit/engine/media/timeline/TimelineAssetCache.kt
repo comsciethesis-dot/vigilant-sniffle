@@ -77,9 +77,12 @@ class TimelineAssetCache(context: Context, private val scope: CoroutineScope) {
         _filmstrips.update { m -> m.filterValues { it !is AssetState.Failed } }
     }
 
-    /** Called from `onTrimMemory`: strips are cheap to reload from disk, so they go first. */
+    /**
+     * Called from `onTrimMemory`: once the app is in the background list, strips go first, because they
+     * are cheap to reload from disk. Merely hiding the UI (for example the import picker) keeps them.
+     */
     fun onTrimMemory(level: Int) {
-        if (level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        if (level < ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) return
         val dropped = synchronized(filmUse) { filmUse.keys.toSet().also { filmUse.clear() } }
         if (dropped.isEmpty()) return
         _filmstrips.update { m -> m - dropped }

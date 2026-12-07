@@ -1,0 +1,258 @@
+package com.vedit.feature.editor.timeline
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.sp
+import com.vedit.core.model.FrameMath
+import com.vedit.core.model.MediaItem
+import com.vedit.core.model.timeline.Clip
+import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.timeline.Track
+import com.vedit.engine.media.timeline.FilmstripLayout
+import com.vedit.engine.media.timeline.Waveform
+import kotlin.math.roundToInt
+
+data class TimelineColors(
+    val background: Color,
+    val rowEven: Color,
+    val rowOdd: Color,
+    val ruler: Color,
+    val tick: Color,
+    val text: Color,
+    val video: Color,
+    val image: Color,
+    val audio: Color,
+    val missing: Color,
+    val wave: Color,
+    val waveMuted: Color,
+    val selection: Color,
+    val linked: Color,
+    val playhead: Color,
+    val snap: Color,
+    val marker: Color,
+    val markerSelected: Color,
+    val inOut: Color,
+    val error: Color,
+)
+
+/** A strip ready to draw: its layout and the sprite as an [ImageBitmap]. */
+class StripImage(val layout: FilmstripLayout, val image: ImageBitmap)
+
+/** A rejected move shown where the owner tried to drop the clip. */
+data class Ghost(val trackId: String, val startUs: Long, val endUs: Long)
+
+/** Everything one frame of the timeline needs. Sizes are pixels. */
+class TimelineScene(
+    val timeline: Timeline,
+    val fm: FrameMath,
+    val axis: TimeAxis,
+    val rows: TrackRows,
+    val rulerHeight: Float,
+    val scrollY: Float,
+    val selection: Set<String>,
+    val linked: Set<String>,
+    val selectedMarkerId: String?,
+    val media: Map<String, MediaItem>,
+    val missing: Set<String>,
+    val waveforms: Map<String, Waveform>,
+    val strips: Map<String, StripImage>,
+    val photos: Map<String, ImageBitmap>,
+    val ghost: Ghost?,
+    val snapUs: Long?,
+    val colors: TimelineColors,
+    val text: TextMeasurer,
+    val dp: Float,
+)
+
+/** Draws the timeline (TL-17): tracks and clips, then the ruler, markers, in/out and the playhead. */
+fun DrawScope.drawTimeline(s: TimelineScene) {
+    drawRect(s.colors.background)
+    clipRect(top = s.rulerHeight) {
+        translate(top = s.rulerHeight - s.scrollY) {
+            s.rows.rows.forEachIndexed { i, row ->
+                if (row.bottom < s.scrollY || row.top > s.scrollY + size.height) return@forEachIndexed
+                drawRect(if (i % 2 == 0) s.colors.rowEven else s.colors.rowOdd, Offset(0f, row.top), Size(size.width, row.height))
+                val track = s.timeline.track(row.trackId) ?: return@forEachIndexed
+                for (clip in track.clips) {
+                    val l = s.axis.x(clip.startUs)
+                    val r = s.axis.x(clip.endUs)
+                    if (r < 0f || l > size.width) continue
+                    drawClip(s, track, clip, l, r, row.top + 2 * s.dp, row.height - 4 * s.dp)
+                }
+                if (track.locked) drawLocked(s, row.top, row.height)
+            }
+            s.ghost?.let { g ->
+                s.rows.row(g.trackId)?.let { row ->
+                    val l = s.axis.x(g.startUs)
+                    drawRoundRect(s.colors.error, Offset(l, row.top + 2 * s.dp), Size(s.axis.x(g.endUs) - l, row.height - 4 * s.dp),
+                        CornerRadius(4 * s.dp), style = Stroke(2 * s.dp))
+                }
+            }
+        }
+    }
+    drawRuler(s)
+    s.snapUs?.let { t ->
+        val x = s.axis.x(t)
+        drawLine(s.colors.snap, Offset(x, 0f), Offset(x, size.height), 1.5f * s.dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * s.dp, 4 * s.dp)))
+    }
+    val px = s.axis.centerX
+    drawLine(s.colors.playhead, Offset(px, 0f), Offset(px, size.height), 2 * s.dp)
+    val head = Path().apply {
+        moveTo(px - 6 * s.dp, 0f); lineTo(px + 6 * s.dp, 0f); lineTo(px, 8 * s.dp); close()
+    }
+    drawPath(head, s.colors.playhead)
+}
+
+private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
+    val item = s.media[clip.mediaId]
+    val missing = clip.mediaId in s.missing || item == null
+    val base = when {
+        missing -> s.colors.missing
+        clip.kind == ClipKind.VIDEO -> s.colors.video
+        clip.kind == ClipKind.IMAGE -> s.colors.image
+        else -> s.colors.audio
+    }
+    val alpha = if (track.hidden) 0.35f else 1f
+    val radius = CornerRadius(4 * s.dp)
+    drawRoundRect(base, Offset(l, top), Size(r - l, h), radius, alpha = alpha)
+    val visL = maxOf(l, 0f)
+    val visR = minOf(r, size.width)
+    clipRect(visL, top, visR, top + h) {
+        if (!missing) when (clip.kind) {
+            ClipKind.VIDEO -> s.strips[clip.mediaId]?.let { drawStrip(s, clip, it, visL, visR, top, h, alpha) }
+            ClipKind.IMAGE -> s.photos[clip.mediaId]?.let { drawPhoto(it, visL, visR, l, top, h, alpha) }
+            ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (track.muted) s.colors.waveMuted else s.colors.wave) }
+        }
+        val name = item?.displayName ?: "Unknown media"
+        val label = if (missing) "Missing: $name" else name
+        val maxW = (visR - visL - 8 * s.dp).roundToInt()
+        if (maxW > 12 * s.dp) {
+            val layout = s.text.measure(label, TextStyle(color = s.colors.text, fontSize = 11.sp), overflow = TextOverflow.Ellipsis,
+                maxLines = 1, constraints = Constraints(maxWidth = maxW))
+            drawRect(Color.Black.copy(alpha = 0.45f), Offset(visL + 2 * s.dp, top + 2 * s.dp), Size(layout.size.width + 4f * s.dp, layout.size.height.toFloat()))
+            drawText(layout, topLeft = Offset(visL + 4 * s.dp, top + 2 * s.dp))
+        }
+    }
+    when (clip.id) {
+        in s.selection -> {
+            drawRoundRect(s.colors.selection, Offset(l, top), Size(r - l, h), radius, style = Stroke(2 * s.dp))
+            val hw = minOf(10 * s.dp, (r - l) / 3f)
+            drawRoundRect(s.colors.selection, Offset(l, top), Size(hw, h), radius)
+            drawRoundRect(s.colors.selection, Offset(r - hw, top), Size(hw, h), radius)
+            drawLine(base, Offset(l + hw / 2, top + h * 0.3f), Offset(l + hw / 2, top + h * 0.7f), 1.5f * s.dp)
+            drawLine(base, Offset(r - hw / 2, top + h * 0.3f), Offset(r - hw / 2, top + h * 0.7f), 1.5f * s.dp)
+        }
+        in s.linked -> drawRoundRect(s.colors.linked, Offset(l, top), Size(r - l, h), radius,
+            style = Stroke(1.5f * s.dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * s.dp, 4 * s.dp))))
+    }
+}
+
+/** TL-24: tiles of the video's strip, each showing the source time at its left edge. */
+private fun DrawScope.drawStrip(s: TimelineScene, clip: Clip, strip: StripImage, visL: Float, visR: Float, top: Float, h: Float, alpha: Float) {
+    val layout = strip.layout
+    val slotW = h * layout.tileWidth / layout.tileHeight
+    if (slotW < 2f) return
+    val clipL = s.axis.x(clip.startUs)
+    var x = clipL + ((visL - clipL) / slotW).toInt() * slotW
+    while (x < visR) {
+        val tile = layout.tileAt(clip.sourceTimeAt(s.axis.time(x)))
+        drawImage(
+            strip.image,
+            srcOffset = IntOffset(layout.tileLeft(tile), layout.tileTop(tile)),
+            srcSize = IntSize(layout.tileWidth, layout.tileHeight),
+            dstOffset = IntOffset(x.roundToInt(), top.roundToInt()),
+            dstSize = IntSize(slotW.roundToInt().coerceAtLeast(1), h.roundToInt()),
+            alpha = alpha,
+        )
+        x += slotW
+    }
+}
+
+private fun DrawScope.drawPhoto(image: ImageBitmap, visL: Float, visR: Float, clipL: Float, top: Float, h: Float, alpha: Float) {
+    if (image.width <= 0 || image.height <= 0) return
+    val slotW = (h * image.width / image.height).coerceAtLeast(8f)
+    var x = clipL + ((visL - clipL) / slotW).toInt() * slotW
+    while (x < visR) {
+        drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset(x.roundToInt(), top.roundToInt()),
+            IntSize(slotW.roundToInt(), h.roundToInt()), alpha = alpha)
+        x += slotW
+    }
+}
+
+/** MED-15: one bar per few pixels, the loudest peak in the source time under it. */
+private fun DrawScope.drawWave(s: TimelineScene, clip: Clip, wave: Waveform, visL: Float, visR: Float, top: Float, h: Float, color: Color) {
+    val step = 3 * s.dp / 2
+    val mid = top + h / 2
+    val half = h / 2 - 2 * s.dp
+    var x = visL
+    while (x < visR) {
+        val from = clip.sourceTimeAt(s.axis.time(x))
+        val to = clip.sourceTimeAt(s.axis.time(x + step))
+        val p = wave.peak(from, maxOf(to, from + 1))
+        if (p > 0f) drawLine(color, Offset(x, mid - p * half), Offset(x, mid + p * half), step * 0.7f)
+        x += step
+    }
+}
+
+private fun DrawScope.drawLocked(s: TimelineScene, top: Float, h: Float) {
+    clipRect(0f, top, size.width, top + h) {
+        var x = -h
+        while (x < size.width) {
+            drawLine(Color.White.copy(alpha = 0.08f), Offset(x, top + h), Offset(x + h, top), 2 * s.dp)
+            x += 14 * s.dp
+        }
+    }
+}
+
+private fun DrawScope.drawRuler(s: TimelineScene) {
+    val h = s.rulerHeight
+    drawRect(s.colors.ruler, size = Size(size.width, h))
+    val t = s.timeline
+    if (t.inUs != null || t.outUs != null) {
+        val l = s.axis.x(t.inUs ?: 0L)
+        val r = s.axis.x(t.outUs ?: t.durationUs)
+        drawRect(s.colors.inOut.copy(alpha = 0.35f), Offset(l, 0f), Size(r - l, h))
+        t.inUs?.let { drawLine(s.colors.inOut, Offset(l, 0f), Offset(l, size.height), 1.5f * s.dp) }
+        t.outUs?.let { drawLine(s.colors.inOut, Offset(r, 0f), Offset(r, size.height), 1.5f * s.dp) }
+    }
+    val scale = RulerScale.choose(s.fm, s.axis.pxPerSecond, 72 * s.dp)
+    val range = s.axis.visible(size.width)
+    val style = TextStyle(color = s.colors.tick, fontSize = 10.sp)
+    for (tick in scale.ticks(s.fm, range.first, range.last)) {
+        val x = s.axis.x(tick)
+        drawLine(s.colors.tick, Offset(x, h * 0.55f), Offset(x, h), 1f * s.dp)
+        drawText(s.text, scale.label(s.fm, tick), Offset(x + 3 * s.dp, 1 * s.dp), style)
+    }
+    for (m in t.markers) {
+        val x = s.axis.x(m.timeUs)
+        if (x < -40 * s.dp || x > size.width + 40 * s.dp) continue
+        val color = if (m.id == s.selectedMarkerId) s.colors.markerSelected else s.colors.marker
+        val flag = Path().apply {
+            moveTo(x, h); lineTo(x - 6 * s.dp, h - 10 * s.dp); lineTo(x + 6 * s.dp, h - 10 * s.dp); close()
+        }
+        drawPath(flag, color)
+        if (m.label.isNotBlank()) {
+            val layout = s.text.measure(m.label, TextStyle(color = color, fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                constraints = Constraints(maxWidth = (120 * s.dp).roundToInt()))
+            drawText(layout, topLeft = Offset(x + 7 * s.dp, h - 10 * s.dp - layout.size.height / 2f))
+        }
+    }
+    drawLine(s.colors.tick.copy(alpha = 0.4f), Offset(0f, h), Offset(size.width, h), 1f)
+}

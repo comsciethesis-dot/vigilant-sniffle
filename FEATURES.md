@@ -47,8 +47,8 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | UI-02 | Bottom navigation showing only working sections | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Projects, Settings in M1 |
 | UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `:core:ui` Components.kt |
 | UI-04 | Portrait layouts for projects and settings | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
-| UI-05 | Landscape editor workspace | 2 | MUST | NOT STARTED | |
-| UI-06 | Editor tab resumes the last project | 2 | SHOULD | NOT STARTED | |
+| UI-05 | Landscape editor workspace | 2 | MUST | IMPLEMENTED | Landscape editor: media panel, still-frame preview, controls, selection toolbar, timeline (`:feature:editor`) |
+| UI-06 | Editor tab resumes the last project | 2 | SHOULD | IMPLEMENTED | Editor tab opens the last opened project, or explains there is none with a "Go to Projects" action |
 | UI-07 | Effects Studio section | 5 | MUST | NOT STARTED | |
 | UI-08 | AI Studio section | 7 | MUST | NOT STARTED | |
 | UI-09 | Accessibility pass: content descriptions, touch targets, font scaling | 9 | MUST | NOT STARTED | |
@@ -77,7 +77,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | PRJ-18 | Project folders | 1 | SHOULD | IMPLEMENTED |  |
 | PRJ-19 | Mirror backups to a user-chosen folder | 1 | SHOULD | IMPLEMENTED | Survives uninstall. One .vedit per project in a SAF folder |
 | PRJ-20 | Project templates | 3 | SHOULD | NOT STARTED | |
-| PRJ-21 | Tapping a `.vedit` file in a file manager offers VEDIT Studio and opens the import flow | 2 | SHOULD | NOT STARTED | |
+| PRJ-21 | Tapping a `.vedit` file in a file manager offers VEDIT Studio and opens the import flow | 2 | SHOULD | IMPLEMENTED | VIEW intent filter (content URIs, generic/zip types); Projects screen asks before importing and refuses files not named `.vedit` |
 
 ## 4. Media library (MED)
 
@@ -97,7 +97,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
 | MED-14 | MKV and WebM where the device can decode them | 1 | SHOULD | IMPLEMENTED | Accepted when MediaCodecList has a decoder; ContainerSnifferTest.matroska |
-| MED-15 | Audio waveforms with cache | 2 | MUST | IN PROGRESS | Streaming decode (MediaExtractor + MediaCodec) and disk cache in `:engine:media`; peak maths unit-tested (`WaveformTest`); not yet drawn in the editor |
+| MED-15 | Audio waveforms with cache | 2 | MUST | IMPLEMENTED | Streaming decode (MediaExtractor + MediaCodec), disk cache keyed by fingerprint, drawn on audio clips; peak maths unit-tested (`WaveformTest`) |
 | MED-16 | Optional "copy media into project" mode | 6 | SHOULD | NOT STARTED | |
 
 ## 5. Device and system (DEV)
@@ -115,31 +115,31 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| TL-01 | Timeline model and rational frame/time math | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-02 | Multiple video, image and audio tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-04 | Lock, hide, mute tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-01 | Timeline model and rational frame/time math | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-02 | Multiple video, image and audio tracks | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-04 | Lock, hide, mute tracks | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
 | TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
-| TL-08 | Add clips from the media library | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-09 | Move clips within and between tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-10 | Split | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-11 | Trim head and tail | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-12 | Delete and ripple delete | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-13 | Duplicate, copy, paste | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-08 | Add clips from the media library | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-09 | Move clips within and between tracks | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-10 | Split | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-11 | Trim head and tail | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-12 | Delete and ripple delete | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-13 | Duplicate, copy, paste | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
 | TL-14 | Replace clip | 3 | SHOULD | NOT STARTED | |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
-| TL-16 | Multi-clip selection | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | NOT STARTED | |
-| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | NOT STARTED | |
-| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-20 | Ripple editing mode | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-21 | Markers | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-22 | In and out points | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-23 | Undo and redo | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | IN PROGRESS | Generator and disk cache in `:engine:media`; tile layout unit-tested (`FilmstripLayoutTest`); not yet drawn in the editor |
-| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | IN PROGRESS | "Track synchronization". Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-16 | Multi-clip selection | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | IMPLEMENTED | Drag to scroll with fling, pinch to zoom; axis and ruler maths unit-tested (`TimelineGeometryTest`) |
+| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | IMPLEMENTED | Playhead fixed at centre, scroll scrubs and settles on a frame; ±1 frame buttons; preview shows the frame after scrubbing settles |
+| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-20 | Ripple editing mode | 2 | SHOULD | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-21 | Markers | 2 | SHOULD | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-22 | In and out points | 2 | SHOULD | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-23 | Undo and redo | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
+| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | IMPLEMENTED | Sync-frame strips via MediaMetadataRetriever, disk cache, drawn on video clips; tile layout unit-tested (`FilmstripLayoutTest`) |
+| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | IMPLEMENTED | "Track synchronization". Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
 | TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
 
 ## 7. Preview (PRV)
@@ -161,7 +161,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| VID-01 | Image clips with adjustable duration | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| VID-01 | Image clips with adjustable duration | 2 | MUST | IMPLEMENTED | Model unit-tested in `:core:model`; editor UI built (`:feature:editor`), not yet tested in the UI |
 | VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
 | VID-03 | Crop | 3 | MUST | NOT STARTED | |
 | VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |

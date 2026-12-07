@@ -2,6 +2,7 @@ package com.vedit.feature.projects
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vedit.core.data.ProjectIndexing
@@ -17,6 +18,7 @@ import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.VLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -136,6 +139,18 @@ class ProjectsViewModel @Inject constructor(
             "This project already exists, so it was imported as a copy: \"${result.manifest.name}\"."
         } else {
             "Imported \"${result.manifest.name}\"."
+        }
+    }
+
+    /** The file name a document provider reports for [uri], or null if it reports none. */
+    suspend fun displayName(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+            }
+        } catch (e: Exception) {
+            VLog.w(TAG, "No display name for an incoming file: ${e.message}")
+            null
         }
     }
 

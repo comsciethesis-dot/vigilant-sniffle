@@ -1,6 +1,7 @@
 package com.vedit.studio
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import com.vedit.core.data.BackupMirror
 import com.vedit.core.data.ProjectRepository
 import com.vedit.core.data.RecoveryRepository
@@ -9,6 +10,7 @@ import com.vedit.core.data.log.FileLogSink
 import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.model.VLog
 import com.vedit.core.project.BackupManager
+import com.vedit.core.ui.ThumbnailMemoryCache
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +58,12 @@ class VeditApplication : Application() {
             // When the owner changes the backup count, trim existing backups to it.
             settings.settings.map { it.backupCount }.distinctUntilChanged().drop(1).collect { projects.applyBackupCount(it) }
         }
+    }
+
+    /** Thumbnail bitmaps are only a cache of files on disk; let them go when Android needs memory. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) ThumbnailMemoryCache.clear()
     }
 
     private fun installCrashLogger() {
