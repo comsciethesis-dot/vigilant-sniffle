@@ -28,9 +28,14 @@ class AudioMasterClock(
     private var anchor: AudioPosition? = null
     private var lastUs = startUs
 
-    /** A new report from the output. Reports that go backwards are ignored. */
+    /**
+     * A new report from the output. Reports that go backwards are ignored, and so are reports of 0
+     * frames: the output hasn't started yet (it is still filling its latency), so there is nothing to
+     * extrapolate from and the clock holds the start position.
+     */
     @Synchronized
     fun onPosition(p: AudioPosition) {
+        if (p.frames <= 0) return
         val a = anchor
         if (a == null || p.frames >= a.frames) anchor = p
     }
