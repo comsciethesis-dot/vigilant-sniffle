@@ -1,5 +1,11 @@
 package com.vedit.core.data
 
+import com.vedit.core.model.FrameMath
+import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.timeline.Conform
+import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.timeline.UndoHistory
 import com.vedit.core.project.AutosaveController
 import com.vedit.core.project.AutosaveState
 import com.vedit.core.project.ProjectManifest
@@ -13,6 +19,9 @@ import kotlinx.coroutines.flow.update
 /**
  * An open project. Edits are pure functions on the manifest; each one marks the session dirty and
  * autosave persists it (debounced, on an interval, and on [flush]).
+ *
+ * Timeline edits go through [edit], which records them in the undo history (TL-23), so every timeline
+ * change, track changes included, can be undone. The history lives as long as the session.
  */
 class ProjectSession internal constructor(
     initial: ProjectManifest,
@@ -29,6 +38,14 @@ class ProjectSession internal constructor(
     private val autosave = AutosaveController(scope, DEBOUNCE_MS, intervalMs) { save() }
     val saveState: StateFlow<AutosaveState> = autosave.state
 
+    private val editLock = Any()
+    private val _history = MutableStateFlow(UndoHistory(initial.timeline))
+    /** Undo history of the timeline; [UndoHistory.present] always equals the manifest's timeline. */
+    val history: StateFlow<UndoHistory> = _history.asStateFlow()
+
+    /** Frame helper for the project's current frame rate. */
+    val frameMath: FrameMath get() = FrameMath(_manifest.value.settings.frameRate)
+
     internal fun start() = autosave.start()
 
     /** Applies [transform] to the manifest and schedules an autosave if anything changed. */
@@ -36,6 +53,51 @@ class ProjectSession internal constructor(
         var changed = false
         _manifest.update { old -> transform(old).also { changed = it != old } }
         if (changed) autosave.markDirty()
+    }
+
+    /**
+     * Applies a timeline edit, a pure function of the current timeline, and records it for undo.
+     * A refused or unchanged edit changes nothing. Returns the result so the UI can show a refusal.
+     */
+    fun edit(op: (Timeline) -> EditResult): EditResult = synchronized(editLock) {
+        val current = _manifest.value.timeline
+        val result = op(current)
+        if (result is EditResult.Applied && result.timeline != current) {
+            _history.value = _history.value.record(result.timeline)
+            update { it.copy(timeline = result.timeline) }
+        }
+        result
+    }
+
+    /** Undoes the last timeline edit. Returns false if there is nothing to undo. */
+    fun undo(): Boolean = step { it.undo() }
+
+    /** Redoes the last undone timeline edit. Returns false if there is nothing to redo. */
+    fun redo(): Boolean = step { it.redo() }
+
+    private fun step(move: (UndoHistory) -> UndoHistory): Boolean = synchronized(editLock) {
+        val before = _history.value
+        val after = move(before)
+        if (after === before) return false
+        _history.value = after
+        update { it.copy(timeline = after.present) }
+        true
+    }
+
+    /**
+     * Changes the project settings (PRJ-11). A new frame rate re-aligns the timeline to the new frames;
+     * that cannot be undone, so the undo history starts over. Refused if a clip would become too short.
+     */
+    fun changeSettings(settings: ProjectSettings): EditResult = synchronized(editLock) {
+        val m = _manifest.value
+        val from = FrameMath(m.settings.frameRate)
+        val to = FrameMath(settings.frameRate)
+        val result = Conform.toFrameRate(m.timeline, from, to)
+        if (result is EditResult.Applied) {
+            if (from != to) _history.value = _history.value.reset(result.timeline)
+            update { it.copy(settings = settings, timeline = result.timeline) }
+        }
+        result
     }
 
     /** Saves pending edits now. Returns true if everything is on disk. */

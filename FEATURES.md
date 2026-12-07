@@ -66,10 +66,10 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | PRJ-07 | Delete project (media untouched) | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). deleteNeverTouchesMediaFiles |
 | PRJ-08 | Recent projects | 1 | MUST | TESTED | ProjectIndexingTest.sortsAndRecents |
 | PRJ-09 | Project search and sort | 1 | MUST | IMPLEMENTED | Sort is unit-tested; search is not |
-| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | First imported media item, or a neutral tile. The choice of item is unit-tested (ProjectIndexingTest); the image itself comes from MED-05 |
+| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | Media of the earliest video or photo clip on the timeline, else the first imported item, else a neutral tile. The choice of item is unit-tested (ProjectIndexingTest); the image itself comes from MED-05 |
 | PRJ-11 | Project settings screen | 1 | MUST | IMPLEMENTED | Workspace tab; resolution, aspect ratio, frame rate |
 | PRJ-12 | Manifest v1 with `schemaVersion`, migration framework | 1 | MUST | TESTED | v1 has no timeline; ManifestCodecTest |
-| PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | NOT STARTED | First real migration |
+| PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | TESTED | v1 fixture written by the M1 codec migrates to v2 with an empty timeline and identical settings; newer formats refused (TimelineManifestTest, ManifestCodecTest) |
 | PRJ-14 | Rolling backups and restore | 1 | MUST | TESTED | BackupManagerTest. Also covers "project history" |
 | PRJ-15 | Crash recovery after unclean shutdown | 1 | MUST | TESTED | SessionAndAutosaveTest (markers, newest valid save) |
 | PRJ-16 | `.vedit` export and import | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Manifest + thumbnails, no media. VeditArchiveTest.exportDeleteImportReproducesManifestExactly |

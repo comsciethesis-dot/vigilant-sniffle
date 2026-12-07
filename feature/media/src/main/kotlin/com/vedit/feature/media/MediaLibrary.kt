@@ -161,10 +161,19 @@ class MediaLibrary internal constructor(
             Result.success(Unit)
         }
 
-    /** Removes [item] from the project (MED-11). The file itself is untouched. */
-    suspend fun remove(session: ProjectSession, item: MediaItem) = withContext(io) {
+    /**
+     * Removes [item] from the project (MED-11). The file itself is untouched. Refused, with the reason,
+     * while timeline clips still use the item, so no clip is left pointing at nothing.
+     */
+    suspend fun remove(session: ProjectSession, item: MediaItem): Result<Unit> = withContext(io) {
+        val used = session.manifest.value.timeline.clipsUsing(item.id).size
+        if (used > 0) {
+            val clips = if (used == 1) "1 clip" else "$used clips"
+            return@withContext Result.failure(IllegalStateException("\"${item.displayName}\" is used by $clips on the timeline. Delete those clips first, then remove it."))
+        }
         session.update { m -> m.copy(media = m.media.filterNot { it.id == item.id }) }
         repository.thumbnailFile(session.id, item.id).delete()
+        Result.success(Unit)
     }
 
     private fun makeThumbnail(projectId: String, item: MediaItem): Boolean =

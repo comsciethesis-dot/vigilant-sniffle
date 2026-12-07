@@ -14,6 +14,7 @@ import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.VLog
+import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.project.BackupInfo
 import com.vedit.core.project.ProjectStore
 import com.vedit.core.ui.formatDateTime
@@ -81,7 +82,16 @@ class WorkspaceViewModel @Inject constructor(
 
     fun rename(name: String) = session()?.update { it.copy(name = ProjectStore.cleanName(name)) }
     fun setFolder(folder: String?) = session()?.update { it.copy(folder = folder?.trim()?.ifEmpty { null }) }
-    fun updateSettings(settings: ProjectSettings) = session()?.update { it.copy(settings = settings) }
+    fun updateSettings(settings: ProjectSettings) {
+        val s = session() ?: return
+        val before = s.manifest.value
+        when (val r = s.changeSettings(settings)) {
+            is EditResult.Rejected -> _message.value = r.reason
+            is EditResult.Applied -> if (!before.settings.frameRate.isEquivalentTo(settings.frameRate) && !before.timeline.isEmpty) {
+                _message.value = "Clips were moved to the nearest ${settings.frameRate.label} fps frames. Undo history was cleared."
+            }
+        }
+    }
     fun dismissMessage() { _message.value = null }
 
     fun loadBackups() = viewModelScope.launch {

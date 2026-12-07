@@ -8,6 +8,13 @@ import com.vedit.core.model.MediaMetadata
 import com.vedit.core.model.MediaType
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.FrameMath
+import com.vedit.core.model.timeline.ClipEdits
+import com.vedit.core.model.timeline.ClipPlacement
+import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.MarkerEdits
+import com.vedit.core.model.timeline.MediaSource
+import com.vedit.core.model.timeline.Timeline
 import java.io.File
 import java.nio.file.Files
 
@@ -44,4 +51,38 @@ val sampleSettings: ProjectSettings = ProjectSettings.of(AspectRatio.LANDSCAPE_1
 fun ProjectStore.addMedia(id: String, vararg items: MediaItem): ProjectManifest {
     val m = loadOrThrow(id)
     return save(m.copy(media = m.media + items, bins = listOf(MediaBin("b1", "B-roll"))))
+}
+
+/** The v1 manifest fixture, written by the Milestone 1 codec (schema 1, no timeline). */
+fun v1Fixture(): String =
+    checkNotNull(TestEnv::class.java.getResource("/fixtures/manifest-v1.json")) { "fixture missing" }.readText()
+
+/**
+ * A timeline with at least [clips] clips: linked video and sound, photos and songs, some split,
+ * spread over as many video and audio tracks as overlaps need, with markers and in/out points.
+ */
+fun bigTimeline(clips: Int, fm: FrameMath = FrameMath(sampleSettings.frameRate)): Timeline {
+    var t = Timeline()
+    var at = 0L
+    var n = 0
+    while (t.clipCount < clips) {
+        val source = when (n % 4) {
+            0 -> MediaSource("m1", MediaType.VIDEO, 5_000_001, hasAudio = true)
+            1 -> MediaSource("p$n", MediaType.IMAGE, null, hasAudio = false)
+            2 -> MediaSource("s$n", MediaType.AUDIO, 3_000_000, hasAudio = true)
+            else -> MediaSource("m2", MediaType.VIDEO, 5_000_002, hasAudio = false)
+        }
+        val r = ClipPlacement.addMedia(t, fm, source, at) as EditResult.Applied
+        t = r.timeline
+        if (n % 5 == 0) {
+            val id = r.selection!!.first()
+            val c = t.clip(id)!!
+            t = (ClipEdits.split(t, fm, (c.startUs + c.endUs) / 2, listOf(id)) as EditResult.Applied).timeline
+        }
+        if (n % 7 == 0) t = (MarkerEdits.addMarker(t, fm, at, "Marker $n") as EditResult.Applied).timeline
+        at += if (n % 3 == 0) 1_000_000 else 4_000_000
+        n++
+    }
+    t = (MarkerEdits.setIn(t, fm, 2_000_000) as EditResult.Applied).timeline
+    return (MarkerEdits.setOut(t, fm, at) as EditResult.Applied).timeline
 }
