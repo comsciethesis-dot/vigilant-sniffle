@@ -258,7 +258,8 @@ private fun MediaToolbar(
     }
 }
 
-private val IMPORT_TYPES = arrayOf("video/*", "audio/*", "image/*")
+/** MIME types offered by the import picker. */
+val IMPORT_TYPES: Array<String> = arrayOf("video/*", "audio/*", "image/*")
 
 private fun mimeFor(type: MediaType) = when (type) {
     MediaType.VIDEO -> "video/*"

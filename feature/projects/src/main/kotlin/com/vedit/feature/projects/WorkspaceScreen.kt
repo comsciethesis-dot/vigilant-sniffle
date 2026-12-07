@@ -54,7 +54,7 @@ import com.vedit.feature.media.MediaBinTab
 
 private enum class WorkspaceTab(val label: String) { MEDIA("Media"), SETTINGS("Project settings"), BACKUPS("Backups") }
 
-/** A project's workspace in Milestone 1: media bin, project settings and backups. */
+/** A project's workspace, opened from the editor: media bin, project settings and backups. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkspaceScreen(
@@ -80,7 +80,7 @@ fun WorkspaceScreen(
                         saveState?.let { Text(saveLabel(it), style = MaterialTheme.typography.labelSmall, color = if (it is AutosaveState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to projects") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to the editor") } },
             )
         },
     ) { padding ->

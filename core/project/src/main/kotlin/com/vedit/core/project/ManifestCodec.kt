@@ -25,11 +25,6 @@ sealed class ManifestException(message: String, cause: Throwable? = null) : Exce
 /** One upgrade step from [fromVersion] to `fromVersion + 1`, on the raw JSON tree. */
 class Migration(val fromVersion: Int, val migrate: (JsonObject) -> JsonObject)
 
-/** All real migration steps, in order. v1 is the first format, so there are none yet. */
-object Migrations {
-    val ALL: List<Migration> = emptyList()
-}
-
 /**
  * Encodes and decodes `project.json`. Older formats are upgraded one version step at a time;
  * formats newer than [currentVersion] are refused, never guessed at.
@@ -91,7 +86,7 @@ class ManifestCodec(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION: Int = 1
+        const val CURRENT_SCHEMA_VERSION: Int = 2
 
         val json: Json = Json {
             prettyPrint = true

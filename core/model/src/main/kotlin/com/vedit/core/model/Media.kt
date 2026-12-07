@@ -32,7 +32,12 @@ data class MediaMetadata(
     val isHdr: Boolean = false,
     /** Non-fatal issues found at import, for example an audio track the device cannot decode. */
     val warnings: List<String> = emptyList(),
-)
+) {
+    companion object {
+        /** Ends the import warning for a video whose sound this device cannot decode. */
+        const val SOUND_UNUSABLE_SUFFIX = "The video can be used without its sound."
+    }
+}
 
 /**
  * Identity of a media file used for duplicate detection and relinking:
@@ -79,7 +84,15 @@ data class MediaItem(
     val favorite: Boolean = false,
     /** Media bin this item is in, or null for none. */
     val binId: String? = null,
-)
+) {
+    /** True if this item has sound the device can decode: audio files, and videos with a decodable audio track. */
+    val hasUsableAudio: Boolean
+        get() = when (type) {
+            MediaType.AUDIO -> true
+            MediaType.IMAGE -> false
+            MediaType.VIDEO -> metadata.audioCodec != null && metadata.warnings.none { it.endsWith(MediaMetadata.SOUND_UNUSABLE_SUFFIX) }
+        }
+}
 
 /** A named folder for organising media within a project. */
 @Serializable

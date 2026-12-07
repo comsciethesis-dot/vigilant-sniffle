@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -66,7 +67,12 @@ private sealed interface ProjectDialog {
 /** Projects home (PRJ-01, 05–10, 16, 18): search, sort, folders, recents and project actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProjectsScreen(onOpenProject: (String) -> Unit, viewModel: ProjectsViewModel = hiltViewModel()) {
+fun ProjectsScreen(
+    onOpenProject: (String) -> Unit,
+    incomingVedit: Uri? = null,
+    onIncomingHandled: () -> Unit = {},
+    viewModel: ProjectsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -180,6 +186,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit, viewModel: ProjectsViewModel
     }
 
     busy?.let { ProgressDialog(it, "Please wait.") }
+    incomingVedit?.let { uri -> IncomingVeditDialog(uri, viewModel, onIncomingHandled) }
     recovery.firstOrNull()?.let { offer ->
         if (offer.hasValidSave) {
             ConfirmDialog(
@@ -214,5 +221,28 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit, viewModel: ProjectsViewModel
         )
         is ProjectDialog.NewFolder -> TextInputDialog("New folder", "Folder name", "", "Move", { dialog = null; viewModel.setFolder(d.p, it) }, { dialog = null })
         null -> Unit
+    }
+}
+
+/** PRJ-21: a .vedit file opened from a file manager is imported only after the owner confirms. */
+@Composable
+private fun IncomingVeditDialog(uri: Uri, viewModel: ProjectsViewModel, onHandled: () -> Unit) {
+    val name by produceState<String?>(null, uri) { value = viewModel.displayName(uri) }
+    val n = name
+    if (n != null && !n.endsWith(".vedit", ignoreCase = true)) {
+        MessageDialog(
+            "Not a VEDIT project",
+            "\"$n\" is not a .vedit project file. VEDIT Studio opens .vedit files made with Export on the Projects screen.",
+            onHandled,
+        )
+    } else {
+        ConfirmDialog(
+            "Import project?",
+            "Import ${n?.let { "\"$it\"" } ?: "this file"} as a project? A .vedit file holds the project and its thumbnails, " +
+                "not the media files; media that isn't on this phone is marked missing and can be relinked.",
+            "Import",
+            onConfirm = { onHandled(); viewModel.importVedit(uri) },
+            onDismiss = onHandled,
+        )
     }
 }

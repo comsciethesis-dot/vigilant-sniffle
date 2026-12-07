@@ -144,9 +144,13 @@ class MediaViewModel @Inject constructor(
     fun remove(item: MediaItem) {
         val s = session.value ?: return
         viewModelScope.launch {
-            library.remove(s, item)
-            missing.update { it - item.id }
-            _message.value = "Removed \"${item.displayName}\" from the project. The file itself was not changed."
+            library.remove(s, item).fold(
+                onSuccess = {
+                    missing.update { it - item.id }
+                    _message.value = "Removed \"${item.displayName}\" from the project. The file itself was not changed."
+                },
+                onFailure = { _message.value = it.message },
+            )
         }
     }
 

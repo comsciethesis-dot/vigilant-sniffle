@@ -61,7 +61,7 @@ internal fun MediaDetailsDialog(item: MediaItem, missingReason: String?, onDismi
 }
 
 @Composable
-internal fun ImportReportDialog(report: ImportReport, onDismiss: () -> Unit) {
+fun ImportReportDialog(report: ImportReport, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (report.failures.isEmpty() && report.duplicates.isEmpty()) "Import complete" else "Import finished with notes") },

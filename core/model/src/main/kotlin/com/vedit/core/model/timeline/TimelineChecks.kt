@@ -1,0 +1,69 @@
+package com.vedit.core.model.timeline
+
+import com.vedit.core.model.FrameMath
+
+/** Checks of the timeline's invariants. Used by tests after every edit, and when a project is opened. */
+object TimelineValidator {
+    fun problems(t: Timeline, fm: FrameMath): List<String> = buildList {
+        val firstAudio = t.tracks.indexOfFirst { it.kind == TrackKind.AUDIO }
+        if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind == TrackKind.VIDEO }) add("a video track is below an audio track")
+        val trackIds = t.tracks.map { it.id }
+        if (trackIds.size != trackIds.toSet().size) add("duplicate track ids")
+        val clipIds = t.allClips().map { it.second.id }.toList()
+        if (clipIds.size != clipIds.toSet().size) add("duplicate clip ids")
+        val markerIds = t.markers.map { it.id }
+        if (markerIds.size != markerIds.toSet().size) add("duplicate marker ids")
+        val maxId = (trackIds + clipIds + markerIds + t.allClips().mapNotNull { it.second.linkId }.toList())
+            .mapNotNull { it.drop(1).toLongOrNull() }.maxOrNull() ?: 0
+        if (t.nextId <= maxId) add("nextId ${t.nextId} is not above the highest id $maxId")
+        for (track in t.tracks) {
+            var previousEnd = Long.MIN_VALUE
+            for (c in track.clips) {
+                if (c.kind.trackKind != track.kind) add("${c.id} (${c.kind}) is on ${track.kind} track ${track.id}")
+                if (c.startUs < 0) add("${c.id} starts before 0")
+                if (c.endUs <= c.startUs) add("${c.id} is empty")
+                if (!fm.isBoundary(c.startUs) || !fm.isBoundary(c.endUs)) add("${c.id} is not on frame boundaries")
+                if (c.startUs < previousEnd) add("${c.id} overlaps the previous clip or is out of order on ${track.id}")
+                previousEnd = c.endUs
+                if (c.kind == ClipKind.IMAGE && c.sourceInUs != 0L) add("${c.id} is an image with a source offset")
+                if (c.sourceInUs < 0) add("${c.id} starts before its source")
+                val limit = fm.maxFramesFrom(c)
+                if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")
+            }
+        }
+        val linkSizes = t.allClips().mapNotNull { it.second.linkId }.groupingBy { it }.eachCount()
+        linkSizes.filter { it.value < 2 }.keys.forEach { add("link $it has only one clip") }
+        t.markers.forEach { if (!fm.isBoundary(it.timeUs) || it.timeUs < 0) add("marker ${it.id} is not on a frame") }
+        val i = t.inUs
+        val o = t.outUs
+        if (i != null && o != null && i >= o) add("in point is not before out point")
+    }
+}
+
+/** Re-aligning the timeline after the project frame rate changes. */
+object Conform {
+    /**
+     * Moves every clip edge, marker and in/out point to the nearest frame boundary of [to]. Clips that
+     * would read past their source are shortened by the remainder of one frame. Refused, with the reason,
+     * if any clip would become shorter than one frame of the new rate.
+     */
+    fun toFrameRate(t: Timeline, from: FrameMath, to: FrameMath): EditResult {
+        if (from == to) return applied(t)
+        val tracks = t.tracks.map { track ->
+            track.copy(clips = track.clips.map { c ->
+                val start = to.nearestFrame(c.startUs)
+                var end = to.nearestFrame(c.endUs)
+                to.maxFramesFrom(c)?.let { max -> end = minOf(end, start + max) }
+                if (end <= start) {
+                    return rejected("A clip on \"${track.name}\" is shorter than one frame at ${to.rate.label} fps, so the frame rate cannot be changed. Lengthen or delete that clip first.")
+                }
+                c.copy(startUs = to.timeOf(start), endUs = to.timeOf(end))
+            })
+        }
+        val markers = t.markers.map { it.copy(timeUs = to.snap(it.timeUs)) }.distinctBy { it.timeUs }
+        val inUs = t.inUs?.let { to.snap(it) }
+        val outUs = t.outUs?.let { to.snap(it) }
+        val keepInOut = inUs == null || outUs == null || inUs < outUs
+        return applied(t.copy(tracks = tracks, markers = markers, inUs = inUs.takeIf { keepInOut }, outUs = outUs.takeIf { keepInOut }))
+    }
+}

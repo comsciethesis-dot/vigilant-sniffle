@@ -3,11 +3,13 @@ package com.vedit.core.project
 import com.vedit.core.model.MediaBin
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.model.timeline.Timeline
 import kotlinx.serialization.Serializable
 
 /**
- * Schema v1 of `project.json`, the single source of truth for a project.
- * v1 holds project settings and media references only; the timeline arrives in v2 (PRJ-13).
+ * `project.json`, the single source of truth for a project.
+ * v1 held project settings and media references; v2 (PRJ-13) adds the [timeline].
  */
 @Serializable
 data class ProjectManifest(
@@ -22,7 +24,15 @@ data class ProjectManifest(
     val settings: ProjectSettings,
     val media: List<MediaItem> = emptyList(),
     val bins: List<MediaBin> = emptyList(),
+    val timeline: Timeline = Timeline(),
 ) {
-    /** The media item whose thumbnail represents the project (PRJ-10): the first one imported. */
-    val thumbnailMedia: MediaItem? get() = media.minByOrNull { it.importedAtMs }
+    /**
+     * The media item whose thumbnail represents the project (PRJ-10): the media of the earliest video
+     * or photo clip on the timeline, or else the first item imported.
+     */
+    val thumbnailMedia: MediaItem?
+        get() {
+            val firstClip = timeline.tracks.filter { it.kind == TrackKind.VIDEO }.flatMap { it.clips }.minByOrNull { it.startUs }
+            return firstClip?.let { c -> media.firstOrNull { it.id == c.mediaId } } ?: media.minByOrNull { it.importedAtMs }
+        }
 }

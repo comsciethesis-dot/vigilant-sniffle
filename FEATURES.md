@@ -34,7 +34,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | INF-02 | Hilt, Room, DataStore, kotlinx.serialization wired up | 1 | MUST | IMPLEMENTED |  |
 | INF-03 | Project-specific debug keystore used by all builds | 1 | MUST | IMPLEMENTED | Keeps updates installable without data loss. `keystore/vedit-debug.keystore`; APK signer SHA-256 C6:4D:5D:27…AD:7F checked with apksigner |
 | INF-04 | GitHub Actions: build APK, unit tests, `debug-latest` pre-release with APK | 1 | MUST | IMPLEMENTED | `.github/workflows/android.yml`; CI build passed. Emulator job runs only by hand |
-| INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | TESTED | `verify<Variant>ManifestPolicy` + CI aapt2 check; ManifestPolicyTest 4/4; adding INTERNET made the build fail |
+| INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `verify<Variant>ManifestPolicy` + CI aapt2 check; ManifestPolicyTest 4/4; adding INTERNET made the build fail |
 | INF-06 | `allowBackup=false` and data-extraction rules excluding cloud backup | 1 | MUST | TESTED | ManifestPolicyTest checks allowBackup and the rules |
 | INF-07 | DEVELOPMENT_STATUS.md, DECISIONS.md, DEPENDENCIES.md created and maintained | 1 | MUST | IMPLEMENTED |  |
 | INF-08 | Local log file and in-app log export (never uploaded) | 1 | SHOULD | IMPLEMENTED | Lets the owner send logs back. `files/logs/vedit.log`, rotates at 1 MB; Settings → Diagnostics |
@@ -43,12 +43,12 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| UI-01 | Dark Material 3 theme, typography, consistent icon set | 1 | MUST | IMPLEMENTED | Dark and true-black themes |
-| UI-02 | Bottom navigation showing only working sections | 1 | MUST | IMPLEMENTED | Projects, Settings in M1. Projects, Settings |
-| UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | IMPLEMENTED | `:core:ui` Components.kt |
-| UI-04 | Portrait layouts for projects and settings | 1 | MUST | IMPLEMENTED |  |
-| UI-05 | Landscape editor workspace | 2 | MUST | NOT STARTED | |
-| UI-06 | Editor tab resumes the last project | 2 | SHOULD | NOT STARTED | |
+| UI-01 | Dark Material 3 theme, typography, consistent icon set | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Dark and true-black themes |
+| UI-02 | Bottom navigation showing only working sections | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Projects, Settings in M1 |
+| UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `:core:ui` Components.kt |
+| UI-04 | Portrait layouts for projects and settings | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
+| UI-05 | Landscape editor workspace | 2 | MUST | TESTED | Laid out at the phone's landscape size (881×403 dp) and driven by touch in `EditorScreenTest` and `EditorToolbarTest` (Robolectric, JVM). The runtime switch to landscape has no test |
+| UI-06 | Editor tab resumes the last project | 2 | SHOULD | TESTED | `EditorScreenTest.editorTabExplainsWhenThereIsNoProjectAndResumesTheLastOne`: resumes the project opened last, not the newest; with none, shows "No project to edit" and "Go to Projects". The bottom-bar tab in `:app` has no test |
 | UI-07 | Effects Studio section | 5 | MUST | NOT STARTED | |
 | UI-08 | AI Studio section | 7 | MUST | NOT STARTED | |
 | UI-09 | Accessibility pass: content descriptions, touch targets, font scaling | 9 | MUST | NOT STARTED | |
@@ -57,54 +57,55 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | TESTED | Store layer tested (ProjectStoreTest) |
+| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Store layer tested (ProjectStoreTest) |
 | PRJ-02 | Open project | 1 | MUST | IMPLEMENTED |  |
-| PRJ-03 | Atomic save | 1 | MUST | TESTED | crashMidWriteKeepsLastGoodVersion |
-| PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | TESTED | SessionAndAutosaveTest |
-| PRJ-05 | Rename project | 1 | MUST | TESTED | createRenameDuplicateDeleteSurviveProcessDeath |
-| PRJ-06 | Duplicate project | 1 | MUST | TESTED | createRenameDuplicateDeleteSurviveProcessDeath |
-| PRJ-07 | Delete project (media untouched) | 1 | MUST | TESTED | deleteNeverTouchesMediaFiles |
+| PRJ-03 | Atomic save | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). crashMidWriteKeepsLastGoodVersion |
+| PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). SessionAndAutosaveTest |
+| PRJ-05 | Rename project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
+| PRJ-06 | Duplicate project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
+| PRJ-07 | Delete project (media untouched) | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). deleteNeverTouchesMediaFiles |
 | PRJ-08 | Recent projects | 1 | MUST | TESTED | ProjectIndexingTest.sortsAndRecents |
 | PRJ-09 | Project search and sort | 1 | MUST | IMPLEMENTED | Sort is unit-tested; search is not |
-| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | First media item in M1; timeline frame from M2. First imported media item, or a neutral tile; timeline frame from M2 |
+| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | Media of the earliest video or photo clip on the timeline, else the first imported item, else a neutral tile. The choice of item is unit-tested (ProjectIndexingTest); the image itself comes from MED-05 |
 | PRJ-11 | Project settings screen | 1 | MUST | IMPLEMENTED | Workspace tab; resolution, aspect ratio, frame rate |
 | PRJ-12 | Manifest v1 with `schemaVersion`, migration framework | 1 | MUST | TESTED | v1 has no timeline; ManifestCodecTest |
-| PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | NOT STARTED | First real migration |
+| PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | TESTED | v1 fixture written by the M1 codec migrates to v2 with an empty timeline and identical settings; newer formats refused (TimelineManifestTest, ManifestCodecTest) |
 | PRJ-14 | Rolling backups and restore | 1 | MUST | TESTED | BackupManagerTest. Also covers "project history" |
 | PRJ-15 | Crash recovery after unclean shutdown | 1 | MUST | TESTED | SessionAndAutosaveTest (markers, newest valid save) |
-| PRJ-16 | `.vedit` export and import | 1 | MUST | TESTED | Manifest + thumbnails, no media. VeditArchiveTest.exportDeleteImportReproducesManifestExactly |
+| PRJ-16 | `.vedit` export and import | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Manifest + thumbnails, no media. VeditArchiveTest.exportDeleteImportReproducesManifestExactly |
 | PRJ-17 | Rebuild Room index from manifests | 1 | SHOULD | IMPLEMENTED | Rebuilt from the manifests at every launch |
 | PRJ-18 | Project folders | 1 | SHOULD | IMPLEMENTED |  |
 | PRJ-19 | Mirror backups to a user-chosen folder | 1 | SHOULD | IMPLEMENTED | Survives uninstall. One .vedit per project in a SAF folder |
 | PRJ-20 | Project templates | 3 | SHOULD | NOT STARTED | |
+| PRJ-21 | Tapping a `.vedit` file in a file manager offers VEDIT Studio and opens the import flow | 2 | SHOULD | IMPLEMENTED | VIEW intent filter (content URIs; octet-stream, zip, x-vedit types); the Projects screen asks before importing and refuses files not named `.vedit`. No automated test |
 
 ## 4. Media library (MED)
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | IMPLEMENTED |  |
-| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | IMPLEMENTED | Subject to device decoders. Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
-| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | IMPLEMENTED | Instrumented MediaProberTest written, not yet run |
-| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | IMPLEMENTED | Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
-| MED-05 | Thumbnails with disk cache | 1 | MUST | IMPLEMENTED | Instrumented thumbnailsForVideoAndImages written, not yet run |
+| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
+| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
+| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaProberTest written, not yet run |
+| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
+| MED-05 | Thumbnails with disk cache | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented thumbnailsForVideoAndImages written, not yet run |
 | MED-06 | Media grid with sort, filter by type, search | 1 | MUST | TESTED | MediaQueryTest |
 | MED-07 | Single-file preview (ExoPlayer for video/audio, image viewer) | 1 | MUST | IMPLEMENTED | ExoPlayer for video/audio; ImageDecoder for images |
-| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | TESTED | FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
-| MED-09 | Missing-media detection on project open | 1 | MUST | IMPLEMENTED | Instrumented MediaLibraryTest written, not yet run |
-| MED-10 | Relink with fingerprint check | 1 | MUST | IMPLEMENTED | Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run |
+| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
+| MED-09 | Missing-media detection on project open | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaLibraryTest written, not yet run |
+| MED-10 | Relink with fingerprint check | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run |
 | MED-11 | Remove from project (file untouched) | 1 | MUST | IMPLEMENTED |  |
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
 | MED-14 | MKV and WebM where the device can decode them | 1 | SHOULD | IMPLEMENTED | Accepted when MediaCodecList has a decoder; ContainerSnifferTest.matroska |
-| MED-15 | Audio waveforms with cache | 2 | MUST | NOT STARTED | |
+| MED-15 | Audio waveforms with cache | 2 | MUST | IMPLEMENTED | Streaming decode (MediaExtractor + MediaCodec), disk cache keyed by fingerprint, drawn on audio clips. Peak maths and cache format unit-tested (`WaveformTest`); real decoding needs a device (Robolectric has no codecs), so not TESTED |
 | MED-16 | Optional "copy media into project" mode | 6 | SHOULD | NOT STARTED | |
 
 ## 5. Device and system (DEV)
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | IMPLEMENTED | Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
-| DEV-02 | Export capabilities report as a text file | 1 | MUST | IMPLEMENTED | Saved as a .txt file through the system picker |
+| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
+| DEV-02 | Export capabilities report as a text file | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Saved as a .txt file through the system picker |
 | DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | NOT STARTED | |
 | DEV-04 | Runtime codec checks before decode and export | 2 | MUST | NOT STARTED | |
 | DEV-05 | Memory-pressure handling and cache eviction | 2 | MUST | NOT STARTED | |
@@ -114,31 +115,31 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| TL-01 | Timeline model and rational frame/time math | 2 | MUST | NOT STARTED | |
-| TL-02 | Multiple video, image and audio tracks | 2 | MUST | NOT STARTED | |
-| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | NOT STARTED | |
-| TL-04 | Lock, hide, mute tracks | 2 | MUST | NOT STARTED | |
+| TL-01 | Timeline model and rational frame/time math | 2 | MUST | TESTED | `FrameMathTest` (frame ↔ time round trip at 5 rates over 10 h), `FrameRateTest`; timeline invariants checked after every edit (`TimelineValidator`) |
+| TL-02 | Multiple video, image and audio tracks | 2 | MUST | TESTED | `ClipPlacementTest` (video, image and audio placement across tracks); the UI tests use video, photo and audio tracks |
+| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | TESTED | `TrackEditsTest`; `EditorToolbarTest` adds, renames, moves and deletes a track from the header menu |
+| TL-04 | Lock, hide, mute tracks | 2 | MUST | TESTED | `TrackEditsTest`, `DeleteTest` (locked tracks refuse with the reason); `EditorScreenTest` shows the lock message; `EditorToolbarTest` hides and mutes. Mute becomes audible with playback in Part B |
 | TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
-| TL-08 | Add clips from the media library | 2 | MUST | NOT STARTED | |
-| TL-09 | Move clips within and between tracks | 2 | MUST | NOT STARTED | |
-| TL-10 | Split | 2 | MUST | NOT STARTED | |
-| TL-11 | Trim head and tail | 2 | MUST | NOT STARTED | |
-| TL-12 | Delete and ripple delete | 2 | MUST | NOT STARTED | |
-| TL-13 | Duplicate, copy, paste | 2 | MUST | NOT STARTED | |
+| TL-08 | Add clips from the media library | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` adds a video with its linked sound at the playhead from the media panel |
+| TL-09 | Move clips within and between tracks | 2 | MUST | TESTED | `MoveTest`, `DragEditsTest`; `EditorScreenTest` drags a selected clip and its sound follows |
+| TL-10 | Split | 2 | MUST | TESTED | `SplitTest`; `EditorScreenTest` splits from the toolbar, then Undo and Redo |
+| TL-11 | Trim head and tail | 2 | MUST | TESTED | `TrimEditsTest`, `DragEditsTest`; `EditorScreenTest` trims by dragging the tail handle |
+| TL-12 | Delete and ripple delete | 2 | MUST | TESTED | `DeleteTest`, `RippleLinkTest`; `EditorToolbarTest` uses Ripple delete and Delete |
+| TL-13 | Duplicate, copy, paste | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` uses Duplicate (then Undo), Copy and Paste |
 | TL-14 | Replace clip | 3 | SHOULD | NOT STARTED | |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
-| TL-16 | Multi-clip selection | 2 | MUST | NOT STARTED | |
-| TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | NOT STARTED | |
-| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | NOT STARTED | |
-| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | NOT STARTED | |
-| TL-20 | Ripple editing mode | 2 | SHOULD | NOT STARTED | |
-| TL-21 | Markers | 2 | SHOULD | NOT STARTED | |
-| TL-22 | In and out points | 2 | SHOULD | NOT STARTED | |
-| TL-23 | Undo and redo | 2 | MUST | NOT STARTED | |
-| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | NOT STARTED | |
-| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | NOT STARTED | "Track synchronization" |
+| TL-16 | Multi-clip selection | 2 | MUST | TESTED | `EditorScreenTest`: a tap selects a clip with its linked sound; a long-press adds another clip |
+| TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | TESTED | `TimelineGeometryTest`; `EditorScreenTest` pinch zoom; `EditorToolbarTest` drag-scroll with fling |
+| TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | TESTED | Playhead fixed at centre. `EditorScreenTest`: a ruler tap lands on a frame, and the preview shows the real decoder result. `EditorToolbarTest`: scrolling settles on a frame; ±1 frame steps exactly one |
+| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | TESTED | `SnappingTest`, `DragEditsTest`; `EditorToolbarTest` drops a clip next to a marker and it snaps onto it |
+| TL-20 | Ripple editing mode | 2 | SHOULD | TESTED | `TrimEditsTest`, `RippleLinkTest`; `EditorToolbarTest` ripple-trims a photo and the later clip and its linked sound move |
+| TL-21 | Markers | 2 | SHOULD | TESTED | `MarkerEditsTest`; `EditorToolbarTest` adds, names, selects and deletes markers |
+| TL-22 | In and out points | 2 | SHOULD | TESTED | `MarkerEditsTest`; `EditorToolbarTest` uses Set in, Set out and Clear in/out |
+| TL-23 | Undo and redo | 2 | MUST | TESTED | `UndoHistoryTest` (500 random edits × 3 seeds undo and redo exactly); `EditorScreenTest` uses the Undo and Redo buttons |
+| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | IMPLEMENTED | Sync-frame strips via MediaMetadataRetriever, disk cache, drawn on video clips. Tile layout and cache format unit-tested (`FilmstripLayoutTest`); real frame extraction needs a device, so not TESTED |
+| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | TESTED | "Track synchronization". `MoveTest`, `TrimEditsTest`, `RippleLinkTest`; the 1500 random edits check that linked clips always move together; both UI tests |
 | TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
 
 ## 7. Preview (PRV)
@@ -160,7 +161,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| VID-01 | Image clips with adjustable duration | 2 | MUST | NOT STARTED | |
+| VID-01 | Image clips with adjustable duration | 2 | MUST | TESTED | `TrimEditsTest`; `EditorToolbarTest` sets a photo's duration in the dialog |
 | VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
 | VID-03 | Crop | 3 | MUST | NOT STARTED | |
 | VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |

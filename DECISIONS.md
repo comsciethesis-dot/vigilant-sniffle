@@ -46,3 +46,48 @@ The `debug-latest` release notes include the unit and instrumented test totals, 
 
 ### 2026-12-06 — Instrumented tests run only by hand in CI
 At the owner's request, the emulator job runs only on a manual `workflow_dispatch`, not on every push. Two attempts failed before any test ran: first the runner lost contact, then the emulator lacked disk space. A third attempt, with more disk freed, was cancelled. Push builds still build the APK, run unit tests and the manifest policy check, and publish `debug-latest`. Their release notes say that instrumented tests were not run.
+
+### 2026-12-07 — Edits return a result, not a bare timeline
+The locked rule says every edit is a pure function `Timeline → Timeline`. Each edit in `:core:model` is still pure and never changes its input, but it returns `EditResult`: either `Applied(timeline, selection?)` or `Rejected(reason)`. Refusals such as a locked track, an overlap or a clip shorter than one frame need a reason the owner can read, and an exception or an unchanged timeline would hide it. The suggested selection lets paste and duplicate select what they created. This refines the locked rule rather than changing it.
+
+### 2026-12-07 — What goes on which track
+Video tracks hold video and image clips; audio tracks hold audio clips. A video with sound becomes two linked clips: the picture on a video track and the sound on an audio track (TL-25). Video tracks always sit above audio tracks. New video tracks go on top and new audio tracks at the bottom. New clips go on the lowest video track with room, or the highest audio track with room, or a new track if none has room.
+
+### 2026-12-07 — Rounding to frames
+Every clip edge is on a frame boundary of the project rate, computed by `FrameMath` with integer maths. A clip made from a source gets the whole frames that fit inside the source (rounded down), so it never reads past the end of its file. Positions given by a touch or a time round to the nearest frame. When the project frame rate changes, edges move to the nearest new frame. A clip that would then read past its source is shortened by the remainder of one frame. The change is refused if any clip would become shorter than one frame.
+
+### 2026-12-07 — Overlaps are refused, not overwritten
+Part A has no overwrite or insert edits. A move onto an occupied spot is refused with the track's name, and the timeline doesn't change. Outside ripple mode, a trim stops at the neighbouring clip. Paste and duplicate use the original track if it has room, then another track of the same kind, then a new track.
+
+### 2026-12-07 — Ripple scope and linked clips
+Ripple delete and ripple trim move the later clips on the tracks that lost or trimmed a clip. Other tracks don't move, so a music bed stays where it is. Any clip linked to a moving clip moves by the same frames, even on a track the edit didn't touch, so a video's picture and sound never drift apart. If that would make clips overlap, start a clip before 0 or move a clip on a locked track, the edit is refused with the reason. A ripple trim of linked clips that share one track is refused too. The first version moved only the edited tracks, which let linked sound fall out of sync. The 500-random-edit test now checks that linked clips always move together, and it caught that bug.
+
+### 2026-12-07 — Undo history
+Undo is a bounded stack of whole-timeline snapshots, 200 by default (locked decision), held in memory for the open project. It is not saved in the manifest, so closing the project or the app starts a fresh history. A frame-rate change clears the history, because older snapshots are on the old rate's frame grid.
+
+### 2026-12-07 — Media in use can't be removed
+Removing a media item that clips on the timeline use is refused, and the message says how many clips use it. Delete those clips first. This keeps the manifest free of clips that point at nothing.
+
+### 2026-12-07 — The editor owns the open project
+The editor screen's view model opens the project and closes it (after a final save) when the owner leaves the editor. The project workspace (media, settings, backups) is opened from the editor and shares that session; it no longer closes it. The Editor tab resumes the project opened most recently (by `lastOpenedAtMs`). If there is none, it says so and offers "Go to Projects".
+
+### 2026-12-07 — Landscape editor without recreating the activity
+The editor screen sets the activity to sensor landscape and hides the system bars, and restores portrait when it leaves. The activity declares `configChanges` for orientation and screen size, so rotating doesn't recreate it and nothing in progress (gestures, dialogs, imports) is lost. It is `singleTask`, so opening a `.vedit` file from a file manager goes to the running app (`onNewIntent`) instead of starting a second copy.
+
+### 2026-12-07 — Thumbnail strips and waveforms are a rebuildable cache
+Waveforms (100 peaks per second, 8-bit) and thumbnail strips (at most 100 tiles at 1 s or longer intervals, 64 px high, one JPEG sprite) are stored in the app's cache folder, keyed by the media fingerprint. Projects that use the same file share them, and Android may delete them at any time; they are then regenerated. Both are made by streaming the file (MediaExtractor + MediaCodec for audio, MediaMetadataRetriever sync frames for video), never by loading it whole. Files are written atomically, and a damaged cache file is deleted and rebuilt. Strips in memory are capped at the smaller of 96 MB and a quarter of the app's heap limit. They are dropped on `TRIM_MEMORY_BACKGROUND` and reloaded from disk when shown again.
+
+### 2026-12-07 — Fixed centre playhead
+The playhead stays at the centre of the timeline, and dragging scrolls the timeline under it. That is how scrubbing works: when scrolling stops, the playhead settles on the start of a frame. Tapping the ruler jumps there. Zoom runs from 0.02 dp per second up to 80 dp per frame.
+
+### 2026-12-07 — Part A preview is a still frame from MediaMetadataRetriever
+Part A has no playback, and the compositor (`:engine:render`) is Part B. The preview shows the real frame under the playhead 120 ms after scrubbing stops: `MediaMetadataRetriever` with `OPTION_CLOSEST` for video, and `ImageDecoder` for photos. It shows the topmost visible clip only; no compositing. It may differ by one source frame from the compositor's frame choice in Part B. Part B replaces it with `Compositor.renderFrame`. HDR sources are shown untone-mapped, with a note saying so. A file that can't be decoded shows the decoder's reason.
+
+### 2026-12-07 — Editor UI tests on Robolectric
+This container has no KVM, and the CI emulator job only runs by hand, so the editor's screen tests run on the JVM with Robolectric 4.18.1 and native graphics. They run in `testDebugUnitTest` on every push. They use the real view model, project session, Room index (in memory) and files, and send real taps, drags, long-presses and pinches. Robolectric's native graphics threads abort the process if `java.nio` buffer classes aren't loaded yet, so the tests load them first. Their screenshots are saved to `feature/editor/build/outputs/editor-ui/`. They aren't a substitute for the owner's check on the phone, because Robolectric renders the UI but doesn't decode media.
+
+### 2026-12-07 — Opening `.vedit` files from a file manager (PRJ-21)
+Android has no MIME type for `.vedit`, so file managers send it as `application/octet-stream`, `application/zip` or `application/x-vedit`. The intent filter accepts those types for `content://` URIs. The Projects screen then refuses any file whose name doesn't end in `.vedit`, and asks before importing one that does.
+
+### 2026-12-07 — Version code 2
+The Milestone 2 Part A build is `versionCode 2`, `versionName 0.2.0-m2a`. It installs over Milestone 1 with the same signing key, and the M1 projects are migrated to manifest v2 when opened.

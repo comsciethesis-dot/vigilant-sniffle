@@ -14,6 +14,7 @@ import com.vedit.core.project.VeditArchive
 import com.vedit.core.project.VeditImportResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -63,6 +64,11 @@ class ProjectRepository @Inject constructor(
     }
 
     suspend fun load(id: String): LoadResult = withContext(io) { store.load(id) }
+
+    /** The most recently opened project that can be opened, for the Editor tab (UI-06); null if none. */
+    suspend fun lastOpenedId(): String? = withContext(io) {
+        dao.search("").first().filter { it.loadError == null }.maxByOrNull { it.lastOpenedAtMs ?: it.modifiedAtMs }?.id
+    }
 
     /** Saves a manifest edited elsewhere (the open-project session) and indexes it. */
     suspend fun save(manifest: ProjectManifest): ProjectManifest = write { store.save(manifest).also { index(it) } }
