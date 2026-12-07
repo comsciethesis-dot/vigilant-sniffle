@@ -33,6 +33,8 @@ Every third-party dependency, pinned in `gradle/libs.versions.toml` at Milestone
 | AndroidX DocumentFile | 1.1.0 | Apache-2.0 | Writing to the user-chosen backup mirror folder (SAF tree) |
 | AndroidX ExifInterface | 1.4.2 | Apache-2.0 | Image rotation when probing photos |
 
+Milestone 2 Part B (playback) adds no third-party library. `:engine:render` and `:engine:audio` use only the Android platform (MediaExtractor, MediaCodec, MediaCodecList, SurfaceTexture, EGL14/GLES30, ImageDecoder, AudioTrack) and kotlinx.coroutines, which was already a dependency.
+
 ## Test-only
 
 | Dependency | Version | License | Why |

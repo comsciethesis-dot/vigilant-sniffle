@@ -95,15 +95,19 @@ fun MediaPreviewScreen(onBack: () -> Unit, viewModel: MediaPreviewViewModel = hi
                 ErrorState("This media item is not in the open project.")
             } else {
                 Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
-                    when (current.type) {
-                        MediaType.IMAGE -> ImagePreview(current)
-                        MediaType.VIDEO, MediaType.AUDIO -> PlayerPreview(current)
-                    }
+                    MediaItemPreview(current)
                 }
                 Text(summary(current), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
+}
+
+/** One media file on its own: a photo, or a video or song in Media3's player (also used by the editor's media sheet). */
+@Composable
+fun MediaItemPreview(item: MediaItem) = when (item.type) {
+    MediaType.IMAGE -> ImagePreview(item)
+    MediaType.VIDEO, MediaType.AUDIO -> PlayerPreview(item)
 }
 
 private fun summary(item: MediaItem): String {

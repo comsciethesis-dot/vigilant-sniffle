@@ -1,22 +1,44 @@
-# The editor (Milestone 2 Part A)
+# The editor (Milestone 2 Part B)
 
-The editor opens in landscape. Part A edits the timeline and shows still frames; playback, audio and export come in Part B.
+The editor is portrait, CapCut-style. It plays the timeline with sound. Export comes in Part C.
 
 ## Opening a project
 
 - Tap a project on the **Projects** screen, or use the **Editor** tab to resume the project you opened last.
 - With no projects, the Editor tab says so and offers **Go to Projects**.
-- The **⚙ (sliders)** button at the top left opens the project's media, settings and backups. **Back** returns to the editor.
+- **⋮** at the top right → **Project media, settings and backups**. **Back** returns to the editor.
 
-## Screen layout
+## Screen layout, top to bottom
 
 | Area | What it does |
 |---|---|
-| Top left | Project name and save state, then the **Media** list: **Import media**, and **+** to add an item at the playhead |
-| Top centre | The frame under the playhead, with its timecode (H:MM:SS:FF) |
-| Top right | Undo, Redo, **Snap**, **Ripple**, **+Video** and **+Audio** tracks, **−1 fr** and **+1 fr**, **Marker** |
-| Middle bar | What is selected, and the actions for it |
-| Bottom | Track headers and the timeline |
+| Top bar | Back, project name, save state, **⋮** project menu |
+| Preview | The live picture at the playhead, full width at the project's aspect ratio |
+| Control row | **Play/Pause**, time / total, **Undo**, **Redo**, **Full screen**. Drag the row up or down to give the preview or the timeline more room |
+| Timeline | Track icons on the left, clips on the right, the red playhead fixed in the middle |
+| Bottom toolbar | Actions for what is selected (below), always with **More** |
+
+## Bottom toolbar
+
+| Selected | Actions |
+|---|---|
+| Nothing | **Add media**, **Add audio**, **Add track** (video or audio), **More** |
+| Clips | **Split**, **Delete**, **Duplicate**, then **Unlink** for a linked video and sound, or **Duration** for a photo, and **More** |
+| A marker (tap it on the ruler) | **Name marker**, **Delete marker**, **More** |
+
+**Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **Import** adds new files. **Add audio** opens the same grid filtered to audio.
+
+## More
+
+The top of More says what is selected (for example "1 selected (+1 linked)").
+
+| Section | Items |
+|---|---|
+| Clips | **Split all at the playhead** (nothing selected), **Copy**, **Ripple delete**, **Unlink** / **Link** (two or more clips), **Duration** (a photo), **Paste** (after Copy) |
+| Playhead | **Previous edit**, **Next edit**, **Back one frame**, **Forward one frame** (More stays open for these) |
+| Markers | **Add marker at the playhead**, and **Name marker** / **Delete marker** when one is selected |
+| In and out points | **Set in**, **Set out**, **Clear in/out** |
+| Modes | **Magnetic snapping** (on by default), **Ripple editing** (off), **Loop playback** (off) |
 
 ## The timeline
 
@@ -29,47 +51,36 @@ The editor opens in landscape. Part A edits the timeline and shows still frames;
   - Drop on another track of the same kind to change tracks.
   - A move onto another clip is refused, with the reason.
 - **Trim:** drag the yellow handles at the ends of a selected clip. Clips can't be trimmed past the start or end of their file.
-- **Snap** (on by default): clip edges, the playhead, markers and in/out points pull dragged edges within about 12 dp.
-- **Ripple** (off by default):
+- **Magnetic snapping** (in More, on by default): clip edges, the playhead, markers and in/out points pull dragged edges within about 12 dp.
+- **Ripple editing** (in More, off by default):
   - Trimming and **Ripple delete** move the later clips on the same tracks, so gaps stay the same.
   - Clips linked to those later clips move with them.
   - If keeping them together would overlap another clip, the edit is refused and the message says why.
 
-## The selection bar
-
-| Button | Shown | What it does |
-|---|---|---|
-| Split | always | Splits the selected clips, or every clip under the playhead if nothing is selected |
-| Delete | clips selected | Removes the clips and leaves a gap |
-| Ripple delete | clips selected | Removes the clips and closes the gap |
-| Duplicate | clips selected | Puts a copy right after the selection |
-| Copy | clips selected | Copies the clips |
-| Paste | something copied | Pastes at the playhead: on the original track if there's room, else another track, else a new one |
-| Unlink / Link | linked clips / two or more clips | Unlinks a video from its sound, or links the selected clips |
-| Duration | a photo selected | Sets the photo's length in seconds (at most 3600) |
-| Name marker, Delete marker | a marker selected | Tap a marker on the ruler to select it |
-| Prev edit, Next edit | always | Jump to the previous or next clip edge, marker or the start |
-| Set in, Set out, Clear in/out | always | Mark a range at the playhead |
-
 ## Tracks
 
-- **Track name:** tap it for **Rename**, **Move up**, **Move down** and **Delete track**. Deleting a track with clips asks first; Undo brings it back.
+- Each track is a small icon at the left of its row: a film for video, a note for audio, an eye with a line through it when hidden, a crossed-out speaker when muted, and a small padlock when locked.
+- Tap the icon for **Rename**, **Lock** / **Unlock**, **Hide** / **Show** (video) or **Mute** / **Unmute** (audio), **Move up**, **Move down** and **Delete track**. Deleting a track with clips asks first; Undo brings it back.
 - **Lock** blocks every edit to the track's clips. Trying one shows the reason.
-- **Hide** (video tracks) removes the track from the preview.
-- **Mute** (audio tracks) is saved now and silences the track once playback arrives in Part B.
+- **Hide** takes a video track out of the preview: the track below shows instead.
+- **Mute** silences an audio track during playback.
 
-## Preview
+## Preview and playback
 
-- The preview shows the real frame of the topmost visible clip under the playhead, a moment after you stop scrolling. A spinner shows while it loads.
-- When there is no frame, it says why:
-  - nothing is under the playhead,
-  - the file is missing (relink it in the project's Media),
-  - or the device can't decode that frame (the decoder's reason is shown).
-- HDR videos are shown without tone mapping, with a note saying so.
+- The preview is drawn by the app's own compositor (OpenGL ES 3), the same one that export will use. Every visible clip is fit and centred over black, upright whatever the phone's rotation metadata. A portrait video in a 16:9 project therefore has black bars at the sides; that is expected.
+- Tracks are stacked: the upper video track covers the lower one. Photos show for their whole duration.
+- **Play** plays from the playhead and stops at the end (or at the out point). With **Loop playback** on, it starts again from the in point or the start.
+- Sound: every unmuted audio clip, including a video's linked sound, is mixed at 48 kHz stereo. The picture follows the sound's clock. With no sound on the timeline, it follows the system clock.
+- Touching the timeline (scrolling, tapping the ruler, stepping frames) pauses playback. While paused, the picture follows the playhead live, frame by frame.
+- **Full screen** shows only the preview, which may rotate to landscape. **Back** (or the exit button) returns to the portrait editor.
+- Notices at the top of the preview say what can't be shown or heard and why: a missing file (relink it in the project's Media), or a format this phone has no decoder for. The editor checks this with the phone's decoders before playing.
+- **"Preview can't keep up"** appears when the timeline needs more decoding than the phone reported it can do, or when frames are being dropped. Playback continues and skips frames instead of freezing.
+- HDR videos (HLG or PQ, 10-bit) are tone-mapped to normal SDR colours; the preview shows "HDR shown as SDR".
+- Leaving the app stops playback and frees the decoders. They come back when you return.
 
 ## Saving and undo
 
-- Every edit is saved automatically: a moment after you stop, on a timer, and when the app goes to the background. The top left shows "Unsaved changes…", "Saving…", then "Saved" (or "All changes saved" when nothing has been edited since opening).
+- Every edit is saved automatically: a moment after you stop, on a timer, and when the app goes to the background. The top bar shows "Unsaved changes…", "Saving…", then "Saved" (or "All changes saved" when nothing has been edited since opening).
 - Undo and Redo keep the last 200 edits of the open project. Closing the project clears them.
 - Changing the project's frame rate also clears them, because every clip moves to the nearest frame of the new rate.
 - Your media files are never changed: clips only refer to them.

@@ -1,4 +1,4 @@
-// The landscape editor (Milestone 2): timeline, track headers, media panel and still-frame preview.
+// The portrait editor (Milestone 2): live preview and playback, timeline, track headers, media sheet.
 import java.time.Duration
 
 plugins {
@@ -19,6 +19,9 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
     implementation(project(":engine:media"))
+    // Live preview and playback (PRV-01..PRV-05, AUD-01, AUD-02).
+    implementation(project(":engine:render"))
+    implementation(project(":engine:audio"))
     // MediaLibrary (import and missing-media checks) and its import report dialog.
     implementation(project(":feature:media"))
     implementation(libs.androidx.core.ktx)

@@ -2,43 +2,45 @@ package com.vedit.feature.editor
 
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,22 +51,24 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.model.FrameMath
-import com.vedit.core.project.AutosaveState
 import com.vedit.core.ui.EmptyState
 import com.vedit.core.ui.ErrorBanner
-import com.vedit.core.ui.InfoBanner
 import com.vedit.core.ui.ErrorState
+import com.vedit.core.ui.InfoBanner
 import com.vedit.core.ui.LoadingState
 import com.vedit.core.ui.ProgressDialog
 import com.vedit.core.ui.TextInputDialog
 import com.vedit.feature.editor.timeline.TimelinePanel
 import com.vedit.feature.media.IMPORT_TYPES
 import com.vedit.feature.media.ImportReportDialog
+import com.vedit.feature.media.MediaFilter
 import kotlinx.coroutines.delay
 
 /**
- * The editor workspace (UI-05), landscape: media and preview on top, the selection toolbar, then the
- * timeline. Opened from a project, or from the Editor tab, which resumes the last project (UI-06).
+ * The editor workspace (UI-05), portrait, top to bottom: a slim top bar, the live preview (the largest
+ * element), the control row (also the divider that resizes the preview), the timeline with its fixed
+ * centre playhead, and the contextual bottom toolbar. Opened from a project, or from the Editor tab,
+ * which resumes the last project (UI-06).
  */
 @Composable
 fun EditorScreen(
@@ -73,9 +77,9 @@ fun EditorScreen(
     onGoToProjects: () -> Unit,
     viewModel: EditorViewModel = hiltViewModel(),
 ) {
-    EditorWindowMode()
     val load by viewModel.load.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val l = load) {
             EditorLoad.Loading -> LoadingState("Opening project…")
@@ -90,12 +94,17 @@ fun EditorScreen(
     }
 }
 
+/** Where the media sheet is open, and with which filter. */
+private enum class Sheet { NONE, MEDIA, AUDIO, MORE }
+
 @Composable
 private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> Unit, onOpenProjectWorkspace: (String) -> Unit) {
     val manifest by session.manifest.collectAsStateWithLifecycle()
     val history by session.history.collectAsStateWithLifecycle()
     val saveState by session.saveState.collectAsStateWithLifecycle()
     val view by vm.view.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val missing by vm.missing.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val clipboard by vm.clipboard.items.collectAsStateWithLifecycle()
     val importProgress by vm.importProgress.collectAsStateWithLifecycle()
@@ -103,38 +112,62 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     val fm = remember(manifest.settings.frameRate) { FrameMath(manifest.settings.frameRate) }
     var photoDuration by rememberSaveable { mutableStateOf<String?>(null) }
     var markerName by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+    var previewFraction by rememberSaveable { mutableFloatStateOf(DEFAULT_PREVIEW_FRACTION) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> -> vm.import(uris) }
+    val density = LocalDensity.current
 
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
-        Row(Modifier.fillMaxWidth().weight(0.44f)) {
-            Column(Modifier.width(260.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to projects") }
-                    Column(Modifier.weight(1f)) {
-                        Text(manifest.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                        Text(saveLabel(saveState), maxLines = 1, style = MaterialTheme.typography.labelSmall,
-                            color = if (saveState is AutosaveState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onOpenProjectWorkspace(session.id) }) {
-                        Icon(Icons.Outlined.Tune, contentDescription = "Project media, settings and backups")
+    EditorWindowMode(fullScreen)
+    if (fullScreen) {
+        FullScreenPreview(vm, manifest.settings.resolution, playing, onExit = { fullScreen = false })
+        return
+    }
+    LaunchedEffect(sheet) { if (sheet == Sheet.MEDIA || sheet == Sheet.AUDIO) vm.pause() }
+
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(Modifier.fillMaxSize()) {
+            EditorTopBar(manifest.name, saveState, onBack) { vm.pause(); onOpenProjectWorkspace(session.id) }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val split = maxHeight - CONTROL_ROW_HEIGHT
+                val splitPx = with(density) { split.toPx() }
+                Column(Modifier.fillMaxSize()) {
+                    PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(split * previewFraction))
+                    ControlRow(
+                        playing, view.playheadUs, manifest.timeline.durationUs, fm, history,
+                        onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
+                        onFullScreen = { fullScreen = true },
+                        onDividerDrag = { dy -> if (splitPx > 0) previewFraction = (previewFraction + dy / splitPx).coerceIn(MIN_PREVIEW_FRACTION, MAX_PREVIEW_FRACTION) },
+                    )
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        TimelinePanel(vm, session, Modifier.fillMaxSize())
+                        message?.let { m ->
+                            LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
+                            val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
+                            if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+                            else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+                        }
                     }
                 }
-                MediaPanel(vm, manifest, onImport = { importLauncher.launch(IMPORT_TYPES) }, Modifier.weight(1f))
             }
-            VerticalDivider()
-            PreviewPane(vm, manifest, Modifier.weight(1f).fillMaxHeight())
-            VerticalDivider()
-            ControlGrid(vm, view, history, Modifier.width(176.dp).fillMaxHeight().padding(4.dp))
+            BottomToolbar(
+                vm, view, manifest.timeline,
+                ToolbarHandlers(
+                    onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO }, onMore = { sheet = Sheet.MORE },
+                    onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
+                ),
+            )
         }
-        SelectionToolbar(vm, view, manifest.timeline, fm, clipboard.isNotEmpty(), onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it })
-        Box(Modifier.fillMaxWidth().weight(0.56f)) {
-            TimelinePanel(vm, session, Modifier.fillMaxSize())
-            message?.let { m ->
-                LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
-                val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.8f)
-                if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
-                else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
-            }
+        when (sheet) {
+            Sheet.NONE -> Unit
+            Sheet.MORE -> MoreSheet(
+                vm, view, manifest.timeline, fm, clipboard.isNotEmpty(),
+                onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it }, onClose = { sheet = Sheet.NONE },
+            )
+            Sheet.MEDIA, Sheet.AUDIO -> MediaSheet(
+                vm, manifest.media, missing, if (sheet == Sheet.AUDIO) MediaFilter.AUDIO else MediaFilter.ALL,
+                onImport = { importLauncher.launch(IMPORT_TYPES) }, onClose = { sheet = Sheet.NONE },
+            )
         }
     }
 
@@ -166,29 +199,47 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     importReport?.let { ImportReportDialog(it, vm::dismissImportReport) }
 }
 
-private const val MESSAGE_MS = 6_000L
-private const val MAX_PHOTO_SECONDS = 3600
-
-private fun saveLabel(s: AutosaveState): String = when (s) {
-    AutosaveState.Idle -> "All changes saved"
-    AutosaveState.Dirty -> "Unsaved changes…"
-    AutosaveState.Saving -> "Saving…"
-    is AutosaveState.Saved -> "Saved"
-    is AutosaveState.Failed -> "Save failed: ${s.message}"
+/** PRV-05: only the preview, filling the screen; the phone may rotate. Back returns to the editor. */
+@Composable
+private fun FullScreenPreview(vm: EditorViewModel, canvas: com.vedit.core.model.Resolution, playing: Boolean, onExit: () -> Unit) {
+    BackHandler(onBack = onExit)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        PreviewPane(vm, canvas, Modifier.fillMaxSize())
+        Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.large)) {
+            IconButton(onClick = vm::togglePlay) {
+                Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color.White)
+            }
+            IconButton(onClick = onExit) { Icon(Icons.Outlined.FullscreenExit, contentDescription = "Exit full screen", tint = Color.White) }
+        }
+    }
 }
 
-/** The editor is landscape with the system bars hidden (swipe to show them); leaving it restores portrait. */
+/**
+ * The editor is portrait (owner decision 2026-12-07). Only the full-screen preview may rotate, with the
+ * system bars hidden; leaving it restores portrait.
+ */
 @Composable
-private fun EditorWindowMode() {
+private fun EditorWindowMode(fullScreen: Boolean) {
     val activity = LocalActivity.current ?: return
-    DisposableEffect(activity) {
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    DisposableEffect(activity, fullScreen) {
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        if (fullScreen) {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         onDispose {
             controller.show(WindowInsetsCompat.Type.systemBars())
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 }
+
+private const val MESSAGE_MS = 6_000L
+private const val MAX_PHOTO_SECONDS = 3600
+/** Share of the space between the top bar and the toolbar that the preview gets at first. */
+const val DEFAULT_PREVIEW_FRACTION = 0.52f
+private const val MIN_PREVIEW_FRACTION = 0.25f
+private const val MAX_PREVIEW_FRACTION = 0.8f

@@ -15,6 +15,8 @@ import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.media.timeline.TimelineAssetCache
+import com.vedit.engine.render.PreviewStatus
+import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.feature.editor.timeline.ActiveDrag
 import com.vedit.feature.editor.timeline.DragEdits
 import com.vedit.feature.editor.timeline.Zoom
@@ -26,18 +28,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -62,6 +60,8 @@ data class EditorView(
     val selectedMarkerId: String? = null,
     val snapping: Boolean = true,
     val ripple: Boolean = false,
+    /** Playback starts again from the in point (or the start) when it reaches the end (PRV-04). */
+    val loop: Boolean = false,
 )
 
 /**
@@ -69,7 +69,7 @@ data class EditorView(
  * actions into the model's pure timeline edits through [ProjectSession.edit], which records undo and
  * autosaves. Refusals are shown exactly as the model words them.
  */
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
@@ -89,11 +89,12 @@ class EditorViewModel @Inject constructor(
     val missing: StateFlow<Map<String, String>> = _missing.asStateFlow()
     private val _message = MutableStateFlow<EditorMessage?>(null)
     val message: StateFlow<EditorMessage?> = _message.asStateFlow()
-    private val _preview = MutableStateFlow<PreviewState>(PreviewState.Waiting)
-    val preview: StateFlow<PreviewState> = _preview.asStateFlow()
-    private val _previewPending = MutableStateFlow(false)
-    /** True while the shown frame is not yet the one under the playhead. */
-    val previewPending: StateFlow<Boolean> = _previewPending.asStateFlow()
+    private val _notices = MutableStateFlow<List<String>>(emptyList())
+    /**
+     * Why something that should be seen or heard at the playhead isn't: missing media, formats this
+     * device can't decode (DEV-04), decoders that failed, sound that failed. Shown over the preview.
+     */
+    val previewNotices: StateFlow<List<String>> = _notices.asStateFlow()
     private val _importProgress = MutableStateFlow<ImportProgress?>(null)
     val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
     private val _importReport = MutableStateFlow<ImportReport?>(null)
@@ -101,7 +102,10 @@ class EditorViewModel @Inject constructor(
 
     internal val clipboard = ClipboardState()
     internal val actions = EditorActions(this)
-    private val frames = PreviewFrames(context.contentResolver)
+    private val playback = PlaybackController(context, viewModelScope)
+    val playing: StateFlow<Boolean> = playback.playing
+    /** What the live preview shows (PRV-01): its errors and the "can't keep up" flag. */
+    val previewStatus: StateFlow<PreviewStatus> = playback.status
 
     val session: ProjectSession? get() = (_load.value as? EditorLoad.Ready)?.session
     private val sessionFlow = _load.map { (it as? EditorLoad.Ready)?.session }.distinctUntilChanged()
@@ -133,19 +137,56 @@ class EditorViewModel @Inject constructor(
                 m.media.filter { it.id in used && it.id !in miss } to evictions
             }.distinctUntilChanged().collect { (items, _) -> assets.request(items) }
         }
-        // The preview follows the playhead once scrubbing settles.
+        startPlayback()
+    }
+
+    /** Wires the project into the live preview and playback (PRV-01..PRV-05, DEV-04). */
+    private fun startPlayback() {
+        val manifests = sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }
+        // Codec checks for every media item, before anything of it is decoded (DEV-04).
         viewModelScope.launch {
-            combine(sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }, _view.map { it.playheadUs }.distinctUntilChanged(), _missing) { m, p, miss ->
-                PreviewRequest.at(m.timeline, FrameMath(m.settings.frameRate), p, m.media.associateBy { it.id }, miss.keys)
-            }.distinctUntilChanged()
-                .onEach { _previewPending.value = true }
-                .debounce(PREVIEW_SETTLE_MS)
-                .collectLatest { request ->
-                    _preview.value = frames.render(request)
-                    _previewPending.value = false
-                }
+            combine(manifests.map { it.media }.distinctUntilChanged(), _missing) { media, miss -> media to miss.keys }
+                .collect { (media, miss) -> playback.check(media, miss) }
+        }
+        val inputs = combine(manifests, _missing, playback.checks) { m, miss, checks -> PlaybackInputs(m, miss, checks) }
+        viewModelScope.launch { inputs.collect { playback.update(it, _view.value.playheadUs) } }
+        // While paused, the frame under the playhead is drawn live as it moves (PRV-03).
+        viewModelScope.launch { _view.map { it.playheadUs }.distinctUntilChanged().collect { playback.seek(it) } }
+        viewModelScope.launch { _view.map { it.loop }.distinctUntilChanged().collect { playback.loop = it } }
+        val planned = combine(inputs, _view.map { it.playheadUs }.distinctUntilChanged()) { i, p ->
+            val fm = FrameMath(i.manifest.settings.frameRate)
+            FramePlanner.plan(i.manifest.timeline, i.media, i.manifest.settings.resolution, fm.timeOf(fm.frameOf(p)), i.pictureUnavailable).problems
+        }.distinctUntilChanged()
+        viewModelScope.launch {
+            combine(planned, playback.status, playback.soundProblems) { problems, status, sound ->
+                val pictures = (problems + status.problems).distinctBy { it.clipId }.map { "Can't show \"${it.mediaName}\": ${it.reason}" }
+                listOfNotNull(status.error) + pictures.distinct() + sound.values
+            }.distinctUntilChanged().collect { _notices.value = it }
         }
     }
+
+    // ---- Playback ----------------------------------------------------------------------------
+
+    fun togglePlay() = if (playing.value) pause() else play()
+
+    /** Plays from the playhead (PRV-02); the playhead follows the master clock. */
+    fun play() {
+        if (session == null) return
+        playback.play(_view.value.playheadUs) { us -> _view.update { it.copy(playheadUs = us) } }
+    }
+
+    fun pause() {
+        if (!playing.value) return
+        playback.pause()
+        settlePlayhead()
+    }
+
+    fun attachPreview(surface: android.view.Surface, width: Int, height: Int) = playback.attach(surface, width, height)
+    fun resizePreview(width: Int, height: Int) = playback.resize(width, height)
+    fun detachPreview() = playback.detach()
+
+    /** The editor left the screen (DEV-05): stop playing and free decoders, GL and the sound output. */
+    fun onStop() = playback.onBackground()
 
     private fun open() {
         viewModelScope.launch {
@@ -226,7 +267,9 @@ class EditorViewModel @Inject constructor(
 
     fun updateView(transform: (EditorView) -> EditorView) = _view.update(transform)
 
+    /** Moves the playhead by the owner's hand; this pauses playback. */
     fun setPlayhead(us: Long) {
+        if (playing.value) playback.pause()
         val t = session?.manifest?.value?.timeline ?: return
         val max = t.durationUs + PLAYHEAD_SLACK_US
         _view.update { it.copy(playheadUs = us.coerceIn(0, max)) }
@@ -280,8 +323,8 @@ class EditorViewModel @Inject constructor(
     override fun onCleared() {
         val id = savedState.get<String>(ARG_PROJECT_ID)
         // Leaving the editor saves and closes its project, even though this ViewModel is gone.
+        playback.shutdown()
         appScope.launch {
-            frames.close()
             if (id != null && sessions.current.value?.id == id) sessions.close()
         }
     }
@@ -289,8 +332,6 @@ class EditorViewModel @Inject constructor(
     companion object {
         const val ARG_PROJECT_ID = "projectId"
         private const val TAG = "EditorVM"
-        /** How long the playhead must rest before the preview decodes a frame. */
-        private const val PREVIEW_SETTLE_MS = 120L
         /** Room after the last clip, so media can be added past the end. */
         const val PLAYHEAD_SLACK_US = 60_000_000L
     }

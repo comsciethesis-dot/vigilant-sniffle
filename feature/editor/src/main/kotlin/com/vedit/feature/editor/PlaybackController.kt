@@ -1,0 +1,198 @@
+package com.vedit.feature.editor
+
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
+import android.view.Choreographer
+import com.vedit.core.model.FrameMath
+import com.vedit.core.model.MediaItem
+import com.vedit.core.model.VLog
+import com.vedit.core.project.ProjectManifest
+import com.vedit.engine.audio.AudioPlayer
+import com.vedit.engine.audio.AudioSnapshot
+import com.vedit.engine.audio.clock.PlaybackClock
+import com.vedit.engine.audio.clock.SystemPlaybackClock
+import com.vedit.engine.audio.mix.AudioMixPlan
+import com.vedit.engine.render.PreviewRenderer
+import com.vedit.engine.render.PreviewStatus
+import com.vedit.engine.render.RenderProject
+import com.vedit.engine.render.RenderSnapshot
+import com.vedit.engine.render.codec.PlaybackCheck
+import com.vedit.engine.render.codec.PlaybackSupport
+import com.vedit.engine.render.plan.DecodeBudget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Everything playback needs to know about the open project. */
+data class PlaybackInputs(
+    val manifest: ProjectManifest,
+    /** Unreadable media with the reason (MED-09). */
+    val missing: Map<String, String>,
+    /** Runtime codec checks by media id (DEV-04). */
+    val checks: Map<String, PlaybackCheck>,
+) {
+    val media: Map<String, MediaItem> = manifest.media.associateBy { it.id }
+
+    /** Media whose picture can't be shown, with the reason. */
+    val pictureUnavailable: Map<String, String> =
+        missing.mapValues { (_, reason) -> "the file is missing (${reason.trimEnd('.')}). Relink it in Project › Media." } +
+            checks.mapNotNull { (id, c) -> c.pictureProblem?.let { id to it } }.filter { it.first !in missing }
+
+    /** Media whose sound can't be played. */
+    val soundUnavailable: Set<String> = missing.keys + checks.filterValues { it.soundProblem != null }.keys
+
+    fun render() = RenderSnapshot(manifest.timeline, RenderProject(media, manifest.settings.resolution, pictureUnavailable))
+    fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable)
+}
+
+/**
+ * Preview playback in the editor (PRV-01..PRV-05, AUD-01, DEV-04, DEV-05). While paused, the frame
+ * under the playhead is drawn whenever it or the project changes. While playing, the master clock is
+ * the audio output's (or the system clock when nothing on the timeline can be heard); on every display
+ * refresh the frame for the clock's time is requested, so the picture follows the sound.
+ */
+class PlaybackController(context: Context, private val scope: CoroutineScope) {
+    private val support = PlaybackSupport(context.applicationContext.contentResolver)
+    @Volatile private var budget = DecodeBudget.FALLBACK
+    private val renderer = PreviewRenderer(context) { budget }
+    private val audio = AudioPlayer(context)
+    private val choreographer by lazy { Choreographer.getInstance() }
+    private val trim = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) = renderer.onTrimMemory(level)
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = renderer.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+    }
+    private val appContext = context.applicationContext
+
+    val status: StateFlow<PreviewStatus> = renderer.status
+    /** Sound that failed while playing, by media id. */
+    val soundProblems: StateFlow<Map<String, String>> = audio.problems
+    private val _playing = MutableStateFlow(false)
+    val playing: StateFlow<Boolean> = _playing.asStateFlow()
+    private val _checks = MutableStateFlow<Map<String, PlaybackCheck>>(emptyMap())
+    val checks: StateFlow<Map<String, PlaybackCheck>> = _checks.asStateFlow()
+    private val checkedUris = HashMap<String, String>()
+
+    private var inputs: PlaybackInputs? = null
+    private var clock: PlaybackClock? = null
+    private var endUs = 0L
+    private var loopFromUs = 0L
+    var loop = false
+    private var onPosition: (Long) -> Unit = {}
+
+    init {
+        appContext.registerComponentCallbacks(trim)
+        scope.launch(Dispatchers.IO) { budget = runCatching { support.measureBudget() }.getOrDefault(DecodeBudget.FALLBACK) }
+    }
+
+    /** Runs the codec checks for media not checked yet (DEV-04), off the main thread. */
+    suspend fun check(items: List<MediaItem>, missing: Set<String>) {
+        val todo = items.filter { it.id !in missing && checkedUris[it.id] != it.uri }
+        if (todo.isEmpty()) return
+        val results = withContext(Dispatchers.IO) { todo.associate { it.id to support.check(it) } }
+        todo.forEach { checkedUris[it.id] = it.uri }
+        _checks.value = _checks.value + results
+        if (results.isNotEmpty()) renderer.clearFailures()
+    }
+
+    fun attach(surface: android.view.Surface, width: Int, height: Int) = renderer.attach(surface, width, height)
+    fun resize(width: Int, height: Int) = renderer.resize(width, height)
+    fun detach() = renderer.detach()
+
+    /** The project or what is unavailable changed. While paused, the frame at [playheadUs] is redrawn. */
+    fun update(next: PlaybackInputs, playheadUs: Long) {
+        inputs = next
+        if (_playing.value) audio.update(next.audio()) else renderer.show(next.render(), playheadUs, playing = false)
+    }
+
+    /** Draws the frame at [timeUs] while paused (seeking, stepping, scrubbing: PRV-03). */
+    fun seek(timeUs: Long) {
+        if (_playing.value) return
+        inputs?.let { renderer.show(it.render(), timeUs, playing = false) }
+    }
+
+    /**
+     * Starts playing from [fromUs] (PRV-02). Stops at the out point or the end of the timeline, or with
+     * [loop] (PRV-04) starts again from the in point or the start. [position] receives each frame's time.
+     */
+    fun play(fromUs: Long, position: (Long) -> Unit) {
+        val i = inputs ?: return
+        val t = i.manifest.timeline
+        val fm = FrameMath(i.manifest.settings.frameRate)
+        loopFromUs = t.inUs ?: 0L
+        endUs = t.outUs?.takeIf { it > fromUs } ?: t.durationUs
+        if (endUs <= 0) return
+        val start = if (fromUs >= endUs - fm.timeOf(1)) loopFromUs else fromUs
+        onPosition = position
+        startClock(i, start)
+        _playing.value = true
+        choreographer.postFrameCallback(frame)
+    }
+
+    private fun startClock(i: PlaybackInputs, fromUs: Long) {
+        clock = if (AudioMixPlan.hasAudibleAudio(i.manifest.timeline, i.soundUnavailable)) audio.start(i.audio(), fromUs)
+        else SystemPlaybackClock(fromUs, System.nanoTime())
+    }
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!_playing.value) return
+            val i = inputs ?: return pause()
+            val fm = FrameMath(i.manifest.settings.frameRate)
+            var now = clock?.positionUs(System.nanoTime()) ?: return pause()
+            // If the sound output itself failed, keep playing the picture on the system clock.
+            if (AudioPlayer.OUTPUT_KEY in audio.problems.value && clock !is SystemPlaybackClock) {
+                audio.stop()
+                clock = SystemPlaybackClock(now, System.nanoTime())
+            }
+            if (now >= endUs) {
+                if (loop) {
+                    audio.stop()
+                    startClock(i, loopFromUs)
+                    now = loopFromUs
+                } else {
+                    val last = fm.timeOf((fm.frameOf(endUs) - 1).coerceAtLeast(0))
+                    onPosition(last)
+                    renderer.show(i.render(), last, playing = false)
+                    pause()
+                    return
+                }
+            }
+            val frameUs = fm.timeOf(fm.frameOf(now))
+            onPosition(frameUs)
+            renderer.show(i.render(), frameUs, playing = true)
+            choreographer.postFrameCallback(this)
+        }
+    }
+
+    fun pause() {
+        if (!_playing.value) return
+        _playing.value = false
+        choreographer.removeFrameCallback(frame)
+        audio.stop()
+        clock = null
+    }
+
+    /** The app went to the background (DEV-05): stop, and free decoders, GL and the sound output. */
+    fun onBackground() {
+        pause()
+        renderer.releaseAll()
+    }
+
+    fun shutdown() {
+        pause()
+        runCatching { appContext.unregisterComponentCallbacks(trim) }
+        renderer.shutdown()
+        VLog.i(TAG, "Playback shut down")
+    }
+
+    private companion object {
+        const val TAG = "Playback"
+    }
+}
