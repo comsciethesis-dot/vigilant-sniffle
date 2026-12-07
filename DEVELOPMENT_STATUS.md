@@ -25,7 +25,10 @@ _Last updated: 2026-12-07, end of the Milestone 2 Part A session._
 - **Build environment notes:**
   - `--max-workers=2 --no-parallel` is needed here because Maven Central rate-limits parallel downloads through the proxy.
   - This session was moved to a network environment that allows `dl.google.com`, for the SDK and Google Maven.
-- **CI:** see the report for the run on the final commit. Earlier Part A commits: run 47810260799 (fb228c1) and run 47814146165 (8049e33) passed.
+- **CI:**
+  - Run 47821800689 on 5463f16 (the last code commit) passed: assembleDebug, 168 unit tests with 0 failed, manifest policy OK. The APK was published to `debug-latest`, and the instrumented job was skipped (manual).
+  - Earlier Part A commits: runs 47810260799 (fb228c1) and 47814146165 (8049e33) passed.
+  - The commit that records this only changes this file.
 - **APK:** the debug APK is about 79 MB, because debug builds aren't shrunk. It is version 2 (`0.2.0-m2a`) and installs over Milestone 1.
 
 ## Fixed this session, found by tests
