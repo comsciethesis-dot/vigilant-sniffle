@@ -20,3 +20,7 @@ The app requests no permissions at install time and has no internet access. It r
 ## Logs
 
 **Settings → Diagnostics → Export log file** saves the local log as a text file you choose. Nothing is ever uploaded.
+
+## Using the editor
+
+See [EDITOR.md](EDITOR.md) for the timeline, gestures, buttons and what each message means.

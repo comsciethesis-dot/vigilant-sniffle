@@ -72,7 +72,7 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
         val t = timeline ?: return
         val items = ClipPlacement.copy(t, view.selection)
         vm.clipboard.set(items)
-        vm.showMessage("Copied ${items.size} clip${if (items.size == 1) "" else "s"}. Paste puts them at the playhead.")
+        vm.showInfo(if (items.size == 1) "Copied 1 clip. Paste puts it at the playhead." else "Copied ${items.size} clips. Paste puts them at the playhead.")
     }
 
     fun paste() {
@@ -86,9 +86,9 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
         val t = timeline ?: return
         val anyLinked = view.selection.any { t.clip(it)?.linkId != null }
         if (anyLinked) {
-            if (vm.edit { tl, _ -> ClipEdits.unlink(tl, view.selection) }) vm.showMessage("Unlinked. The clips now move and trim separately.")
+            if (vm.edit { tl, _ -> ClipEdits.unlink(tl, view.selection) }) vm.showInfo("Unlinked. The clips now move and trim separately.")
         } else {
-            if (vm.edit { tl, _ -> ClipEdits.link(tl, view.selection) }) vm.showMessage("Linked. The clips now move, trim, split and delete together.")
+            if (vm.edit { tl, _ -> ClipEdits.link(tl, view.selection) }) vm.showInfo("Linked. The clips now move, trim, split and delete together.")
         }
     }
 
@@ -109,7 +109,7 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
         val track = timeline?.track(trackId) ?: return
         if (vm.edit { t, _ -> TrackEdits.delete(t, trackId) }) {
             val n = track.clips.size
-            vm.showMessage("Deleted \"${track.name}\"" + (if (n > 0) " and its $n clip${if (n == 1) "" else "s"}" else "") + ". Undo brings it back.")
+            vm.showInfo("Deleted \"${track.name}\"" + (if (n > 0) " and its $n clip${if (n == 1) "" else "s"}" else "") + ". Undo brings it back.")
         }
     }
 

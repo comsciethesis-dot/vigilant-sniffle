@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -125,7 +126,8 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     Row(modifier) {
         TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight())
         Canvas(
-            Modifier.weight(1f).fillMaxHeight()
+            // Clipped: markers, labels and clips past the left edge must not draw over the track headers.
+            Modifier.weight(1f).fillMaxHeight().clipToBounds()
                 .onSizeChanged { widthPx = it.width.toFloat(); heightPx = it.height.toFloat() }
                 .semantics { contentDescription = description }
                 .timelineGestures({ env.value }, input, scope, decay),

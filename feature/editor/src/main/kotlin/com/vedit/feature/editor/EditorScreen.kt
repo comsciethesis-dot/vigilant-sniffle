@@ -52,6 +52,7 @@ import com.vedit.core.model.FrameMath
 import com.vedit.core.project.AutosaveState
 import com.vedit.core.ui.EmptyState
 import com.vedit.core.ui.ErrorBanner
+import com.vedit.core.ui.InfoBanner
 import com.vedit.core.ui.ErrorState
 import com.vedit.core.ui.LoadingState
 import com.vedit.core.ui.ProgressDialog
@@ -128,9 +129,11 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         SelectionToolbar(vm, view, manifest.timeline, fm, clipboard.isNotEmpty(), onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it })
         Box(Modifier.fillMaxWidth().weight(0.56f)) {
             TimelinePanel(vm, session, Modifier.fillMaxSize())
-            message?.let { text ->
-                LaunchedEffect(text) { delay(MESSAGE_MS) ; vm.dismissMessage() }
-                ErrorBanner(text, vm::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.8f), actionLabel = "OK")
+            message?.let { m ->
+                LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
+                val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.8f)
+                if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+                else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
             }
         }
     }

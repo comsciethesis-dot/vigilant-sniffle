@@ -66,6 +66,7 @@ fun PreviewPane(vm: EditorViewModel, manifest: ProjectManifest, modifier: Modifi
             contentAlignment = Alignment.Center,
         ) {
             when (val p = preview) {
+                PreviewState.Waiting -> Unit
                 PreviewState.Empty -> Text(
                     "No video or photo under the playhead", Modifier.padding(12.dp), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -34,6 +34,8 @@ sealed interface PreviewRequest {
 }
 
 sealed interface PreviewState {
+    /** Before the first frame has been looked up: nothing is claimed about what is under the playhead. */
+    data object Waiting : PreviewState
     data object Empty : PreviewState
     data class Shown(val bitmap: Bitmap, val note: String?) : PreviewState
     data class Unavailable(val message: String) : PreviewState

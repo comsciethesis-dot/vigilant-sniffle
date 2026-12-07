@@ -43,6 +43,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
+/** A message shown over the timeline: a refusal or failure ([error]), or a confirmation. */
+data class EditorMessage(val text: String, val error: Boolean)
+
 sealed interface EditorLoad {
     data object Loading : EditorLoad
     data object NoProject : EditorLoad
@@ -84,9 +87,9 @@ class EditorViewModel @Inject constructor(
     private val _missing = MutableStateFlow<Map<String, String>>(emptyMap())
     /** Media ids that cannot be read, with the reason (MED-09). */
     val missing: StateFlow<Map<String, String>> = _missing.asStateFlow()
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
-    private val _preview = MutableStateFlow<PreviewState>(PreviewState.Empty)
+    private val _message = MutableStateFlow<EditorMessage?>(null)
+    val message: StateFlow<EditorMessage?> = _message.asStateFlow()
+    private val _preview = MutableStateFlow<PreviewState>(PreviewState.Waiting)
     val preview: StateFlow<PreviewState> = _preview.asStateFlow()
     private val _previewPending = MutableStateFlow(false)
     /** True while the shown frame is not yet the one under the playhead. */
@@ -156,7 +159,7 @@ class EditorViewModel @Inject constructor(
             _load.value = when (val r = sessions.open(id)) {
                 is OpenResult.Opened -> {
                     r.session.recoveredFromBackup?.let {
-                        _message.value = "The project file was damaged, so the newest valid backup ($it) was opened. The damaged file was kept beside it."
+                        showMessage("The project file was damaged, so the newest valid backup ($it) was opened. The damaged file was kept beside it.")
                     }
                     EditorLoad.Ready(r.session)
                 }
@@ -191,7 +194,7 @@ class EditorViewModel @Inject constructor(
                 true
             }
             is EditResult.Rejected -> {
-                _message.value = r.reason
+                showMessage(r.reason)
                 false
             }
         }
@@ -245,7 +248,10 @@ class EditorViewModel @Inject constructor(
         _view.update { it.copy(dpPerSecond = Zoom.clamp(dpPerSecond, fm)) }
     }
 
-    fun showMessage(text: String) { _message.value = text }
+    /** A refusal or failure, with its reason. */
+    fun showMessage(text: String) { _message.value = EditorMessage(text, error = true) }
+    /** A confirmation of something that worked. */
+    fun showInfo(text: String) { _message.value = EditorMessage(text, error = false) }
     fun dismissMessage() { _message.value = null }
 
     // ---- Media -------------------------------------------------------------------------------
