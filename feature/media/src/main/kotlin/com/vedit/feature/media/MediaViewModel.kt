@@ -184,11 +184,12 @@ class MediaViewModel @Inject constructor(
             is RelinkCheck.Unusable -> return
         }
         library.applyRelink(s, item, uri, probe).fold(
-            onSuccess = {
+            onSuccess = { changes ->
                 missing.update { it - item.id }
                 thumbVersion.update { it + 1 }
                 _relink.value = null
-                _message.value = if (check is RelinkCheck.Match) "\"${item.displayName}\" relinked: the file matches." else "\"${item.displayName}\" relinked to a different file."
+                val base = if (check is RelinkCheck.Match) "\"${item.displayName}\" relinked: the file matches." else "\"${item.displayName}\" relinked to a different file."
+                _message.value = base + RelinkMessages.describe(changes, s.frameMath)
             },
             onFailure = { _relink.value = RelinkUi.Failed(it.message ?: "Relink failed") },
         )

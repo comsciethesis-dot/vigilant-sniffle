@@ -91,3 +91,9 @@ Android has no MIME type for `.vedit`, so file managers send it as `application/
 
 ### 2026-12-07 — Version code 2
 The Milestone 2 Part A build is `versionCode 2`, `versionName 0.2.0-m2a`. It installs over Milestone 1 with the same signing key, and the M1 projects are migrated to manifest v2 when opened.
+
+### 2026-12-07 — Portrait editor (owner decision; replaces the landscape editor)
+The owner asked for a CapCut-style portrait editor: the video big and clear, and few buttons. The editor is now locked to portrait: a slim top bar, the preview (full width, at least 35% of the screen by default, with a draggable divider to the timeline), a control row (play/pause, time, undo, redo, full screen), the timeline with its fixed centre playhead, and a bottom toolbar that changes with the selection and shows at most 6 actions. Everything else is in More. The permanent media panel and the labelled button grid are gone; Add media opens a full-screen grid. Only the full-screen preview may rotate. CLAUDE.md's UI section and UI-05 were changed to match. This supersedes "Landscape editor without recreating the activity"; the activity still handles rotation itself (`configChanges`), so the full-screen rotation recreates nothing.
+
+### 2026-12-07 — Relinking to a file of another length
+After a relink, clips made from the item must still lie inside the new file. A clip that would read past the new end is shortened to the whole frames that fit; a clip that starts past the new end is removed (with its linked partner when that comes from the same file). Locked tracks are changed too, because the file itself changed. The change is one undoable timeline edit, and the owner is told which clips changed. Undo restores the old clip lengths; the playback engine then shows the last frame and silence for any part past the file's end. Relinking to a different kind of file (for example a photo for a missing video) is now refused, because clips are typed by their media.

@@ -10,7 +10,10 @@ import com.vedit.core.data.di.IoDispatcher
 import com.vedit.core.model.FingerprintMismatch
 import com.vedit.core.model.Formatting
 import com.vedit.core.model.MediaItem
+import com.vedit.core.model.MediaType
 import com.vedit.core.model.VLog
+import com.vedit.core.model.timeline.RelinkChange
+import com.vedit.core.model.timeline.RelinkEdits
 import com.vedit.engine.media.MediaProber
 import com.vedit.engine.media.ProbeResult
 import com.vedit.engine.media.ThumbnailGenerator
@@ -136,15 +139,22 @@ class MediaLibrary internal constructor(
         when (val probe = prober.probe(candidate)) {
             is ProbeResult.Unsupported -> RelinkCheck.Unusable(probe.reason)
             is ProbeResult.Supported -> {
-                val diffs = item.fingerprint.mismatches(probe.fingerprint).map { describe(it) }.toMutableList()
-                if (probe.type != item.type) diffs.add(0, "It is ${probe.type.name.lowercase()}, but the missing file was ${item.type.name.lowercase()}.")
+                // Clips are typed by their media (a video clip can't show a photo), so the kind must match.
+                if (probe.type != item.type) {
+                    return@withContext RelinkCheck.Unusable("It is ${typeName(probe.type)}, but the missing file was ${typeName(item.type)}. Pick ${typeName(item.type)}.")
+                }
+                val diffs = item.fingerprint.mismatches(probe.fingerprint).map { describe(it) }
                 if (diffs.isEmpty()) RelinkCheck.Match(candidate, probe) else RelinkCheck.Mismatch(candidate, probe, diffs)
             }
         }
     }
 
-    /** Points [item] at [candidate]. With a mismatch, the new file's metadata and fingerprint are recorded. */
-    suspend fun applyRelink(session: ProjectSession, item: MediaItem, candidate: Uri, probe: ProbeResult.Supported): Result<Unit> =
+    /**
+     * Points [item] at [candidate]. With a mismatch, the new file's metadata and fingerprint are recorded.
+     * If the new file is shorter, clips made from it are shortened (or removed) to fit inside it, as one
+     * undoable timeline edit; the returned list names them, so the owner can be told.
+     */
+    suspend fun applyRelink(session: ProjectSession, item: MediaItem, candidate: Uri, probe: ProbeResult.Supported): Result<List<RelinkChange>> =
         withContext(io) {
             try {
                 persistReadAccess(resolver, candidate)
@@ -155,10 +165,15 @@ class MediaLibrary internal constructor(
                 uri = candidate.toString(), type = probe.type, metadata = probe.metadata, fingerprint = probe.fingerprint,
             )
             session.update { m -> m.copy(media = m.media.map { if (it.id == item.id) updated else it }) }
+            var changes = emptyList<RelinkChange>()
+            if (probe.metadata.durationUs != item.metadata.durationUs) {
+                val fm = session.frameMath
+                session.edit { t -> RelinkEdits.conformToSource(t, fm, item.id, probe.metadata.durationUs).also { changes = it.changes }.result }
+            }
             repository.thumbnailFile(session.id, item.id).delete()
             makeThumbnail(session.id, updated)
-            VLog.i(TAG, "Relinked media ${item.id} in ${session.id}")
-            Result.success(Unit)
+            VLog.i(TAG, "Relinked media ${item.id} in ${session.id}; ${changes.size} clip(s) changed to fit")
+            Result.success(changes)
         }
 
     /**
@@ -178,6 +193,12 @@ class MediaLibrary internal constructor(
 
     private fun makeThumbnail(projectId: String, item: MediaItem): Boolean =
         thumbnails.generate(Uri.parse(item.uri), item.type, item.metadata.durationUs, repository.thumbnailFile(projectId, item.id))
+
+    private fun typeName(t: MediaType) = when (t) {
+        MediaType.VIDEO -> "a video"
+        MediaType.AUDIO -> "an audio file"
+        MediaType.IMAGE -> "a photo"
+    }
 
     private fun describe(m: FingerprintMismatch): String = when (m) {
         is FingerprintMismatch.Size -> "Size differs: expected ${Formatting.bytes(m.expected)}, this file is ${Formatting.bytes(m.actual)}."
