@@ -1,0 +1,132 @@
+package com.vedit.engine.audio.mix
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** Decoder PCM to float (AUD-01). Encodings use the values of `android.media.AudioFormat`. */
+object Pcm {
+    const val ENCODING_PCM_16BIT = 2
+    const val ENCODING_PCM_8BIT = 3
+    const val ENCODING_PCM_FLOAT = 4
+    const val ENCODING_PCM_24BIT_PACKED = 21
+    const val ENCODING_PCM_32BIT = 22
+
+    fun bytesPerSample(encoding: Int): Int = when (encoding) {
+        ENCODING_PCM_8BIT -> 1
+        ENCODING_PCM_16BIT -> 2
+        ENCODING_PCM_24BIT_PACKED -> 3
+        ENCODING_PCM_FLOAT, ENCODING_PCM_32BIT -> 4
+        else -> throw IllegalArgumentException("PCM encoding $encoding is not supported")
+    }
+
+    /** Reads every whole sample left in [src] into [dst] as floats in -1..1. Returns the sample count. */
+    fun toFloat(src: ByteBuffer, encoding: Int, dst: FloatArray): Int {
+        val b = src.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val n = minOf(b.remaining() / bytesPerSample(encoding), dst.size)
+        for (i in 0 until n) {
+            dst[i] = when (encoding) {
+                ENCODING_PCM_16BIT -> b.short / 32768f
+                ENCODING_PCM_8BIT -> ((b.get().toInt() and 0xFF) - 128) / 128f
+                ENCODING_PCM_FLOAT -> b.float
+                ENCODING_PCM_32BIT -> (b.int / 2147483648.0).toFloat()
+                else -> {
+                    val v = (b.get().toInt() and 0xFF) or ((b.get().toInt() and 0xFF) shl 8) or (b.get().toInt() shl 16)
+                    v / 8388608f
+                }
+            }
+        }
+        return n
+    }
+}
+
+/**
+ * Streaming conversion of any rate and channel count to 48 kHz stereo (AUD-01), by linear
+ * interpolation. Mono is copied to both sides; three or more channels (front left, front right,
+ * centre, …) are folded to stereo with the centre at -3 dB. Full channel mapping is AUD-06 (M4).
+ */
+class Resampler(private val inputRate: Int, private val inputChannels: Int) {
+    init {
+        require(inputRate > 0 && inputChannels > 0) { "Bad input format: $inputRate Hz, $inputChannels channels" }
+    }
+
+    private val step = inputRate.toDouble() / AudioTime.SAMPLE_RATE
+    private var buffer = FloatArray(8192) // stereo frames waiting to be read
+    private var frames = 0
+    private var pos = 0.0 // read position in [buffer] frames
+
+    /** Frames of input that can still be read as output. */
+    val pendingOutputFrames: Int
+        get() {
+            var n = 0
+            var p = pos
+            while (canRead(p)) { n++; p += step }
+            return n
+        }
+
+    /** Adds [count] interleaved input frames from [input]. */
+    fun push(input: FloatArray, count: Int) {
+        ensure(frames + count)
+        val c = inputChannels
+        for (i in 0 until count) {
+            val base = i * c
+            val l: Float
+            val r: Float
+            when (c) {
+                1 -> { l = input[base]; r = l }
+                2 -> { l = input[base]; r = input[base + 1] }
+                else -> {
+                    val centre = input[base + 2] * CENTRE_GAIN
+                    l = (input[base] + centre) / (1 + CENTRE_GAIN)
+                    r = (input[base + 1] + centre) / (1 + CENTRE_GAIN)
+                }
+            }
+            buffer[(frames + i) * 2] = l
+            buffer[(frames + i) * 2 + 1] = r
+        }
+        frames += count
+    }
+
+    /** Writes up to [max] 48 kHz stereo frames into [out] from frame [outFrame]. Returns how many. */
+    fun pull(out: FloatArray, outFrame: Int, max: Int): Int {
+        var n = 0
+        while (n < max && canRead(pos)) {
+            val i = pos.toInt()
+            val frac = (pos - i).toFloat()
+            val o = (outFrame + n) * 2
+            if (frac == 0f) {
+                out[o] = buffer[i * 2]
+                out[o + 1] = buffer[i * 2 + 1]
+            } else {
+                out[o] = buffer[i * 2] + (buffer[i * 2 + 2] - buffer[i * 2]) * frac
+                out[o + 1] = buffer[i * 2 + 1] + (buffer[i * 2 + 3] - buffer[i * 2 + 1]) * frac
+            }
+            n++
+            pos += step
+        }
+        compact()
+        return n
+    }
+
+    private fun canRead(p: Double): Boolean {
+        val i = p.toInt()
+        return if (p == i.toDouble()) i < frames else i + 1 < frames
+    }
+
+    /** Drops frames that have been fully read, so the buffer doesn't grow during long playback. */
+    private fun compact() {
+        val drop = minOf(pos.toInt(), frames)
+        if (drop <= 0) return
+        System.arraycopy(buffer, drop * 2, buffer, 0, (frames - drop) * 2)
+        frames -= drop
+        pos -= drop
+    }
+
+    private fun ensure(capacityFrames: Int) {
+        if (capacityFrames * 2 <= buffer.size) return
+        buffer = buffer.copyOf(maxOf(capacityFrames * 2, buffer.size * 2))
+    }
+
+    private companion object {
+        const val CENTRE_GAIN = 0.70710677f
+    }
+}

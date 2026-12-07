@@ -29,13 +29,13 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * The real editor screen on Robolectric at the phone's landscape size (1208×2644 px at an assumed
- * 480 dpi): real touches on the timeline go through the gesture code into the model's edits and the
+ * The real portrait editor screen on Robolectric at the phone's size (1208×2644 px at an assumed
+ * 480 dpi: 403×881 dp): real touches on the timeline go through the gesture code into the model's edits and the
  * project session. Screenshots are written to `build/outputs/editor-ui/` for inspection.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w881dp-h403dp-land-xxhdpi")
+@Config(qualifiers = "w403dp-h881dp-port-xxhdpi")
 class EditorScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -51,9 +51,10 @@ class EditorScreenTest {
         val vm = graph.viewModel(graph.sampleProject())
         compose.setContent { VeditTheme { EditorScreen({}, {}, {}, vm) } }
         waitFor { vm.load.value is EditorLoad.Ready && vm.missing.value.isNotEmpty() }
-        // The preview looks up the real frame under the playhead; this file can't be decoded, and it says so.
-        waitFor { vm.preview.value !is PreviewState.Waiting && !vm.previewPending.value }
-        compose.onNodeWithText("Could not show \"clip.mp4\"", substring = true).assertExists()
+        // DEV-04: the codec check runs before anything is decoded; this file is not a real video, and the
+        // preview says so instead of showing something else.
+        waitFor { vm.previewNotices.value.any { "clip.mp4" in it } }
+        compose.onNodeWithText("Can't show \"clip.mp4\"", substring = true).assertExists()
         compose.waitForIdle()
         compose.capture("1-opened")
         val session = (vm.load.value as EditorLoad.Ready).session
@@ -64,17 +65,23 @@ class EditorScreenTest {
         assertEquals(setOf("s1"), vm.missing.value.keys)
 
         // Zoomed so that 0–10 s fits right of the centred playhead.
-        vm.setZoom(30.0)
+        vm.setZoom(15.0)
         val timeline = compose.onNode(hasContentDescription("Timeline,", substring = true))
         val width = timeline.fetchSemanticsNode().size.width.toFloat()
         val d = compose.density.density
         fun x(us: Long): Float = width / 2 + ((us - vm.view.value.playheadUs) / 1e6 * vm.view.value.dpPerSecond * d).toFloat()
         val videoRow = 60 * d // ruler 32 dp + half of the 56 dp video row
 
-        // TL-16: a tap selects the clip; its linked sound is part of the selection.
+        // TL-16: a tap selects the clip; its linked sound is part of the selection, and the bottom
+        // toolbar switches to the clip tools.
         timeline.performTouchInput { click(Offset(x(2_000_000), videoRow)) }
-        compose.onNodeWithText("1 selected (+1 linked)").assertExists()
+        compose.waitForIdle()
         assertEquals(setOf(video.id), vm.view.value.selection)
+        compose.onNodeWithText("Unlink").assertExists()
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("1 selected (+1 linked)").assertExists()
+        compose.onNodeWithContentDescription("Close More").performClick()
+        compose.waitForIdle()
 
         // TL-09 + TL-25: dragging the selected clip moves it and its sound by the same frames.
         vm.updateView { it.copy(snapping = false) }
@@ -84,18 +91,19 @@ class EditorScreenTest {
         assertEquals(2_000_000L to 10_000_000L, t.clip(video.id)!!.let { it.startUs to it.endUs })
         assertEquals(2_000_000L, t.clip(sound)!!.startUs)
 
-        // TL-11: dragging the tail handle trims both; the photo right after it is not selected, the handle wins.
-        timeline.performTouchInput { swipe(Offset(x(10_000_000) - 4 * d, videoRow), Offset(x(9_000_000) - 4 * d, videoRow), 400) }
+        // TL-11: dragging the tail handle trims both (30 dp: the drag must pass Robolectric's touch slop); the photo right after it is not selected, the handle wins.
+        timeline.performTouchInput { swipe(Offset(x(10_000_000) - 4 * d, videoRow), Offset(x(8_000_000) - 4 * d, videoRow), 400) }
         compose.waitForIdle()
         t = session.manifest.value.timeline
-        assertEquals(9_000_000L, t.clip(video.id)!!.endUs)
-        assertEquals(9_000_000L, t.clip(sound)!!.endUs)
+        assertEquals(8_000_000L, t.clip(video.id)!!.endUs)
+        assertEquals(8_000_000L, t.clip(sound)!!.endUs)
 
-        // TL-18: a tap on the ruler moves the playhead there, onto a frame start.
-        timeline.performTouchInput { click(Offset(x(5_000_000), 16 * d)) }
+        // TL-18: a tap on the ruler moves the playhead there, onto a frame start (2 s from the "Chorus"
+        // marker, so the tap doesn't select it).
+        timeline.performTouchInput { click(Offset(x(4_000_000), 16 * d)) }
         compose.waitForIdle()
         val playhead = vm.view.value.playheadUs
-        assertTrue("playhead $playhead", abs(playhead - 5_000_000) <= 34_000 && fm.isBoundary(playhead))
+        assertTrue("playhead $playhead", abs(playhead - 4_000_000) <= 34_000 && fm.isBoundary(playhead))
 
         // TL-10 + TL-23: split from the toolbar, undo, redo.
         val clips = t.clipCount
@@ -125,7 +133,8 @@ class EditorScreenTest {
         assertTrue("zoom ${vm.view.value.dpPerSecond} after $zoom", vm.view.value.dpPerSecond > zoom * 2)
 
         // TL-04: a locked track refuses edits with a visible reason.
-        compose.onNodeWithContentDescription("Lock Audio 1").performClick()
+        compose.onNodeWithContentDescription("Audio 1 options").performClick()
+        compose.onNodeWithText("Lock").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Delete").performClick()

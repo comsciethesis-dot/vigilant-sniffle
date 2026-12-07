@@ -1,72 +1,75 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-07, end of the Milestone 2 Part A session._
-
-## Corrections
-
-- 2026-12-07: the Milestone 1 report said "TESTED (20)", but it listed 16 IDs, and FEATURES.md had 16 TESTED features. The 16 is right: INF-05, INF-06, PRJ-01, PRJ-03–PRJ-08, PRJ-10, PRJ-12, PRJ-14–PRJ-16, MED-06, MED-08. This session re-ran every one of those tests locally (58 JVM tests and 4 buildSrc tests, all passed). Of the 16, 9 are now VERIFIED from the owner's phone report. PRJ-10's note now says the test covers only which media item is chosen as the thumbnail.
+_Last updated: 2026-12-07, end of the Milestone 2 Part B session (portrait editor and playback)._
 
 ## Where work stopped
 
-**Milestone 2 Part A (timeline and editor, no playback or export) is complete. Part B has not been started.**
+**Milestone 2 Part B is complete as far as this environment can test it. Part C (export) has not been started; `:engine:export` does not exist and no export button is shown.**
 
-- **Done:** every Part A MUST and SHOULD is TESTED, except three that stay IMPLEMENTED:
-  - MED-15 waveforms and TL-24 thumbnail strips: real decoding needs a device.
-  - PRJ-21 (open `.vedit` from a file manager): no automated test.
-- **Not created yet:** `:engine:render`, `:engine:audio` and `:engine:export`, as instructed.
+- **Owner-verified from Part A (2026-12-07):** PRJ-13, TL-24, TL-25, MED-15 are VERIFIED.
+- **Housekeeping done:** portrait editor decision in CLAUDE.md, UI-05 and DECISIONS.md; relinking to a file of a different length clamps or removes clips as one undoable edit and names them (`RelinkEditsTest`, `RelinkMessagesTest`); relinking to a different media type is refused.
+- **Part B features:**
+  - TESTED: UI-05 (portrait editor), AUD-02.
+  - IMPLEMENTED (pure parts unit-tested; the decoding, GL and AudioTrack paths only run on a device): PRV-01, PRV-02, PRV-03, PRV-05, AUD-01, DEV-04, DEV-05.
+  - IN PROGRESS: PRV-04 (SHOULD). Loop is built; playback speed is not (DECISIONS.md, "Playback speed deferred").
+- **New modules:** `:engine:render`, `:engine:audio`. No new third-party dependencies.
 
 ## What builds
 
 - **Local, this session:**
-  - Toolchain: JDK 21, SDK platform 37.2, build-tools 37.0.0.
-  - `./gradlew --max-workers=2 --no-parallel assembleDebug testDebugUnitTest :core:model:test :core:project:test` succeeded. `verifyDebugManifestPolicy` ran as part of the build.
-  - JVM tests: 164 run, 0 failed (core:model 80, core:project 42, core:data 4, engine:media 21, feature:editor 15, feature:media 2). buildSrc: 4 run, 0 failed.
-  - The editor tests (including the two Robolectric UI test classes) were run 5 more times in a row: 15/15 every time.
-- **Build environment notes:**
-  - `--max-workers=2 --no-parallel` is needed here because Maven Central rate-limits parallel downloads through the proxy.
-  - This session was moved to a network environment that allows `dl.google.com`, for the SDK and Google Maven.
-- **CI:**
-  - Run 47821800689 on 5463f16 (the last code commit) passed: assembleDebug, 168 unit tests with 0 failed, manifest policy OK. The APK was published to `debug-latest`, and the instrumented job was skipped (manual).
-  - Earlier Part A commits: runs 47810260799 (fb228c1) and 47814146165 (8049e33) passed.
-  - The commit that records this only changes this file.
-- **APK:** the debug APK is about 79 MB, because debug builds aren't shrunk. It is version 2 (`0.2.0-m2a`) and installs over Milestone 1.
+  - Toolchain: JDK 21, Android SDK at `/opt/android-sdk` (platform 37.2, build-tools 37.0.0).
+  - `./gradlew --max-workers=2 --no-parallel assembleDebug testDebugUnitTest :core:model:test :core:project:test` succeeded on commit 91f1676. `verifyDebugManifestPolicy` ran. aapt2 shows only `WAKE_LOCK` and the dynamic-receiver permission (no INTERNET).
+  - JVM tests: 199 run, 0 failed:
+    - core:model 84
+    - core:project 42
+    - core:data 4
+    - engine:media 21
+    - engine:render 15
+    - engine:audio 12
+    - feature:editor 18
+    - feature:media 3
+  - APK: `app/build/outputs/apk/debug/app-debug.apk`, about 79 MB; versionCode 3, versionName `0.2.0-m2b`.
+- **CI:** run 47868215192 on 91f1676 passed: assembleDebug, 203 unit tests (incl. 4 buildSrc), 0 failed, manifest policy OK; APK published to `debug-latest`. Instrumented job, run by hand:
+    - Run 47869515283 was cancelled before it started, by the workflow's `cancel-in-progress` concurrency rule: the push run for the same commit started right after it.
+    - Run 47870469048 (b947e9a) ran it: 10 instrumented tests (`:engine:media`, `:feature:media`) on an API 36 emulator, 10 passed, 0 failed. The same run's build job had 203 unit tests, 0 failed.
 
-## Fixed this session, found by tests
+## Test notes
 
-- **Ripple and linked sound (TL-12, TL-20, TL-25):** ripple delete and ripple trim moved later clips only on the edited tracks, so a later video's linked sound on another track fell out of sync.
-  - Now linked clips always move together; if that would overlap something, the edit is refused with the reason.
-  - The random-edit test now checks this on every edit (`RippleLinkTest` plus the link-drift check in `UndoHistoryTest`).
-- **Preview before the first frame:** it said "No video or photo under the playhead" while the first frame was still loading. It now shows only the spinner.
-- **Timeline drawing outside its area:** markers and labels left of the visible area were drawn over the track headers. The canvas is now clipped.
-- **Banner style:** confirmations ("Copied 1 clip…", "Linked…", "Deleted track…") showed in the red error banner. They now use an info banner. Refusals and failures stay red.
+- The editor UI tests run on Robolectric at the phone's portrait size, `w403dp-h881dp-port-xxhdpi` (≈1209×2643 px for 1208×2644).
+- The timeline is narrower in portrait (351 dp after the 52 dp track icons), so the ported tests zoom to 15 dp/s instead of 30.
+  - Two drags were lengthened from 1 s to 2 s (30 dp), because Robolectric's touch slop turned a 15 dp swipe into a tap.
+  - One ruler tap was moved 2 s away from a marker, because 1 s (15 dp) is inside the 20 dp marker tap area. That is correct behaviour.
+- **Play isn't pressed in JVM tests.** Robolectric has no display, so it runs the playback loop's per-refresh Choreographer callbacks back to back and the test never goes idle. Play, sync and the GL preview are checked on the phone.
+- The compositor, decoders, AudioTrack and real codec lists don't run on the JVM. Their pure decision logic is unit-tested:
+  - `FramePlanTest`, `PlacementTest`, `TexCoordsTest`, `KeepUpMeterTest`
+  - `AudioMixTest`, `PlaybackClockTest`
 
 ## What isn't verified
 
-- No owner report for Part A yet, so nothing from M2 is VERIFIED.
-- **Real media on a device:**
-  - Not exercised by any automated test: waveform decoding (MediaExtractor + MediaCodec), thumbnail strips and preview frames (MediaMetadataRetriever). Robolectric has no codecs, and the instrumented CI job only runs by hand.
-  - The UI tests confirm that failures are reported (an undecodable file shows the decoder's reason). They can't show a real frame or waveform.
-- **Screen density in the UI tests:** they assume the phone's 2644×1208 screen at 480 dpi (881×403 dp). The real density may differ.
-- Instrumented tests (`:engine:media`, `:feature:media`) have still never run.
+- **Nothing in Part B is VERIFIED.** It needs the owner's checklist on the GT 50 Pro, in particular:
+  - A/V sync
+  - the HDR tone-mapping look
+  - 4K decode budget behaviour
+  - full-screen rotation
+  - release and restore after leaving the app
+- **No instrumented tests yet for `:engine:render` and `:engine:audio`.** The existing 10 instrumented tests (`:engine:media`, `:feature:media`) passed on an emulator for the first time this session. An emulator decode/GL smoke test for the compositor would be a good addition in Part C.
 
 ## Known gaps
 
-- **Mute:** stored and shown, but nothing is audible until playback (Part B).
-- **Preview:**
-  - Shows the topmost visible clip's frame from MediaMetadataRetriever (`OPTION_CLOSEST`). No compositing.
-  - Part B replaces it with `Compositor.renderFrame`. Until then, a frame may differ by one source frame from what export will use.
-- **Relinking** a file with a different duration doesn't update the length of clips made from it.
-- **Media panel:** shows about one item at a time in landscape (it scrolls). The owner should say whether it is too cramped.
-- **Compose test API:** the UI tests use `createComposeRule`, which is deprecated in favour of the v2 API (a compiler warning only).
-- **From M1:** project search (PRJ-09) has no automated test; `SettingsScreen` uses a deprecated `Slider` overload.
+- **PRV-04:** playback speed isn't built.
+- **Resampling:** linear interpolation. Good enough for preview; Part C must decide whether export needs a better resampler (DECISIONS.md).
+- **HDR:** static metadata (MaxCLL) isn't read; every source is assumed to peak at 1000 nits.
+- **Timeline during playback:** the playhead stays centred and the timeline scrolls under it. There is no auto-pause when another app takes audio focus; audio focus isn't requested in v1 preview.
+- **Robolectric API:** the UI tests use the deprecated `createComposeRule` (a warning only).
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` from `debug-latest` over M1 and work through the Part A checklist in the report.
-2. **Part B** (only after the owner's report), in this order:
-   - **`:engine:render` (PRV-01, DEV-04):** MediaExtractor + MediaCodec decoding into SurfaceTexture, then the OpenGL ES 3 compositor, with one `Compositor.renderFrame(timeline, timeUs, target, scale)`. It replaces the still-frame preview.
-   - **`:engine:audio` (AUD-01, AUD-02):** decode and resample to 48 kHz float, then a mixer that honours mute; AudioTrack output.
-   - **Playback (PRV-02, PRV-03):** play and pause with the audio clock as master; frame-accurate seeking.
-   - **`:engine:export` (EXP-01–05, DEV-03):** 1080p30 H.264 + AAC MP4 through the same compositor, in a `mediaProcessing` foreground service with progress and cancel; temp file, then copy.
-   - **DEV-05:** memory-pressure handling.
-   - **SHOULDs:** PRV-04 and PRV-05.
+1. **Owner:** install `vedit-studio-debug.apk` (0.2.0-m2b) from `debug-latest` over 0.2.0-m2a, and work through the Part B checklist in the report.
+2. **Part C** (export), only after the owner's report:
+   - Create `:engine:export`: encoder input surface as a `RenderTarget`, then `Compositor.renderFrame(timeline, timeUs, target, 1f)` unchanged.
+   - Video: H.264 1080p30 MediaCodec encoder (sizes and profiles checked at runtime, DEV-04).
+   - Audio: the same mixer feeding an AAC encoder (decide on the resampler first).
+   - MediaMuxer to a temp file, then copy through SAF.
+   - A `mediaProcessing` foreground service with progress and cancel; cancel deletes the partial output.
+   - Thermal throttling (DEV-03).
+   - Export button and screen only once it works.

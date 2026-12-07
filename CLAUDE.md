@@ -127,7 +127,8 @@ Keep source files under roughly 400 lines; split by responsibility.
 
 ## UI
 
-- Dark Material 3 theme. Portrait for projects and settings; landscape for the editor.
+- Dark Material 3 theme. Portrait everywhere, the editor included (owner decision 2026-12-07; see DECISIONS.md). Only the full-screen preview may rotate to landscape.
+- Editor, top to bottom (CapCut-style): a slim top bar (back, project name, save state, More menu); the preview, full width at the project's aspect ratio and the largest element; a slim control row (play/pause, time, undo, redo, full screen); the timeline with a fixed centre playhead; and a contextual bottom toolbar with at most 6 icon-and-label actions. Everything else lives in More. A draggable divider sets the preview/timeline split.
 - Bottom navigation shows only sections that work: Projects and Settings from Milestone 1, Editor from 2 (resumes the last project), Effects Studio from 5, AI Studio from 7.
 - Every async action shows progress; every failure shows a readable message.
 - Content descriptions on icons; touch targets at least 48 dp.
