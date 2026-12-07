@@ -22,6 +22,8 @@ dependencies {
     // Live preview and playback (PRV-01..PRV-05, AUD-01, AUD-02).
     implementation(project(":engine:render"))
     implementation(project(":engine:audio"))
+    // MP4 export: the sheet, its checks and the progress (EXP-01..EXP-05).
+    implementation(project(":engine:export"))
     // MediaLibrary (import and missing-media checks) and its import report dialog.
     implementation(project(":feature:media"))
     implementation(libs.androidx.core.ktx)

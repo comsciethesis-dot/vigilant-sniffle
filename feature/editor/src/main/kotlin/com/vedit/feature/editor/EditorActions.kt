@@ -134,6 +134,15 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
     fun setOut() = vm.edit { t, fm -> MarkerEdits.setOut(t, fm, view.playheadUs) }
     fun clearInOut() = vm.edit { t, _ -> MarkerEdits.clearInOut(t) }
 
+    /** Moves the playhead to the previous or next marker (TL-21). */
+    fun jumpToMarker(forward: Boolean) {
+        val t = timeline ?: return
+        val now = view.playheadUs
+        val times = t.markers.map { it.timeUs }.sorted()
+        val target = if (forward) times.firstOrNull { it > now } else times.lastOrNull { it < now }
+        if (target != null) vm.setPlayhead(target) else vm.showInfo(if (forward) "No marker after the playhead." else "No marker before the playhead.")
+    }
+
     /** Moves the playhead to the previous or next clip edge or marker. */
     fun jumpToEdit(forward: Boolean) {
         val t = timeline ?: return

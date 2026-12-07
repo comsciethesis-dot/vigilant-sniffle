@@ -24,20 +24,32 @@ fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings)
     Column(modifier) {
         Label("Aspect ratio")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = settings.originalAspect,
+                onClick = { onChange(settings.copy(originalAspect = true)) },
+                label = { Text("Original") },
+            )
             AspectRatio.PRESETS.forEach { a ->
                 FilterChip(
-                    selected = settings.aspectRatio == a,
+                    selected = !settings.originalAspect && settings.aspectRatio == a,
                     onClick = { onChange(ProjectSettings.of(a, shortSide, settings.frameRate)) },
                     label = { Text(aspectLabel(a)) },
                 )
             }
+        }
+        if (settings.originalAspect) {
+            Text(
+                "Original: the canvas takes the shape of the first video or photo you add.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Label("Resolution")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Resolution.SHORT_SIDE_PRESETS.forEach { s ->
                 FilterChip(
                     selected = shortSide == s,
-                    onClick = { onChange(ProjectSettings.of(settings.aspectRatio, s, settings.frameRate)) },
+                    onClick = { onChange(ProjectSettings.of(settings.aspectRatio, s, settings.frameRate, settings.originalAspect)) },
                     label = { Text(Resolution.shortSideLabel(s)) },
                 )
             }

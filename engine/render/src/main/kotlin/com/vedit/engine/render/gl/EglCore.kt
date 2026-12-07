@@ -52,6 +52,22 @@ class EglCore {
         return s
     }
 
+    /** An offscreen surface of [width]×[height] (parity tests, offscreen checks). */
+    fun createPbufferSurface(width: Int, height: Int): EGLSurface {
+        val s = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, width, EGL14.EGL_HEIGHT, height, EGL14.EGL_NONE), 0)
+        check(s != EGL14.EGL_NO_SURFACE) { "Pbuffer surface not created: 0x${Integer.toHexString(EGL14.eglGetError())}" }
+        return s
+    }
+
+    /** The size EGL reports for [surface] right now: the buffer actually drawn into. */
+    fun surfaceSize(surface: EGLSurface): Pair<Int, Int> {
+        val v = IntArray(1)
+        EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, v, 0)
+        val w = v[0]
+        EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, v, 0)
+        return w to v[0]
+    }
+
     fun makeCurrent(surface: EGLSurface) {
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed: 0x${Integer.toHexString(EGL14.eglGetError())}" }
     }
@@ -61,7 +77,7 @@ class EglCore {
 
     fun swap(surface: EGLSurface): Boolean = EGL14.eglSwapBuffers(display, surface)
 
-    /** For encoder surfaces (Part C): the timestamp the encoder gives this frame. */
+    /** For encoder surfaces (export): the timestamp the encoder gives this frame. */
     fun setPresentationTime(surface: EGLSurface, nanos: Long) = EGLExt.eglPresentationTimeANDROID(display, surface, nanos)
 
     fun releaseSurface(surface: EGLSurface) {

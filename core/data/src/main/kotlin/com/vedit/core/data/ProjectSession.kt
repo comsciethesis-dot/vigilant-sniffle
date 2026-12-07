@@ -1,7 +1,10 @@
 package com.vedit.core.data
 
+import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.CanvasRules
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.ProjectState
 import com.vedit.core.model.timeline.Conform
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.Timeline
@@ -39,9 +42,12 @@ class ProjectSession internal constructor(
     val saveState: StateFlow<AutosaveState> = autosave.state
 
     private val editLock = Any()
-    private val _history = MutableStateFlow(UndoHistory(initial.timeline))
-    /** Undo history of the timeline; [UndoHistory.present] always equals the manifest's timeline. */
-    val history: StateFlow<UndoHistory> = _history.asStateFlow()
+    private val _history = MutableStateFlow(UndoHistory(ProjectState(initial.timeline, initial.settings)))
+    /**
+     * Undo history of the timeline and the canvas settings; [UndoHistory.present] always equals the
+     * manifest's timeline and settings, so an aspect-ratio change undoes like a timeline edit.
+     */
+    val history: StateFlow<UndoHistory<ProjectState>> = _history.asStateFlow()
 
     /** Frame helper for the project's current frame rate. */
     val frameMath: FrameMath get() = FrameMath(_manifest.value.settings.frameRate)
@@ -58,15 +64,31 @@ class ProjectSession internal constructor(
     /**
      * Applies a timeline edit, a pure function of the current timeline, and records it for undo.
      * A refused or unchanged edit changes nothing. Returns the result so the UI can show a refusal.
+     * An Original project takes the shape of the first video or photo an edit adds ([CanvasRules]).
      */
     fun edit(op: (Timeline) -> EditResult): EditResult = synchronized(editLock) {
-        val current = _manifest.value.timeline
+        val m = _manifest.value
+        val current = m.timeline
         val result = op(current)
         if (result is EditResult.Applied && result.timeline != current) {
-            _history.value = _history.value.record(result.timeline)
-            update { it.copy(timeline = result.timeline) }
+            val settings = CanvasRules.afterEdit(m.settings, current, result.timeline, m.media.associateBy { it.id })
+            _history.value = _history.value.record(ProjectState(result.timeline, settings))
+            update { it.copy(timeline = result.timeline, settings = settings) }
         }
         result
+    }
+
+    /**
+     * The Aspect ratio tool (UI-05): [aspect], or Original when null. Keeps the resolution class and the
+     * frame rate; clips stay fit and centred. Undoable.
+     */
+    fun changeCanvas(aspect: AspectRatio?) = synchronized(editLock) {
+        val m = _manifest.value
+        val settings = CanvasRules.choose(m.settings, aspect, m.timeline, m.media.associateBy { it.id })
+        if (settings != m.settings) {
+            _history.value = _history.value.record(ProjectState(m.timeline, settings))
+            update { it.copy(settings = settings) }
+        }
     }
 
     /** Undoes the last timeline edit. Returns false if there is nothing to undo. */
@@ -75,26 +97,30 @@ class ProjectSession internal constructor(
     /** Redoes the last undone timeline edit. Returns false if there is nothing to redo. */
     fun redo(): Boolean = step { it.redo() }
 
-    private fun step(move: (UndoHistory) -> UndoHistory): Boolean = synchronized(editLock) {
+    private fun step(move: (UndoHistory<ProjectState>) -> UndoHistory<ProjectState>): Boolean = synchronized(editLock) {
         val before = _history.value
         val after = move(before)
         if (after === before) return false
         _history.value = after
-        update { it.copy(timeline = after.present) }
+        update { it.copy(timeline = after.present.timeline, settings = after.present.settings) }
         true
     }
 
     /**
      * Changes the project settings (PRJ-11). A new frame rate re-aligns the timeline to the new frames;
-     * that cannot be undone, so the undo history starts over. Refused if a clip would become too short.
+     * that cannot be undone, so the undo history starts over. Other changes (resolution, aspect ratio)
+     * are undoable. Choosing Original takes the shape of the first picture on the timeline. Refused if a
+     * clip would become too short.
      */
-    fun changeSettings(settings: ProjectSettings): EditResult = synchronized(editLock) {
+    fun changeSettings(requested: ProjectSettings): EditResult = synchronized(editLock) {
         val m = _manifest.value
+        val settings = if (requested.originalAspect) CanvasRules.choose(requested, null, m.timeline, m.media.associateBy { it.id }) else requested
         val from = FrameMath(m.settings.frameRate)
         val to = FrameMath(settings.frameRate)
         val result = Conform.toFrameRate(m.timeline, from, to)
         if (result is EditResult.Applied) {
-            if (from != to) _history.value = _history.value.reset(result.timeline)
+            val state = ProjectState(result.timeline, settings)
+            _history.value = if (from != to) _history.value.reset(state) else _history.value.record(state)
             update { it.copy(settings = settings, timeline = result.timeline) }
         }
         result

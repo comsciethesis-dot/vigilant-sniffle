@@ -1,0 +1,175 @@
+package com.vedit.engine.export
+
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.view.Surface
+import com.vedit.core.model.FrameRate
+import com.vedit.core.model.Resolution
+import com.vedit.engine.export.plan.ExportPlanner
+import java.nio.ByteOrder
+import kotlin.random.Random
+
+/** Thrown with the reason shown to the owner. */
+class ExportFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The H.264 encoder fed by GL through its input surface (EXP-01). */
+internal class VideoEncoder(name: String, size: Resolution, rate: FrameRate, bitrate: Int, private val sink: MuxerSink) : AutoCloseable {
+    private val codec: MediaCodec = MediaCodec.createByCodecName(name)
+    val inputSurface: Surface
+    private val info = MediaCodec.BufferInfo()
+    var done = false
+        private set
+
+    init {
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.width, size.height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            setFloat(MediaFormat.KEY_FRAME_RATE, rate.numerator.toFloat() / rate.denominator)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            // 8-bit SDR BT.709, limited range (CLAUDE.md "Rendering").
+            setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
+            setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+            setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+        }
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = codec.createInputSurface()
+            codec.start()
+        } catch (e: Exception) {
+            codec.release()
+            throw ExportFailure("The H.264 encoder $name refused ${size.width}×${size.height} at ${rate.label} fps: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+    }
+
+    /** Moves every finished frame to the muxer; with [untilEnd], waits for the end of the stream. */
+    fun drain(untilEnd: Boolean) {
+        val deadline = System.nanoTime() + STALL_NS
+        while (!done) {
+            val index = codec.dequeueOutputBuffer(info, if (untilEnd) WAIT_US else 0)
+            when {
+                index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!untilEnd) return
+                    if (System.nanoTime() > deadline) throw ExportFailure("The video encoder stopped producing frames.")
+                }
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> sink.addVideo(codec.outputFormat)
+                index >= 0 -> {
+                    val buf = codec.getOutputBuffer(index)!!
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) sink.write(true, buf, info)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
+                    codec.releaseOutputBuffer(index, false)
+                }
+            }
+        }
+    }
+
+    fun finish() {
+        codec.signalEndOfInputStream()
+        drain(untilEnd = true)
+    }
+
+    override fun close() {
+        runCatching { codec.stop() }
+        runCatching { codec.release() }
+        runCatching { inputSurface.release() }
+    }
+
+    private companion object {
+        const val WAIT_US = 10_000L
+        const val STALL_NS = 10_000_000_000L
+    }
+}
+
+/** AAC-LC 48 kHz stereo from the mixer's float samples (EXP-01), 16-bit with TPDF dither. */
+internal class AudioEncoder(private val sink: MuxerSink) : AutoCloseable {
+    private val codec: MediaCodec
+    private val info = MediaCodec.BufferInfo()
+    private val random = Random(1)
+    var done = false
+        private set
+
+    init {
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, ExportPlanner.AUDIO_SAMPLE_RATE, ExportPlanner.AUDIO_CHANNELS).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, ExportPlanner.AUDIO_BITRATE)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_FRAMES * 4)
+        }
+        val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format)
+            ?: throw ExportFailure("This device has no AAC encoder for 48 kHz stereo.")
+        codec = MediaCodec.createByCodecName(name)
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+        } catch (e: Exception) {
+            codec.release()
+            throw ExportFailure("The AAC encoder $name refused 48 kHz stereo: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+    }
+
+    /**
+     * Encodes [frames] stereo frames of [mix] (interleaved float) that start at 48 kHz sample [firstSample].
+     * Samples beyond ±1 are clipped. [frames] must not exceed [MAX_FRAMES].
+     */
+    fun encode(mix: FloatArray, frames: Int, firstSample: Long) {
+        val index = inputIndex()
+        val buf = codec.getInputBuffer(index)!!.order(ByteOrder.LITTLE_ENDIAN)
+        buf.clear()
+        val shorts = buf.asShortBuffer()
+        for (i in 0 until frames * 2) {
+            // Triangular dither of one LSB before rounding to 16 bits.
+            val dither = (random.nextFloat() - random.nextFloat())
+            val v = (mix[i].coerceIn(-1f, 1f) * 32767f + dither).let { Math.round(it) }.coerceIn(-32768, 32767)
+            shorts.put(v.toShort())
+        }
+        codec.queueInputBuffer(index, 0, frames * 4, com.vedit.engine.audio.mix.AudioTime.timeOf(firstSample), 0)
+        drain(untilEnd = false)
+    }
+
+    fun finish(endSample: Long) {
+        codec.queueInputBuffer(inputIndex(), 0, 0, com.vedit.engine.audio.mix.AudioTime.timeOf(endSample), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        drain(untilEnd = true)
+    }
+
+    private fun inputIndex(): Int {
+        val deadline = System.nanoTime() + STALL_NS
+        while (true) {
+            val index = codec.dequeueInputBuffer(WAIT_US)
+            if (index >= 0) return index
+            drain(untilEnd = false)
+            if (System.nanoTime() > deadline) throw ExportFailure("The audio encoder stopped accepting sound.")
+        }
+    }
+
+    fun drain(untilEnd: Boolean) {
+        val deadline = System.nanoTime() + STALL_NS
+        while (!done) {
+            val index = codec.dequeueOutputBuffer(info, if (untilEnd) WAIT_US else 0)
+            when {
+                index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!untilEnd) return
+                    if (System.nanoTime() > deadline) throw ExportFailure("The audio encoder stopped producing sound.")
+                }
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> sink.addAudio(codec.outputFormat)
+                index >= 0 -> {
+                    val buf = codec.getOutputBuffer(index)!!
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) sink.write(false, buf, info)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
+                    codec.releaseOutputBuffer(index, false)
+                }
+            }
+        }
+    }
+
+    override fun close() {
+        runCatching { codec.stop() }
+        runCatching { codec.release() }
+    }
+
+    companion object {
+        /** Stereo frames per input buffer. */
+        const val MAX_FRAMES = 1024
+        private const val WAIT_US = 10_000L
+        private const val STALL_NS = 10_000_000_000L
+    }
+}

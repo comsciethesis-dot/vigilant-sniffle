@@ -1,0 +1,181 @@
+package com.vedit.engine.export
+
+import android.content.ContentResolver
+import android.os.Handler
+import android.os.HandlerThread
+import com.vedit.core.model.FrameMath
+import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.TimeFormat
+import com.vedit.core.model.VLog
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.engine.audio.AudioSnapshot
+import com.vedit.engine.audio.TimelineMixer
+import com.vedit.engine.audio.mix.AudioTime
+import com.vedit.engine.audio.mix.SincResampler
+import com.vedit.engine.export.plan.Eta
+import com.vedit.engine.export.plan.ExportPlan
+import com.vedit.engine.export.plan.ThermalGate
+import com.vedit.engine.render.Compositor
+import com.vedit.engine.render.RenderProject
+import com.vedit.engine.render.RenderTarget
+import com.vedit.engine.render.gl.EglCore
+import com.vedit.engine.render.plan.DecodeBudget
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Everything one export needs, fixed when it starts: later edits don't change a running export. */
+data class ExportJob(
+    val projectId: String,
+    val projectName: String,
+    val timeline: Timeline,
+    val settings: ProjectSettings,
+    val render: RenderProject,
+    val audio: AudioSnapshot,
+    val plan: ExportPlan,
+    val encoderName: String,
+    val budget: DecodeBudget,
+)
+
+/** Where an export is, for the progress UI and the notification. */
+data class ExportProgress(val fraction: Double, val remainingMs: Long?, val thermalPaused: Boolean)
+
+/**
+ * Makes the MP4 (EXP-01..EXP-04): each frame n at `FrameMath.timeOf(n)` is drawn by the preview's own
+ * [Compositor.renderFrame] at full scale into the H.264 encoder's input surface, with that time as its
+ * presentation time (constant frame rate); between frames, the preview's mixer renders the sound up to
+ * the next frame into the AAC encoder, through the high-quality [SincResampler]. Any clip that can't be
+ * drawn or heard fails the export with its reason: nothing is ever left out silently. On failure or
+ * cancel, [output] is deleted. Runs on the calling thread, which must be free to own a GL context.
+ */
+class Exporter(
+    private val resolver: ContentResolver,
+    private val job: ExportJob,
+    private val output: File,
+    private val isCancelled: () -> Boolean,
+    /** PowerManager's current thermal status. */
+    private val thermalStatus: () -> Int,
+    private val onProgress: (ExportProgress) -> Unit,
+) {
+    /** Writes [output]; throws [ExportFailure] with the reason, or [CancellationException]. */
+    fun run() {
+        output.delete()
+        output.parentFile?.mkdirs()
+        var ok = false
+        try {
+            encode()
+            ok = true
+        } catch (e: ExportFailure) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VLog.e(TAG, "Export failed", e)
+            throw ExportFailure("The export failed: ${e.message ?: e.javaClass.simpleName}", e)
+        } finally {
+            if (!ok) output.delete()
+        }
+    }
+
+    private fun encode() {
+        val plan = job.plan
+        val fm = FrameMath(plan.frameRate)
+        val callbackThread = HandlerThread("VeditExportFrames").apply { start() }
+        val sink = MuxerSink(output)
+        var video: VideoEncoder? = null
+        var audio: AudioEncoder? = null
+        var egl: EglCore? = null
+        var compositor: Compositor? = null
+        var window: android.opengl.EGLSurface? = null
+        val mixer = TimelineMixer(resolver, ::SincResampler)
+        try {
+            video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink)
+            audio = AudioEncoder(sink)
+            val e = EglCore().also { egl = it }
+            val w = e.createWindowSurface(video.inputSurface).also { window = it }
+            val target = object : RenderTarget {
+                override val width = plan.resolution.width
+                override val height = plan.resolution.height
+                override fun makeCurrent() = e.makeCurrent(w)
+            }
+            val c = Compositor(e, resolver, Handler(callbackThread.looper), job.budget).also { compositor = it }
+            c.project = job.render
+
+            val totalSamples = AudioTime.sampleAt(plan.durationUs)
+            var nextSample = 0L
+            val mix = FloatArray(AudioEncoder.MAX_FRAMES * 2)
+            var activeMs = 0L
+            var last = System.nanoTime()
+            var paused = false
+            var lastReport = 0L
+            for (n in 0 until plan.frameCount) {
+                if (isCancelled()) throw CancellationException("Export cancelled")
+                paused = waitWhileHot(paused, fm.timeOf(n)) { p -> onProgress(ExportProgress(n.toDouble() / plan.frameCount, null, p)) }
+                if (paused) last = System.nanoTime()
+                paused = false
+
+                val timeUs = fm.timeOf(n)
+                val report = c.renderFrame(job.timeline, timeUs, target, 1f)
+                report.problems.firstOrNull()?.let { p ->
+                    throw ExportFailure("At ${TimeFormat.clock(timeUs, plan.durationUs, fm, frames = true)}, \"${p.mediaName}\" can't be drawn: ${p.reason.trim()}")
+                }
+                e.setPresentationTime(w, timeUs * 1_000)
+                if (!e.swap(w)) throw ExportFailure("Frame ${n + 1} could not be handed to the video encoder.")
+                video.drain(untilEnd = false)
+
+                // Sound up to the start of the next frame (the end, after the last one).
+                val until = if (n + 1 == plan.frameCount) totalSamples else minOf(totalSamples, AudioTime.sampleAt(fm.timeOf(n + 1)))
+                while (nextSample < until) {
+                    val frames = minOf(AudioEncoder.MAX_FRAMES.toLong(), until - nextSample).toInt()
+                    java.util.Arrays.fill(mix, 0, frames * 2, 0f)
+                    val failures = mixer.mix(job.audio, nextSample, frames, mix)
+                    failures.firstOrNull()?.let { f -> throw ExportFailure("The sound of \"${f.displayName}\" can't be exported: ${f.reason.trim()}") }
+                    audio.encode(mix, frames, nextSample)
+                    nextSample += frames
+                }
+
+                val now = System.nanoTime()
+                activeMs += (now - last) / 1_000_000
+                last = now
+                if (activeMs - lastReport >= PROGRESS_EVERY_MS || n + 1 == plan.frameCount) {
+                    lastReport = activeMs
+                    val fraction = (n + 1).toDouble() / plan.frameCount
+                    onProgress(ExportProgress(fraction, Eta.remainingMs(activeMs, fraction), false))
+                }
+            }
+            if (isCancelled()) throw CancellationException("Export cancelled")
+            video.finish()
+            audio.finish(totalSamples)
+            sink.finish()
+            VLog.i(TAG, "Exported ${plan.frameCount} frames, ${totalSamples} samples to ${output.name} (${output.length()} bytes)")
+        } finally {
+            runCatching { mixer.close() }
+            runCatching { compositor?.release() }
+            egl?.let { e -> window?.let { w -> runCatching { e.makeDefaultCurrent(); e.releaseSurface(w) } }; runCatching { e.release() } }
+            video?.close()
+            audio?.close()
+            sink.close()
+            callbackThread.quitSafely()
+        }
+    }
+
+    /** Pauses while the phone is too hot (ThermalGate); returns whether it paused at all. */
+    private fun waitWhileHot(wasPaused: Boolean, atUs: Long, report: (Boolean) -> Unit): Boolean {
+        var paused = ThermalGate.paused(thermalStatus(), wasPaused)
+        if (!paused) return wasPaused
+        VLog.w(TAG, "Export paused for heat at $atUs µs")
+        while (paused) {
+            report(true)
+            if (isCancelled()) throw CancellationException("Export cancelled")
+            Thread.sleep(THERMAL_POLL_MS)
+            paused = ThermalGate.paused(thermalStatus(), true)
+        }
+        VLog.i(TAG, "Export resumed after cooling")
+        return true
+    }
+
+    private companion object {
+        const val TAG = "Exporter"
+        const val PROGRESS_EVERY_MS = 250L
+        const val THERMAL_POLL_MS = 2_000L
+    }
+}

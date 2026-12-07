@@ -1,7 +1,12 @@
 package com.vedit.core.data
 
+import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.Fingerprint
 import com.vedit.core.model.FrameRate
+import com.vedit.core.model.MediaItem
+import com.vedit.core.model.MediaMetadata
 import com.vedit.core.model.MediaType
+import com.vedit.core.model.Resolution
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.timeline.ClipEdits
 import com.vedit.core.model.timeline.ClipPlacement
@@ -48,7 +53,7 @@ class ProjectSessionEditTest {
         assertTrue(session.redo())
         assertTrue(session.redo())
         assertEquals(locked, session.manifest.value.timeline)
-        assertEquals(session.history.value.present, session.manifest.value.timeline)
+        assertEquals(session.history.value.present.timeline, session.manifest.value.timeline)
 
         assertTrue(session.flush())
         assertEquals(locked, saved.last().timeline)
@@ -69,5 +74,28 @@ class ProjectSessionEditTest {
         session.edit { TrackEdits.add(it, TrackKind.AUDIO) }
         session.changeSettings(ProjectSettings.of(manifest.settings.aspectRatio, 720, FrameRate.FPS_29_97))
         assertTrue(session.history.value.canUndo)
+    }
+
+    /** PRJ-01 / UI-05: an Original project takes a portrait phone video's shape; the tool's change undoes. */
+    @Test fun originalTakesTheFirstPictureAndTheAspectToolIsUndoable() = runTest {
+        val phone = MediaItem(
+            "m1", "content://x/1", "phone.mp4", MediaType.VIDEO,
+            MediaMetadata(container = "MP4", durationUs = 4_000_000, width = 1920, height = 1080, rotationDegrees = 90, sizeBytes = 1),
+            Fingerprint(1, 4_000_000, "a", "b"), 0,
+        )
+        val start = manifest.copy(settings = manifest.settings.copy(originalAspect = true), media = listOf(phone))
+        val session = ProjectSession(start, null, backgroundScope, { 60_000 }) { it }
+        val fm = session.frameMath
+        session.edit { ClipPlacement.addMedia(it, fm, video, 0) }
+        assertEquals(Resolution(1080, 1920), session.manifest.value.settings.resolution)
+
+        session.changeCanvas(AspectRatio.SQUARE_1_1)
+        assertEquals(Resolution(1080, 1080), session.manifest.value.settings.resolution)
+        assertFalse(session.manifest.value.settings.originalAspect)
+        assertTrue(session.undo())
+        assertEquals(Resolution(1080, 1920), session.manifest.value.settings.resolution)
+        assertTrue(session.undo()) // the clip and the Original shape go together
+        assertEquals(Resolution(1920, 1080), session.manifest.value.settings.resolution)
+        assertTrue(session.manifest.value.timeline.isEmpty)
     }
 }

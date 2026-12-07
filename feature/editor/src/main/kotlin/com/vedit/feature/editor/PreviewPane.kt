@@ -6,38 +6,63 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.Resolution
+import com.vedit.engine.render.plan.CanvasPlacement
 
 /**
- * The live preview (PRV-01): a SurfaceView at the project's aspect ratio, fitted and centred in a
- * black area, which the GL compositor draws into. Notices say what can't be shown or heard at the
- * playhead and why (DEV-04, MED-09); a small badge says when playback can't keep up.
+ * The live preview (PRV-01): a SurfaceView filling the whole preview area, into which the GL compositor
+ * draws the canvas fit and centred ([CanvasPlacement]) over black. When the area changes size (divider,
+ * rotation, full screen) the surface follows it and the renderer redraws the current frame at once.
+ * Notices say what can't be shown or heard at the playhead and why (DEV-04, MED-09); a small badge
+ * says when playback can't keep up.
  */
 @Composable
 fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Modifier) {
     val status by vm.previewStatus.collectAsStateWithLifecycle()
     val notices by vm.previewNotices.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
-    Box(modifier.background(Color.Black).semantics { contentDescription = "Preview" }, contentAlignment = Alignment.Center) {
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    Box(
+        modifier.background(Color.Black).onSizeChanged { area = it }.semantics { contentDescription = "Preview" },
+        contentAlignment = Alignment.Center,
+    ) {
         AndroidView(
             factory = { ctx -> SurfaceView(ctx).apply { holder.addCallback(PreviewSurface(vm)) } },
-            modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
+            modifier = Modifier.fillMaxSize(),
         )
+        // Where the canvas is drawn: the same placement the renderer uses, for accessibility and tests.
+        val rect = CanvasPlacement.fit(area.width, area.height, canvas.width, canvas.height)
+        with(density) {
+            Box(
+                Modifier.align(Alignment.TopStart).offset { IntOffset(rect.left, rect.top) }
+                    .size(rect.width.toDp(), rect.height.toDp()).semantics { contentDescription = "Canvas ${canvas.width}×${canvas.height}" },
+            )
+        }
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (n in notices.take(MAX_NOTICES)) Badge(n, MaterialTheme.colorScheme.error)
             if (notices.size > MAX_NOTICES) Badge("…and ${notices.size - MAX_NOTICES} more", MaterialTheme.colorScheme.error)
@@ -57,7 +82,10 @@ private fun Badge(text: String, color: Color, modifier: Modifier = Modifier) {
 
 private const val MAX_NOTICES = 3
 
-/** Hands the SurfaceView's surface to the renderer while it exists. */
+/**
+ * Hands the SurfaceView's surface to the renderer while it exists. The surface's buffer follows the
+ * view's size; every size change goes to the renderer, which redraws straight away.
+ */
 private class PreviewSurface(private val vm: EditorViewModel) : SurfaceHolder.Callback {
     private var attached = false
     override fun surfaceCreated(holder: SurfaceHolder) = Unit

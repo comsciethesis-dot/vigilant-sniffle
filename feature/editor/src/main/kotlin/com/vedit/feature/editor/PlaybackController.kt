@@ -80,6 +80,11 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     private val checkedUris = HashMap<String, String>()
 
     private var inputs: PlaybackInputs? = null
+
+    /** What the preview is showing now: the project, missing media and codec checks (used by export). */
+    val currentInputs: PlaybackInputs? get() = inputs
+    /** The decoder budget measured for this device (DEV-01). */
+    val decodeBudget: DecodeBudget get() = budget
     private var clock: PlaybackClock? = null
     private var endUs = 0L
     private var loopFromUs = 0L
@@ -108,13 +113,21 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     /** The project or what is unavailable changed. While paused, the frame at [playheadUs] is redrawn. */
     fun update(next: PlaybackInputs, playheadUs: Long) {
         inputs = next
-        if (_playing.value) audio.update(next.audio()) else renderer.show(next.render(), playheadUs, playing = false)
+        if (_playing.value) audio.update(next.audio()) else renderer.show(next.render(), shownAt(next, playheadUs), playing = false)
     }
 
     /** Draws the frame at [timeUs] while paused (seeking, stepping, scrubbing: PRV-03). */
     fun seek(timeUs: Long) {
         if (_playing.value) return
-        inputs?.let { renderer.show(it.render(), timeUs, playing = false) }
+        inputs?.let { renderer.show(it.render(), shownAt(it, timeUs), playing = false) }
+    }
+
+    /** With the playhead at the very end of the timeline, the last frame stays on screen (CapCut-style). */
+    private fun shownAt(i: PlaybackInputs, timeUs: Long): Long {
+        val end = i.manifest.timeline.durationUs
+        if (end <= 0 || timeUs < end) return timeUs
+        val fm = FrameMath(i.manifest.settings.frameRate)
+        return fm.timeOf((fm.frameOf(end) - 1).coerceAtLeast(0))
     }
 
     /**

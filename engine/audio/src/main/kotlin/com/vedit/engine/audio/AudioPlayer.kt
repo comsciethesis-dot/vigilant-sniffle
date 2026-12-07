@@ -5,14 +5,11 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTimestamp
 import android.media.AudioTrack
-import android.net.Uri
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.audio.clock.AudioMasterClock
 import com.vedit.engine.audio.clock.AudioPosition
-import com.vedit.engine.audio.decode.AudioClipReader
-import com.vedit.engine.audio.mix.AudioMixPlan
 import com.vedit.engine.audio.mix.AudioTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,7 +61,7 @@ class AudioPlayer(context: Context) {
     private inner class Session(@Volatile var snapshot: AudioSnapshot, private val firstSample: Long, private val clock: AudioMasterClock) {
         @Volatile var running = true
         val thread = Thread({ run() }, "VeditAudioMix").apply { priority = Thread.MAX_PRIORITY }
-        private val readers = HashMap<String, AudioClipReader>()
+        private val mixer = TimelineMixer(resolver)
 
         private fun run() {
             val minBytes = AudioTrack.getMinBufferSize(AudioTime.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
@@ -81,14 +78,13 @@ class AudioPlayer(context: Context) {
                 return
             }
             val mix = FloatArray(BLOCK * 2)
-            val temp = FloatArray(BLOCK * 2)
             val stamp = AudioTimestamp()
             var sample = firstSample
             var started = false
             try {
                 while (running) {
                     mix.fill(0f)
-                    mixBlock(sample, mix, temp)
+                    mixBlock(sample, mix)
                     var written = 0
                     while (written < mix.size && running) {
                         val n = track.write(mix, written, mix.size - written, AudioTrack.WRITE_BLOCKING)
@@ -104,28 +100,15 @@ class AudioPlayer(context: Context) {
             } finally {
                 runCatching { track.pause(); track.flush() }
                 track.release()
-                readers.values.forEach { it.close() }
-                readers.clear()
+                mixer.close()
             }
         }
 
         /** Sums every audible clip into [mix] for the block starting at [sample]. */
-        private fun mixBlock(sample: Long, mix: FloatArray, temp: FloatArray) {
-            val snap = snapshot
-            val failed = _problems.value.keys
-            val segments = AudioMixPlan.segments(snap.timeline, sample, BLOCK, snap.unavailable + failed)
-            val live = segments.map { it.clipId }.toSet()
-            readers.keys.filter { it !in live }.forEach { readers.remove(it)?.close() }
-            for (seg in segments) {
-                val item = snap.media[seg.mediaId] ?: continue
-                try {
-                    val reader = readers.getOrPut(seg.clipId) { AudioClipReader(resolver, Uri.parse(item.uri), seg.sourceUs) }
-                    reader.mixInto(mix, seg.offset, seg.frames, temp)
-                } catch (e: IOException) {
-                    readers.remove(seg.clipId)?.close()
-                    _problems.value = _problems.value + (item.id to "The sound of \"${item.displayName}\" can't be played: ${e.message}")
-                    VLog.w(TAG, "Sound of ${item.displayName} failed: ${e.message}")
-                }
+        private fun mixBlock(sample: Long, mix: FloatArray) {
+            for (f in mixer.mix(snapshot, sample, BLOCK, mix, _problems.value.keys)) {
+                _problems.value = _problems.value + (f.mediaId to "The sound of \"${f.displayName}\" can't be played: ${f.reason}")
+                VLog.w(TAG, "Sound of ${f.displayName} failed: ${f.reason}")
             }
             for (i in mix.indices) mix[i] = mix[i].coerceIn(-1f, 1f)
         }

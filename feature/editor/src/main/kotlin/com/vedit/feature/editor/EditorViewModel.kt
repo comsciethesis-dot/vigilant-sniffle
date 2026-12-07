@@ -12,7 +12,9 @@ import com.vedit.core.data.ProjectSessionManager
 import com.vedit.core.data.di.ApplicationScope
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.VLog
+import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.PlayheadLimit
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.media.timeline.TimelineAssetCache
 import com.vedit.engine.render.PreviewStatus
@@ -62,6 +64,10 @@ data class EditorView(
     val ripple: Boolean = false,
     /** Playback starts again from the in point (or the start) when it reaches the end (PRV-04). */
     val loop: Boolean = false,
+    /** The bottom toolbar's level when nothing is selected (UI-05). */
+    val toolLevel: ToolLevel = ToolLevel.MAIN,
+    /** The last playhead move was a frame step, so the time display shows frames. */
+    val stepping: Boolean = false,
 )
 
 /**
@@ -103,6 +109,8 @@ class EditorViewModel @Inject constructor(
     internal val clipboard = ClipboardState()
     internal val actions = EditorActions(this)
     private val playback = PlaybackController(context, viewModelScope)
+    /** MP4 export of this project (EXP-01..EXP-05). */
+    val export = ExportController(context, viewModelScope, playback)
     val playing: StateFlow<Boolean> = playback.playing
     /** What the live preview shows (PRV-01): its errors and the "can't keep up" flag. */
     val previewStatus: StateFlow<PreviewStatus> = playback.status
@@ -172,7 +180,7 @@ class EditorViewModel @Inject constructor(
     /** Plays from the playhead (PRV-02); the playhead follows the master clock. */
     fun play() {
         if (session == null) return
-        playback.play(_view.value.playheadUs) { us -> _view.update { it.copy(playheadUs = us) } }
+        playback.play(_view.value.playheadUs) { us -> _view.update { it.copy(playheadUs = us, stepping = false) } }
     }
 
     fun pause() {
@@ -252,13 +260,17 @@ class EditorViewModel @Inject constructor(
     fun undo() { if (session?.undo() == true) prune() }
     fun redo() { if (session?.redo() == true) prune() }
 
-    /** Drops selected clips and markers that no longer exist, for example after undo. */
+    /**
+     * Drops selected clips and markers that no longer exist, for example after undo, and keeps the
+     * playhead within the timeline when it got shorter.
+     */
     private fun prune() {
         val t = session?.manifest?.value?.timeline ?: return
         _view.update { v ->
             v.copy(
                 selection = v.selection.filterTo(mutableSetOf()) { t.clip(it) != null },
                 selectedMarkerId = v.selectedMarkerId?.takeIf { id -> t.markers.any { it.id == id } },
+                playheadUs = PlayheadLimit.clamp(v.playheadUs, t),
             )
         }
     }
@@ -267,12 +279,14 @@ class EditorViewModel @Inject constructor(
 
     fun updateView(transform: (EditorView) -> EditorView) = _view.update(transform)
 
-    /** Moves the playhead by the owner's hand; this pauses playback. */
-    fun setPlayhead(us: Long) {
+    /**
+     * Moves the playhead by the owner's hand; this pauses playback. It stops at the end of the last clip
+     * (CapCut-style, [PlayheadLimit]).
+     */
+    fun setPlayhead(us: Long, stepping: Boolean = false) {
         if (playing.value) playback.pause()
         val t = session?.manifest?.value?.timeline ?: return
-        val max = t.durationUs + PLAYHEAD_SLACK_US
-        _view.update { it.copy(playheadUs = us.coerceIn(0, max)) }
+        _view.update { it.copy(playheadUs = PlayheadLimit.clamp(us, t), stepping = stepping) }
     }
 
     /** Puts the playhead on the start of the frame it is in, so it always marks a whole frame (TL-18). */
@@ -283,7 +297,12 @@ class EditorViewModel @Inject constructor(
 
     fun stepFrames(n: Long) {
         val fm = session?.frameMath ?: return
-        setPlayhead(fm.timeOf((fm.frameOf(_view.value.playheadUs) + n).coerceAtLeast(0)))
+        setPlayhead(fm.timeOf((fm.frameOf(_view.value.playheadUs) + n).coerceAtLeast(0)), stepping = true)
+    }
+
+    /** The Aspect ratio tool (UI-05): [aspect], or Original when null. Undoable. */
+    fun changeAspect(aspect: AspectRatio?) {
+        session?.changeCanvas(aspect)
     }
 
     fun setZoom(dpPerSecond: Double) {
@@ -332,7 +351,5 @@ class EditorViewModel @Inject constructor(
     companion object {
         const val ARG_PROJECT_ID = "projectId"
         private const val TAG = "EditorVM"
-        /** Room after the last clip, so media can be added past the end. */
-        const val PLAYHEAD_SLACK_US = 60_000_000L
     }
 }

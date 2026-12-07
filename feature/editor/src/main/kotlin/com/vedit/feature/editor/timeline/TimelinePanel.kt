@@ -42,8 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-val RULER_HEIGHT = 32.dp
-val VIDEO_ROW_HEIGHT = 56.dp
+val RULER_HEIGHT = 24.dp
+val VIDEO_ROW_HEIGHT = 48.dp
 val AUDIO_ROW_HEIGHT = 48.dp
 
 /**

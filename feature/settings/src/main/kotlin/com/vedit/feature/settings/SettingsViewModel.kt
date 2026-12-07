@@ -60,6 +60,7 @@ class SettingsViewModel @Inject constructor(
     fun dismissMessage() { _message.value = null }
 
     fun setAspect(a: AspectRatio) = viewModelScope.launch { settingsRepository.setDefaultAspect(a) }
+    fun setOriginal() = viewModelScope.launch { settingsRepository.setDefaultOriginal() }
     fun setShortSide(s: Int) = viewModelScope.launch { settingsRepository.setDefaultShortSide(s) }
     fun setFrameRate(f: FrameRate) = viewModelScope.launch { settingsRepository.setDefaultFrameRate(f) }
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
