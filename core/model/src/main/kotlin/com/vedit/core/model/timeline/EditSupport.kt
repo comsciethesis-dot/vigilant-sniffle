@@ -1,0 +1,96 @@
+package com.vedit.core.model.timeline
+
+import com.vedit.core.model.FrameMath
+
+/**
+ * Outcome of one edit. An edit is a pure function `Timeline → EditResult`: either the new timeline,
+ * or the reason the edit was refused (shown to the owner as-is). The input timeline is never changed.
+ */
+sealed interface EditResult {
+    /** [selection], when not null, is the clip selection the edit suggests afterwards (for example pasted clips). */
+    data class Applied(val timeline: Timeline, val selection: Set<String>? = null) : EditResult
+
+    data class Rejected(val reason: String) : EditResult
+}
+
+internal fun applied(t: Timeline, selection: Set<String>? = null): EditResult = EditResult.Applied(t, selection)
+internal fun rejected(reason: String): EditResult = EditResult.Rejected(reason)
+
+/** Hands out fresh ids from [Timeline.nextId]; call [commit] to store the advanced counter. */
+internal class IdGen(private var next: Long) {
+    fun track(): String = "t${next++}"
+    fun clip(): String = "c${next++}"
+    fun link(): String = "l${next++}"
+    fun marker(): String = "k${next++}"
+    fun commit(t: Timeline): Timeline = t.copy(nextId = next)
+}
+
+internal fun Timeline.ids(): IdGen = IdGen(nextId)
+
+/** Reason to refuse editing clips on any of [trackIds], or null if none of them is locked. */
+internal fun Timeline.lockedReason(trackIds: Collection<String>): String? {
+    val locked = tracks.firstOrNull { it.id in trackIds && it.locked } ?: return null
+    return "Track \"${locked.name}\" is locked. Unlock it to edit its clips."
+}
+
+/** Track ids holding any of [clipIds]. */
+internal fun Timeline.trackIdsOf(clipIds: Collection<String>): Set<String> =
+    tracks.filter { t -> t.clips.any { it.id in clipIds } }.map { it.id }.toSet()
+
+internal fun Timeline.replaceTracks(changed: Map<String, Track>): Timeline =
+    copy(tracks = tracks.map { changed[it.id] ?: it })
+
+internal fun Track.sorted(): Track = copy(clips = clips.sortedWith(compareBy({ it.startUs }, { it.id })))
+
+/** The first clip on this track (other than [ignore]) that overlaps `[startUs, endUs)`, or null. */
+internal fun Track.overlapping(startUs: Long, endUs: Long, ignore: Set<String> = emptySet()): Clip? =
+    clips.firstOrNull { it.id !in ignore && it.startUs < endUs && startUs < it.endUs }
+
+/** Removes link ids that no longer join at least two clips. */
+internal fun Timeline.normalizeLinks(): Timeline {
+    val counts = HashMap<String, Int>()
+    allClips().forEach { (_, c) -> c.linkId?.let { counts[it] = (counts[it] ?: 0) + 1 } }
+    if (counts.values.all { it >= 2 }) return this
+    return copy(tracks = tracks.map { t ->
+        if (t.clips.none { c -> c.linkId != null && counts[c.linkId]!! < 2 }) t
+        else t.copy(clips = t.clips.map { c -> if (c.linkId != null && counts[c.linkId]!! < 2) c.copy(linkId = null) else c })
+    })
+}
+
+/** Frame index helpers on clips. */
+internal fun FrameMath.startFrame(c: Clip): Long = frameOf(c.startUs)
+internal fun FrameMath.endFrame(c: Clip): Long = frameOf(c.endUs)
+internal fun FrameMath.frames(c: Clip): Long = frameOf(c.endUs) - frameOf(c.startUs)
+
+/** The clip moved to start at frame [startFrame], keeping its length in frames. */
+internal fun FrameMath.placeAt(c: Clip, startFrame: Long): Clip {
+    val n = frames(c)
+    return c.copy(startUs = timeOf(startFrame), endUs = timeOf(startFrame + n))
+}
+
+/** The clip shifted by [deltaFrames] frames. */
+internal fun FrameMath.shift(c: Clip, deltaFrames: Long): Clip =
+    if (deltaFrames == 0L) c else c.copy(startUs = timeOf(frameOf(c.startUs) + deltaFrames), endUs = timeOf(frameOf(c.endUs) + deltaFrames))
+
+/** Source offset after skipping [frames] frames (negative: going back), keeping the source bound valid. */
+internal fun FrameMath.advanceSource(sourceInUs: Long, frames: Long): Long =
+    if (frames >= 0) sourceInUs + minSpanUs(frames) else sourceInUs - maxSpanUs(-frames)
+
+/** Most frames a clip starting at [sourceInUs] may last without reading past its source; null for no limit. */
+internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs): Long? =
+    c.sourceDurationUs?.let { framesWithin(it - sourceInUs) }
+
+/** Video tracks are searched from the bottom (main track) upwards, audio tracks from the top down. */
+internal fun Timeline.placementOrder(kind: TrackKind): List<Track> =
+    if (kind == TrackKind.VIDEO) tracksOf(kind).asReversed() else tracksOf(kind)
+
+/** Adds a new empty track of [kind]: video tracks go on top, audio tracks at the bottom. */
+internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen): Pair<Timeline, Track> {
+    val prefix = if (kind == TrackKind.VIDEO) "Video" else "Audio"
+    val used = tracks.map { it.name }.toSet()
+    var n = tracksOf(kind).size + 1
+    while ("$prefix $n" in used) n++
+    val track = Track(gen.track(), kind, "$prefix $n")
+    val list = if (kind == TrackKind.VIDEO) listOf(track) + tracks else tracks + track
+    return copy(tracks = list) to track
+}

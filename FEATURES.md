@@ -115,31 +115,31 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| TL-01 | Timeline model and rational frame/time math | 2 | MUST | NOT STARTED | |
-| TL-02 | Multiple video, image and audio tracks | 2 | MUST | NOT STARTED | |
-| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | NOT STARTED | |
-| TL-04 | Lock, hide, mute tracks | 2 | MUST | NOT STARTED | |
+| TL-01 | Timeline model and rational frame/time math | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-02 | Multiple video, image and audio tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-03 | Add, delete, rename, reorder tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-04 | Lock, hide, mute tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
-| TL-08 | Add clips from the media library | 2 | MUST | NOT STARTED | |
-| TL-09 | Move clips within and between tracks | 2 | MUST | NOT STARTED | |
-| TL-10 | Split | 2 | MUST | NOT STARTED | |
-| TL-11 | Trim head and tail | 2 | MUST | NOT STARTED | |
-| TL-12 | Delete and ripple delete | 2 | MUST | NOT STARTED | |
-| TL-13 | Duplicate, copy, paste | 2 | MUST | NOT STARTED | |
+| TL-08 | Add clips from the media library | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-09 | Move clips within and between tracks | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-10 | Split | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-11 | Trim head and tail | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-12 | Delete and ripple delete | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-13 | Duplicate, copy, paste | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-14 | Replace clip | 3 | SHOULD | NOT STARTED | |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
-| TL-16 | Multi-clip selection | 2 | MUST | NOT STARTED | |
+| TL-16 | Multi-clip selection | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | NOT STARTED | |
 | TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | NOT STARTED | |
-| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | NOT STARTED | |
-| TL-20 | Ripple editing mode | 2 | SHOULD | NOT STARTED | |
-| TL-21 | Markers | 2 | SHOULD | NOT STARTED | |
-| TL-22 | In and out points | 2 | SHOULD | NOT STARTED | |
-| TL-23 | Undo and redo | 2 | MUST | NOT STARTED | |
+| TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-20 | Ripple editing mode | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-21 | Markers | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-22 | In and out points | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
+| TL-23 | Undo and redo | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | NOT STARTED | |
-| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | NOT STARTED | "Track synchronization" |
+| TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | IN PROGRESS | "Track synchronization". Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
 
 ## 7. Preview (PRV)
@@ -161,7 +161,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| VID-01 | Image clips with adjustable duration | 2 | MUST | NOT STARTED | |
+| VID-01 | Image clips with adjustable duration | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
 | VID-03 | Crop | 3 | MUST | NOT STARTED | |
 | VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |
