@@ -1,0 +1,265 @@
+VEDIT Studio device capabilities report
+App version: 0.1.0-m1 (1, debug)
+Captured: 2026-12-07 17:59:04 +0800
+All values below were read from Android APIs on this device.
+
+
+== Device ==
+  Manufacturer / model: INFINIX Infinix X6891 (Infinix-X6891)
+  SoC (Build.SOC_*): Mediatek MT6899
+  Hardware: mt6899
+  Android: 16 (API 36), security patch 2026-09-05
+  ABIs: arm64-v8a
+  CPU cores: 8
+
+== Memory ==
+  Physical RAM (totalMem): 11.2 GB
+  Advertised RAM: 11.2 GB
+  Available now: 3.5 GB
+  Low-memory threshold: 175.0 MB
+  Low memory now: false
+  App heap class: 256 MB (large: 512 MB)
+
+== GPU (offscreen OpenGL ES context) ==
+  Renderer: Mali-G720 MC7
+  Vendor: ARM
+  Version: OpenGL ES 3.2 v1.r49p1-03bet0.4fc328bba6e40f10f4bc96d62f5ee40a.I0c3f4a5609baa8f5376985407083a6585
+  GLSL: OpenGL ES GLSL ES 3.20
+  Max texture size: 16384
+
+== Display ==
+  Physical mode: 1208×2644 @ 60.0 Hz
+  HDR types: HDR10, HLG, HDR10+
+
+== Thermal ==
+  Status: None
+  Headroom (10 s forecast): 0.56
+
+== Storage (app data partition) ==
+  Free: 117.0 GB
+  Total: 220.1 GB
+
+== Video codecs (H.264, HEVC, VP9, AV1) ==
+  AV1 decoder: OMX.MTK.VIDEO.DECODER.AV1
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+    performance points: PerformancePoint(3840x2160@60)
+  AV1 decoder: OMX.MTK.VIDEO.DECODER.AV1.secure
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  AV1 decoder: c2.mtk.av1.decoder
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+    performance points: PerformancePoint(3840x2160@60)
+  AV1 decoder: c2.mtk.av1.decoder.lowlatency
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+    performance points: PerformancePoint(3840x2160@60)
+  AV1 decoder: c2.mtk.av1.decoder.secure
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  AV1 decoder: c2.android.av1-dav1d.decoder
+    flags: software, software-only; max instances: 32
+    max size: 2048×2048, max fps: 960, max bitrate: 40000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+  AV1 decoder: c2.android.av1.decoder
+    flags: software, software-only; max instances: 32
+    max size: 4096×4096, max fps: 960, max bitrate: 60000 kbps
+    1080p60: yes, 2160p30: no, 2160p60: no
+    profiles: Main 8-bit, Main 10 HDR10, Main 10 HDR10+, Main 10-bit
+  AV1 ENCODER: c2.android.av1.encoder
+    flags: software, software-only; max instances: 32
+    max size: 1920×1920, max fps: 960, max bitrate: 20000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Main 8-bit, Main 10-bit
+  H.264 decoder: OMX.MTK.VIDEO.DECODER.AVC
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 720000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Constrained Baseline, Main, High, High 10, Constrained High
+    performance points: PerformancePoint(3840x2160@60)
+  H.264 decoder: OMX.MTK.VIDEO.DECODER.AVC.secure
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 720000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Constrained Baseline, Main, High, High 10, Constrained High
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  H.264 decoder: c2.mtk.avc.decoder
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 720000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Constrained Baseline, Main, High, High 10, Constrained High
+    performance points: PerformancePoint(3840x2160@60)
+  H.264 decoder: c2.mtk.avc.decoder.lowlatency
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 720000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Constrained Baseline, Main, High, High 10, Constrained High
+    performance points: PerformancePoint(3840x2160@60)
+  H.264 decoder: c2.mtk.avc.decoder.secure
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 720000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Constrained Baseline, Main, High, High 10, Constrained High
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  H.264 decoder: OMX.google.h264.decoder
+    flags: software, software-only, alias; max instances: 32
+    max size: 1920×1920, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: no, 2160p60: no
+    profiles: Constrained Baseline, Baseline, Main, Constrained High, High
+  H.264 decoder: c2.android.avc.decoder
+    flags: software, software-only; max instances: 32
+    max size: 1920×1920, max fps: 960, max bitrate: 40000 kbps
+    1080p60: yes, 2160p30: no, 2160p60: no
+    profiles: Constrained Baseline, Baseline, Main, Constrained High, High
+  H.264 ENCODER: OMX.MTK.VIDEO.ENCODER.AVC
+    flags: hardware, vendor, alias; max instances: 10
+    max size: 3840×3840, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Main, High, High 10
+    performance points: PerformancePoint(3840x2160@60); PerformancePoint(1920x1088@180); PerformancePoint(1920x1088@120)
+  H.264 ENCODER: c2.mtk.avc.encoder
+    flags: hardware, vendor; max instances: 10
+    max size: 3840×3840, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Baseline, Main, High, High 10
+    performance points: PerformancePoint(3840x2160@60); PerformancePoint(1920x1088@180); PerformancePoint(1920x1088@120)
+  H.264 ENCODER: OMX.google.h264.encoder
+    flags: software, software-only, alias; max instances: 32
+    max size: 1808×1808, max fps: 960, max bitrate: 12000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Baseline, Constrained Baseline, Main
+  H.264 ENCODER: c2.android.avc.encoder
+    flags: software, software-only; max instances: 32
+    max size: 1808×1808, max fps: 960, max bitrate: 12000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Baseline, Constrained Baseline, Main
+  HEVC decoder: OMX.MTK.VIDEO.DECODER.HEVC
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main Still, Main 10, Main 10 HDR10, Main 10 HDR10+
+    performance points: PerformancePoint(3840x2160@60)
+  HEVC decoder: OMX.MTK.VIDEO.DECODER.HEVC.secure
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main Still, Main 10, Main 10 HDR10, Main 10 HDR10+
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  HEVC decoder: c2.mtk.hevc.decoder
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main Still, Main 10, Main 10 HDR10, Main 10 HDR10+
+    performance points: PerformancePoint(3840x2160@60)
+  HEVC decoder: c2.mtk.hevc.decoder.lowlatency
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main Still, Main 10, Main 10 HDR10, Main 10 HDR10+
+    performance points: PerformancePoint(3840x2160@60)
+  HEVC decoder: c2.mtk.hevc.decoder.secure
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main Still, Main 10, Main 10 HDR10, Main 10 HDR10+
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  HEVC decoder: OMX.google.hevc.decoder
+    flags: software, software-only, alias; max instances: 32
+    max size: 1920×1920, max fps: 960, max bitrate: 5000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Main, Main Still
+  HEVC decoder: c2.android.hevc.decoder
+    flags: software, software-only; max instances: 32
+    max size: 1920×1920, max fps: 960, max bitrate: 5000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Main, Main Still
+  HEVC ENCODER: OMX.MTK.VIDEO.ENCODER.HEVC
+    flags: hardware, vendor, alias; max instances: 10
+    max size: 3840×3840, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main 10, Main 10 HDR10
+    performance points: PerformancePoint(3840x2160@60); PerformancePoint(1920x1088@180); PerformancePoint(1920x1088@120)
+  HEVC ENCODER: c2.mtk.hevc.encoder
+    flags: hardware, vendor; max instances: 10
+    max size: 3840×3840, max fps: 960, max bitrate: 160000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Main, Main 10, Main 10 HDR10
+    performance points: PerformancePoint(3840x2160@60); PerformancePoint(1920x1088@180); PerformancePoint(1920x1088@120)
+  HEVC ENCODER: c2.android.hevc.encoder
+    flags: software, software-only; max instances: 32
+    max size: 512×512, max fps: 300, max bitrate: 10000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Main, Main Still
+  VP9 decoder: OMX.MTK.VIDEO.DECODER.VP9
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 120000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+    performance points: PerformancePoint(3840x2160@60)
+  VP9 decoder: OMX.MTK.VIDEO.DECODER.VP9.secure
+    flags: hardware, vendor, alias; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 120000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  VP9 decoder: c2.mtk.vp9.decoder
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 120000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+    performance points: PerformancePoint(3840x2160@60)
+  VP9 decoder: c2.mtk.vp9.decoder.lowlatency
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×4096, max fps: 960, max bitrate: 120000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+    performance points: PerformancePoint(3840x2160@60)
+  VP9 decoder: c2.mtk.vp9.decoder.secure
+    flags: hardware, vendor; max instances: 15
+    max size: 4096×2176, max fps: 960, max bitrate: 120000 kbps
+    1080p60: yes, 2160p30: yes, 2160p60: yes
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+    performance points: PerformancePoint(4096x2176@60); PerformancePoint(3840x2160@120)
+  VP9 decoder: OMX.google.vp9.decoder
+    flags: software, software-only, alias; max instances: 32
+    max size: 1280×1280, max fps: 960, max bitrate: 5000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+  VP9 decoder: c2.android.vp9.decoder
+    flags: software, software-only; max instances: 32
+    max size: 1280×1280, max fps: 960, max bitrate: 5000 kbps
+    1080p60: no, 2160p30: no, 2160p60: no
+    profiles: Profile 0, Profile 2, Profile 2 HDR
+
+== Audio codecs ==
+  FLAC decoder: OMX.google.flac.decoder [software, software-only, alias]
+  FLAC decoder: c2.android.flac.decoder [software, software-only]
+  FLAC encoder: OMX.google.flac.encoder [software, software-only, alias]
+  FLAC encoder: c2.android.flac.encoder [software, software-only]
+  AAC decoder: OMX.google.aac.decoder [software, software-only, alias]
+  AAC decoder: c2.android.aac.decoder [software, software-only]
+  AAC encoder: OMX.google.aac.encoder [software, software-only, alias]
+  AAC encoder: c2.android.aac.encoder [software, software-only]
+  MP3 decoder: OMX.google.mp3.decoder [software, software-only, alias]
+  MP3 decoder: c2.android.mp3.decoder [software, software-only]
+  Opus decoder: OMX.google.opus.decoder [software, software-only, alias]
+  Opus decoder: c2.android.opus.decoder [software, software-only]
+  Opus encoder: c2.android.opus.encoder [software, software-only]
+  PCM decoder: OMX.google.raw.decoder [software, software-only, alias]
+  PCM decoder: c2.android.raw.decoder [software, software-only]
+  Vorbis decoder: OMX.google.vorbis.decoder [software, software-only, alias]
+  Vorbis decoder: c2.android.vorbis.decoder [software, software-only]
