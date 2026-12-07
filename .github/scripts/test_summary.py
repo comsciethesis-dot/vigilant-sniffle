@@ -20,7 +20,10 @@ for path in files:
             problem = case.find("failure") if case.find("failure") is not None else case.find("error")
             if problem is not None:
                 msg = (problem.get("message") or "").strip().splitlines()
-                failed.append(f"{case.get('classname')}.{case.get('name')}: {msg[0][:200] if msg else ''}")
+                # Without a message (instrumented results), show the start of the stack trace instead.
+                if not msg:
+                    msg = [" | ".join(l.strip() for l in (problem.text or "").strip().splitlines()[:6])]
+                failed.append(f"{case.get('classname')}.{case.get('name')}: {msg[0][:600] if msg else ''}")
 passed = tests - failures - errors - skipped
 print(f"**{label}:** {tests} tests, {passed} passed, {failures + errors} failed, {skipped} skipped ({len(files)} result files)")
 for f in failed:
