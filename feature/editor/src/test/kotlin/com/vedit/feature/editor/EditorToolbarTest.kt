@@ -242,6 +242,7 @@ class EditorToolbarTest {
 
         // TL-17 + TL-18: dragging the ruler scrolls the timeline under the fixed playhead (with a fling),
         // and the playhead settles on a frame; the frame buttons step exactly one frame.
+        rulerTap(13_000_000) // room to scroll: the playhead stops at the end of the timeline (20 s)
         val before = vm.view.value.playheadUs
         canvas.performTouchInput { swipe(Offset(width * 0.75f, 12 * d), Offset(width * 0.75f - 90 * d, 12 * d), 600) }
         compose.waitForIdle()
