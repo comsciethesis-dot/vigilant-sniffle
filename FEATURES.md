@@ -34,7 +34,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | INF-02 | Hilt, Room, DataStore, kotlinx.serialization wired up | 1 | MUST | IMPLEMENTED |  |
 | INF-03 | Project-specific debug keystore used by all builds | 1 | MUST | IMPLEMENTED | Keeps updates installable without data loss. `keystore/vedit-debug.keystore`; APK signer SHA-256 C6:4D:5D:27…AD:7F checked with apksigner |
 | INF-04 | GitHub Actions: build APK, unit tests, `debug-latest` pre-release with APK | 1 | MUST | IMPLEMENTED | `.github/workflows/android.yml`; CI build passed. Emulator job runs only by hand |
-| INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | TESTED | `verify<Variant>ManifestPolicy` + CI aapt2 check; ManifestPolicyTest 4/4; adding INTERNET made the build fail |
+| INF-05 | Build check: no INTERNET permission in merged manifest | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `verify<Variant>ManifestPolicy` + CI aapt2 check; ManifestPolicyTest 4/4; adding INTERNET made the build fail |
 | INF-06 | `allowBackup=false` and data-extraction rules excluding cloud backup | 1 | MUST | TESTED | ManifestPolicyTest checks allowBackup and the rules |
 | INF-07 | DEVELOPMENT_STATUS.md, DECISIONS.md, DEPENDENCIES.md created and maintained | 1 | MUST | IMPLEMENTED |  |
 | INF-08 | Local log file and in-app log export (never uploaded) | 1 | SHOULD | IMPLEMENTED | Lets the owner send logs back. `files/logs/vedit.log`, rotates at 1 MB; Settings → Diagnostics |
@@ -43,10 +43,10 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| UI-01 | Dark Material 3 theme, typography, consistent icon set | 1 | MUST | IMPLEMENTED | Dark and true-black themes |
-| UI-02 | Bottom navigation showing only working sections | 1 | MUST | IMPLEMENTED | Projects, Settings in M1. Projects, Settings |
-| UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | IMPLEMENTED | `:core:ui` Components.kt |
-| UI-04 | Portrait layouts for projects and settings | 1 | MUST | IMPLEMENTED |  |
+| UI-01 | Dark Material 3 theme, typography, consistent icon set | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Dark and true-black themes |
+| UI-02 | Bottom navigation showing only working sections | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Projects, Settings in M1 |
+| UI-03 | Shared components: progress, error, empty state, confirm dialog | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). `:core:ui` Components.kt |
+| UI-04 | Portrait layouts for projects and settings | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
 | UI-05 | Landscape editor workspace | 2 | MUST | NOT STARTED | |
 | UI-06 | Editor tab resumes the last project | 2 | SHOULD | NOT STARTED | |
 | UI-07 | Effects Studio section | 5 | MUST | NOT STARTED | |
@@ -57,41 +57,42 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | TESTED | Store layer tested (ProjectStoreTest) |
+| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Store layer tested (ProjectStoreTest) |
 | PRJ-02 | Open project | 1 | MUST | IMPLEMENTED |  |
-| PRJ-03 | Atomic save | 1 | MUST | TESTED | crashMidWriteKeepsLastGoodVersion |
-| PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | TESTED | SessionAndAutosaveTest |
-| PRJ-05 | Rename project | 1 | MUST | TESTED | createRenameDuplicateDeleteSurviveProcessDeath |
-| PRJ-06 | Duplicate project | 1 | MUST | TESTED | createRenameDuplicateDeleteSurviveProcessDeath |
-| PRJ-07 | Delete project (media untouched) | 1 | MUST | TESTED | deleteNeverTouchesMediaFiles |
+| PRJ-03 | Atomic save | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). crashMidWriteKeepsLastGoodVersion |
+| PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). SessionAndAutosaveTest |
+| PRJ-05 | Rename project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
+| PRJ-06 | Duplicate project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
+| PRJ-07 | Delete project (media untouched) | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). deleteNeverTouchesMediaFiles |
 | PRJ-08 | Recent projects | 1 | MUST | TESTED | ProjectIndexingTest.sortsAndRecents |
 | PRJ-09 | Project search and sort | 1 | MUST | IMPLEMENTED | Sort is unit-tested; search is not |
-| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | First media item in M1; timeline frame from M2. First imported media item, or a neutral tile; timeline frame from M2 |
+| PRJ-10 | Project thumbnails | 1 | MUST | TESTED | First imported media item, or a neutral tile. The choice of item is unit-tested (ProjectIndexingTest); the image itself comes from MED-05 |
 | PRJ-11 | Project settings screen | 1 | MUST | IMPLEMENTED | Workspace tab; resolution, aspect ratio, frame rate |
 | PRJ-12 | Manifest v1 with `schemaVersion`, migration framework | 1 | MUST | TESTED | v1 has no timeline; ManifestCodecTest |
 | PRJ-13 | Migration v1 → v2 adding the timeline | 2 | MUST | NOT STARTED | First real migration |
 | PRJ-14 | Rolling backups and restore | 1 | MUST | TESTED | BackupManagerTest. Also covers "project history" |
 | PRJ-15 | Crash recovery after unclean shutdown | 1 | MUST | TESTED | SessionAndAutosaveTest (markers, newest valid save) |
-| PRJ-16 | `.vedit` export and import | 1 | MUST | TESTED | Manifest + thumbnails, no media. VeditArchiveTest.exportDeleteImportReproducesManifestExactly |
+| PRJ-16 | `.vedit` export and import | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Manifest + thumbnails, no media. VeditArchiveTest.exportDeleteImportReproducesManifestExactly |
 | PRJ-17 | Rebuild Room index from manifests | 1 | SHOULD | IMPLEMENTED | Rebuilt from the manifests at every launch |
 | PRJ-18 | Project folders | 1 | SHOULD | IMPLEMENTED |  |
 | PRJ-19 | Mirror backups to a user-chosen folder | 1 | SHOULD | IMPLEMENTED | Survives uninstall. One .vedit per project in a SAF folder |
 | PRJ-20 | Project templates | 3 | SHOULD | NOT STARTED | |
+| PRJ-21 | Tapping a `.vedit` file in a file manager offers VEDIT Studio and opens the import flow | 2 | SHOULD | NOT STARTED | |
 
 ## 4. Media library (MED)
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | IMPLEMENTED |  |
-| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | IMPLEMENTED | Subject to device decoders. Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
-| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | IMPLEMENTED | Instrumented MediaProberTest written, not yet run |
-| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | IMPLEMENTED | Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
-| MED-05 | Thumbnails with disk cache | 1 | MUST | IMPLEMENTED | Instrumented thumbnailsForVideoAndImages written, not yet run |
+| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
+| MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
+| MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaProberTest written, not yet run |
+| MED-04 | Unsupported files reported with the specific reason | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
+| MED-05 | Thumbnails with disk cache | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented thumbnailsForVideoAndImages written, not yet run |
 | MED-06 | Media grid with sort, filter by type, search | 1 | MUST | TESTED | MediaQueryTest |
 | MED-07 | Single-file preview (ExoPlayer for video/audio, image viewer) | 1 | MUST | IMPLEMENTED | ExoPlayer for video/audio; ImageDecoder for images |
-| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | TESTED | FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
-| MED-09 | Missing-media detection on project open | 1 | MUST | IMPLEMENTED | Instrumented MediaLibraryTest written, not yet run |
-| MED-10 | Relink with fingerprint check | 1 | MUST | IMPLEMENTED | Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run |
+| MED-08 | Fingerprinting and duplicate detection | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
+| MED-09 | Missing-media detection on project open | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaLibraryTest written, not yet run |
+| MED-10 | Relink with fingerprint check | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run |
 | MED-11 | Remove from project (file untouched) | 1 | MUST | IMPLEMENTED |  |
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
@@ -103,8 +104,8 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | IMPLEMENTED | Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
-| DEV-02 | Export capabilities report as a text file | 1 | MUST | IMPLEMENTED | Saved as a .txt file through the system picker |
+| DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
+| DEV-02 | Export capabilities report as a text file | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Saved as a .txt file through the system picker |
 | DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | NOT STARTED | |
 | DEV-04 | Runtime codec checks before decode and export | 2 | MUST | NOT STARTED | |
 | DEV-05 | Memory-pressure handling and cache eviction | 2 | MUST | NOT STARTED | |

@@ -2,6 +2,10 @@
 
 _Last updated: 2026-12-06, end of Milestone 1 session._
 
+## Corrections
+
+- 2026-12-07: the Milestone 1 report said "TESTED (20)", but it listed 16 IDs, and FEATURES.md had 16 TESTED features. The 16 is right: INF-05, INF-06, PRJ-01, PRJ-03–PRJ-08, PRJ-10, PRJ-12, PRJ-14–PRJ-16, MED-06, MED-08. This session re-ran every one of those tests locally (58 JVM tests and 4 buildSrc tests, all passed). Of the 16, 9 are now VERIFIED from the owner's phone report. PRJ-10's note now says the test covers only which media item is chosen as the thumbnail.
+
 ## Where work stopped
 
 Milestone 1 (Foundation) code is complete: every M1 MUST and SHOULD in FEATURES.md is IMPLEMENTED or TESTED. Milestone 2 has not been started.
