@@ -97,7 +97,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
 | MED-14 | MKV and WebM where the device can decode them | 1 | SHOULD | IMPLEMENTED | Accepted when MediaCodecList has a decoder; ContainerSnifferTest.matroska |
-| MED-15 | Audio waveforms with cache | 2 | MUST | NOT STARTED | |
+| MED-15 | Audio waveforms with cache | 2 | MUST | IN PROGRESS | Streaming decode (MediaExtractor + MediaCodec) and disk cache in `:engine:media`; peak maths unit-tested (`WaveformTest`); not yet drawn in the editor |
 | MED-16 | Optional "copy media into project" mode | 6 | SHOULD | NOT STARTED | |
 
 ## 5. Device and system (DEV)
@@ -138,7 +138,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-21 | Markers | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-22 | In and out points | 2 | SHOULD | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-23 | Undo and redo | 2 | MUST | IN PROGRESS | Model and unit tests in `:core:model`; editor UI not yet built |
-| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | NOT STARTED | |
+| TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | IN PROGRESS | Generator and disk cache in `:engine:media`; tile layout unit-tested (`FilmstripLayoutTest`); not yet drawn in the editor |
 | TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | IN PROGRESS | "Track synchronization". Model and unit tests in `:core:model`; editor UI not yet built |
 | TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
 

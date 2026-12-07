@@ -130,7 +130,7 @@ class MediaProber(private val resolver: ContentResolver) {
             audio?.let { a ->
                 decoderProblem(codecs, a)?.let { problem ->
                     if (video == null) return ProbeResult.Unsupported(name, problem)
-                    warnings += "$problem The video can be used without its sound."
+                    warnings += "$problem ${MediaMetadata.SOUND_UNUSABLE_SUFFIX}"
                 }
             }
             val retrieved = retrieve(fd, size)
