@@ -120,24 +120,28 @@ object ClipEdits {
 
     /**
      * Deletes [clipIds] and their linked clips, then closes the gaps (TL-12): on each track that lost a
-     * clip, later clips move earlier by the length removed before them. Other tracks do not move.
+     * clip, later clips move earlier by the length removed before them. Clips linked to a moving clip move
+     * with it ([RippleShift]); other tracks do not move.
      */
     fun rippleDelete(t: Timeline, fm: FrameMath, clipIds: Collection<String>): EditResult {
         val ids = t.withLinked(clipIds)
         if (ids.isEmpty()) return rejected("Select the clips to delete first.")
         t.lockedReason(t.trackIdsOf(ids))?.let { return rejected(it) }
+        val shifts = HashMap<String, Long>()
         val tracks = t.tracks.map { tr ->
             val removed = tr.clips.filter { it.id in ids }
             if (removed.isEmpty()) return@map tr
             val gaps = removed.map { fm.startFrame(it) to fm.endFrame(it) }
-            val kept = tr.clips.filterNot { it.id in ids }.map { c ->
+            val kept = tr.clips.filterNot { it.id in ids }
+            for (c in kept) {
                 val start = fm.startFrame(c)
-                val shiftFrames = gaps.filter { it.second <= start }.sumOf { it.second - it.first }
-                fm.shift(c, -shiftFrames)
+                shifts[c.id] = -gaps.filter { it.second <= start }.sumOf { it.second - it.first }
             }
-            tr.copy(clips = kept).sorted()
+            tr.copy(clips = kept)
         }
-        return applied(t.copy(tracks = tracks).normalizeLinks(), emptySet())
+        val remaining = t.copy(tracks = tracks).normalizeLinks()
+        val all = RippleShift.withLinkedPartners(remaining, shifts) ?: return rejected(RippleShift.UNEVEN)
+        return RippleShift.apply(remaining, fm, all, selection = emptySet())
     }
 
     /** Unlinks [clipIds] from the clips they are linked to (TL-25), so they can be edited on their own. */

@@ -45,7 +45,7 @@ class UndoHistoryTest {
     /**
      * Acceptance criterion 5: after 500 random edits, undoing all of them returns exactly the starting
      * timeline, and redoing all of them returns exactly the final one. Every intermediate timeline must
-     * satisfy the invariants.
+     * satisfy the invariants, and no edit may move linked clips apart (TL-25).
      */
     @Test fun fiveHundredRandomEditsUndoAndRedoExactly() {
         for (seed in listOf(1L, 7L, 42L)) {
@@ -61,6 +61,8 @@ class UndoHistoryTest {
                 if (result is EditResult.Applied && result.timeline != history.present) {
                     val problems = TimelineValidator.problems(result.timeline, fm25)
                     assertTrue("seed $seed edit ${states.size} ($name) broke invariants: $problems", problems.isEmpty())
+                    val drift = linkDrift(history.present, result.timeline)
+                    assertTrue("seed $seed edit ${states.size} ($name): $drift", drift == null)
                     history = history.record(result.timeline)
                     states += result.timeline
                 }
@@ -77,6 +79,16 @@ class UndoHistoryTest {
             assertEquals(final, history.present)
             assertFalse(history.canRedo)
         }
+    }
+
+    /** Linked clips move together: within a link, every clip that existed before moved by the same amount. */
+    private fun linkDrift(before: Timeline, after: Timeline): String? {
+        val old = before.allClips().associate { it.second.id to it.second }
+        after.allClips().map { it.second }.filter { it.linkId != null && it.id in old }.groupBy { it.linkId }.forEach { (link, members) ->
+            val deltas = members.map { it.startUs - old.getValue(it.id).startUs }.toSet()
+            if (deltas.size > 1) return "link $link moved by different amounts $deltas"
+        }
+        return null
     }
 
     private fun randomEdit(t: Timeline, r: Random, fm: FrameMath): Pair<String, EditResult> {

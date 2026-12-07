@@ -8,7 +8,8 @@ enum class ClipEdge { HEAD, TAIL }
  * Trimming (TL-11) and image duration (VID-01). A trim moves one edge of a clip and of every clip linked
  * to it by the same number of frames. The change is clamped so that every clip keeps at least one frame,
  * stays inside its source, does not start before 0 and, outside ripple mode, does not overlap its
- * neighbours. In ripple mode (TL-20) later clips on the same tracks move to keep the gaps unchanged.
+ * neighbours. In ripple mode (TL-20) later clips on the same tracks move to keep the gaps unchanged, and
+ * clips linked to them move too ([RippleShift]).
  */
 object TrimEdits {
 
@@ -30,25 +31,21 @@ object TrimEdits {
         if (delta == 0L) return applied(t)
 
         val changedTracks = HashMap<String, Track>()
+        val shifts = HashMap<String, Long>()
         for ((track, c) in members) {
             val base = changedTracks[track.id] ?: track
             val trimmed = apply(fm, c, edge, delta, ripple)
-            val rippleShift = when {
-                !ripple -> 0L
-                edge == ClipEdge.TAIL -> delta
-                else -> -delta
+            changedTracks[track.id] = base.copy(clips = base.clips.map { if (it.id == c.id) trimmed else it }).sorted()
+            if (ripple) {
+                // Later clips keep their distance to the trimmed clip's end; linked clips go with them.
+                val shift = if (edge == ClipEdge.TAIL) delta else -delta
+                track.clips.filter { it.id !in group && it.startUs >= c.endUs }.forEach { shifts[it.id] = shift }
             }
-            val originalEnd = c.endUs
-            val clips = base.clips.map { other ->
-                when {
-                    other.id == c.id -> trimmed
-                    rippleShift != 0L && other.id !in group && other.startUs >= originalEnd -> fm.shift(other, rippleShift)
-                    else -> other
-                }
-            }
-            changedTracks[track.id] = base.copy(clips = clips).sorted()
         }
-        return applied(t.replaceTracks(changedTracks))
+        val trimmedTimeline = t.replaceTracks(changedTracks)
+        if (!ripple) return applied(trimmedTimeline)
+        val all = RippleShift.withLinkedPartners(trimmedTimeline, shifts) ?: return rejected(RippleShift.UNEVEN)
+        return RippleShift.apply(trimmedTimeline, fm, all)
     }
 
     /** Sets the length of an image clip (VID-01), clamped like a tail trim. */
