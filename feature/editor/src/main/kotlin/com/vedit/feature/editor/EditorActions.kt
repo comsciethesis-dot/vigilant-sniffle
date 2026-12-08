@@ -36,7 +36,7 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
 
     /** Long-press: add a clip to the selection or take it out. */
     fun toggle(clipId: String) = vm.updateView {
-        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null)
+        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null)
     }
 
     fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null) }

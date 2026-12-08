@@ -103,3 +103,35 @@ Defaults for all of these are in Settings › Export defaults.
 ## Offline files
 
 If a file used in the project is renamed, moved or deleted (or its access is lost), its clip shows **Offline** on the timeline and the preview says "This file was renamed, moved or deleted. Tap to relink." Tap it, pick the file again, and VEDIT Studio checks it is the same file (it warns if not, and you can still use it). The check runs again every time you come back to the app.
+
+## Look, overlays and speed (Milestone 3 Part A)
+
+**Overlay** (main toolbar level) opens the photo picker. Each pick goes on the playhead on the nearest free video track above the main track (or a new top track), at 50% size and centred, and is selected.
+
+### On the preview
+
+With one video or photo clip selected and the playhead on it, the preview shows its box.
+
+- **Drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate.
+- Pink guide lines appear and the phone ticks when the clip's centre or edges reach the canvas edges or centre lines, or the rotation reaches 0°, 90°, 180° or 270°.
+- Each gesture is one undo step.
+
+### Clip tools
+
+Select a video or photo clip. Each of these opens its own row in the toolbar. **←** returns to the clip tools, and **←** there deselects.
+
+| Tool | Row |
+|---|---|
+| **Transform** | X %, Y %, Scale %, Rotate ° fields (type, then Done), **Rotate 90°**, **Reset** |
+| **Crop** | Shows the whole picture with a crop frame: drag a corner or the middle. **Free**, **9:16**, **16:9**, **1:1**, **4:5** keep their shape while you drag. **Auto-crop** finds black bars in the clip and crops them. **Reset crop** |
+| **Flip** | **Horizontal**, **Vertical** |
+| **Opacity** | Slider, 0–100% |
+| **Canvas** | **Fit** or **Fill**; background **None**, **Blur** or a colour swatch. The background fills the canvas under that clip |
+| **Speed** (videos and audio) | Slider 0.25x–4x; **Keep pitch** (on by default). The clip gets longer or shorter, its linked sound follows, and later clips on those tracks move along |
+| **Freeze** (videos) | Splits at the playhead and inserts a 3-second still of that frame |
+| **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
+| **Replace** | Opens the photo picker; the new video or photo takes the clip's place, length, speed and look |
+
+**Edit options › Safe area** shows action-safe (93%) and title-safe (90%) frames and a centre cross over the canvas. Guides are never exported.
+
+Everything above is drawn by the same renderer for the preview and the export.

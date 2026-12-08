@@ -56,3 +56,7 @@ Export uses only platform APIs (MediaCodec, MediaMuxer, EGL, foreground service)
 ## Manifest permissions removed
 
 - **Media3 ExoPlayer** declares `android.permission.ACCESS_NETWORK_STATE` (and, through its network data sources, may pull in `INTERNET`). Both are removed in `app/src/main/AndroidManifest.xml` with `tools:node="remove"`. Media3's `NetworkTypeObserver` catches the resulting `SecurityException`, and playback only uses `content://` URIs. The build check (`verify<Variant>ManifestPolicy`) and the CI aapt2 check confirm that neither permission is in the merged manifest.
+
+## Milestone 3 Part A
+
+No new dependency. WSOLA time-stretch, blend modes, blur and auto-crop are our own code; the toolbar icons come from the existing Material icons dependency.
