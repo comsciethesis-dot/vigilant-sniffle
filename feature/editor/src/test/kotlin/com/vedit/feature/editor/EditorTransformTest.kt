@@ -201,8 +201,8 @@ class EditorTransformTest {
 
         // Rotate: counts past 360; the readout shows turns.
         compose.onNode(hasText("Rotate") and hasAnyAncestor(hasTestTag(TRANSFORM_PANEL_TAG))).performClick(); compose.waitForIdle()
-        dragRuler(RULER_ROTATE, -400f) { assertTrue("rotation live: ${shown().rotation}", shown().rotation > 30.0) }
-        assertTrue(kf().rotation > 30.0)
+        dragRuler(RULER_ROTATE, -400f) { assertTrue("rotation live: ${shown().rotation}", shown().rotation > 15.0) } // 1° per 5 dp: about 24° for 400 px after touch slop
+        assertTrue(kf().rotation > 15.0)
         assertEquals(com.vedit.core.model.visual.RotationText.readout(kf().rotation), readout(RULER_ROTATE))
         // Typing 2223 shows "6x 63°".
         compose.onNodeWithTag(rulerValueTag(RULER_ROTATE)).performClick(); compose.waitForIdle()
