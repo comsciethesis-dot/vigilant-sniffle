@@ -200,17 +200,17 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| TXT-01 | Add, edit, delete text clips on text tracks | 3 | MUST | IN PROGRESS | |
-| TXT-02 | Built-in fonts plus TTF/OTF import | 3 | MUST | IN PROGRESS | |
-| TXT-03 | Size, weight, color, alignment, letter and line spacing | 3 | MUST | IN PROGRESS | |
-| TXT-04 | Outline, shadow, background box | 3 | MUST | IN PROGRESS | |
+| TXT-01 | Add, edit, delete text clips on text tracks | 3 | MUST | TESTED | |
+| TXT-02 | Built-in fonts plus TTF/OTF import | 3 | MUST | TESTED | |
+| TXT-03 | Size, weight, color, alignment, letter and line spacing | 3 | MUST | TESTED | |
+| TXT-04 | Outline, shadow, background box | 3 | MUST | TESTED | |
 | TXT-05 | Text transform and opacity via keyframes | 3 | MUST | NOT STARTED | |
-| TXT-06 | Text style presets | 3 | SHOULD | IN PROGRESS | |
+| TXT-06 | Text style presets | 3 | SHOULD | TESTED | |
 | TXT-07 | Animated text presets (fade, slide, typewriter) | 5 | SHOULD | NOT STARTED | |
-| TXT-08 | Subtitle tracks with per-cue timing | 3 | MUST | IN PROGRESS | |
-| TXT-09 | Track-wide subtitle styling | 3 | MUST | IN PROGRESS | |
-| TXT-10 | SRT import and export | 3 | MUST | IN PROGRESS | |
-| TXT-11 | Multiple subtitle tracks | 3 | SHOULD | IN PROGRESS | |
+| TXT-08 | Subtitle tracks with per-cue timing | 3 | MUST | TESTED | |
+| TXT-09 | Track-wide subtitle styling | 3 | MUST | TESTED | |
+| TXT-10 | SRT import and export | 3 | MUST | TESTED | |
+| TXT-11 | Multiple subtitle tracks | 3 | SHOULD | TESTED | |
 | TXT-12 | Test: text in preview matches text in export | 3 | MUST | IN PROGRESS | |
 
 Auto captions are AI-03; text-to-speech is AI-08.

@@ -128,6 +128,15 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     val pickAudio = rememberLauncherForActivityResult(PickAudioFiles()) { uris: List<Uri> -> vm.import(uris) }
     // VID-07: overlays come from the photo picker too; TL-14: so does the media that replaces a clip.
     val pickOverlay = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> -> vm.import(uris, ImportTarget.Overlay) }
+    // TXT-02, TXT-10: fonts and SRT files through the Storage Access Framework (read-only), SRT export to a new document.
+    val pickFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm.text::importFont) }
+    val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm.text::importSrt) }
+    var exportingSrt by rememberSaveable { mutableStateOf<String?>(null) }
+    val saveSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri: Uri? ->
+        val track = exportingSrt
+        if (uri != null && track != null) vm.text.exportSrt(track, uri)
+        exportingSrt = null
+    }
     var replacing by rememberSaveable { mutableStateOf<String?>(null) }
     val pickReplacement = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         replacing?.let { id -> if (uri != null) vm.import(listOf(uri), ImportTarget.Replace(id)) }
@@ -154,7 +163,7 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             // The preview gets about half of the screen's height at first (CapCut-style); the divider
             // moves it, always leaving the timeline room for at least three tracks.
             val total = maxHeight
-            val maxPreview = (total - EDITOR_BARS_HEIGHT - MIN_TIMELINE_HEIGHT).coerceAtLeast(MIN_PREVIEW_HEIGHT)
+            val maxPreview = (total - EDITOR_BARS_HEIGHT - (toolbarHeight() - BOTTOM_TOOLBAR_HEIGHT) - MIN_TIMELINE_HEIGHT).coerceAtLeast(MIN_PREVIEW_HEIGHT)
             val previewHeight = (total * previewFraction).coerceIn(MIN_PREVIEW_HEIGHT, maxPreview)
             val totalPx = with(density) { total.toPx() }
             Column(Modifier.fillMaxSize()) {
@@ -192,6 +201,9 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
                         onOverlay = { vm.pause(); pickOverlay.launch(PickVideosAndPhotos.REQUEST) },
                         onReplace = { id -> vm.pause(); replacing = id; pickReplacement.launch(PickVideosAndPhotos.REQUEST) },
+                        onImportFont = { vm.pause(); pickFont.launch(FONT_TYPES) },
+                        onImportSrt = { vm.pause(); pickSrt.launch(SRT_TYPES) },
+                        onExportSrt = { id, name -> vm.pause(); exportingSrt = id; saveSrt.launch("$name.srt") },
                     ),
                 )
             }
@@ -287,6 +299,9 @@ private const val MESSAGE_MS = 6_000L
 private const val MAX_PHOTO_SECONDS = 3600
 /** Share of the editor's height that the preview gets at first (owner request, Milestone 2 Part C). */
 const val DEFAULT_PREVIEW_FRACTION = 0.5f
+/** Font files: phones label TTF and OTF files inconsistently, so generic binary is offered too; the file is checked on import. */
+private val FONT_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream")
+private val SRT_TYPES = arrayOf("application/x-subrip", "text/plain", "text/*", "application/octet-stream")
 private val MIN_PREVIEW_HEIGHT = 120.dp
 /** Top bar, control row and bottom toolbar together. */
 private val EDITOR_BARS_HEIGHT = 48.dp + CONTROL_ROW_HEIGHT + BOTTOM_TOOLBAR_HEIGHT

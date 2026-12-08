@@ -150,6 +150,7 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
         ClipLevel.BLEND -> if (clip != null) {
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
         }
+        else -> Unit // text levels: TextLevelTools
     }
 }
 
@@ -157,11 +158,11 @@ private fun snap5(f: Float): Int = ((f / 5f).roundToInt() * 5).coerceIn(Speed.MI
 
 /** A slider that shows its value while dragging and reports the end once (one undo step). */
 @Composable
-private fun LiveSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, format: (Float) -> String, onChange: (Float) -> Unit, onDone: (Float) -> Unit) {
+internal fun LiveSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, format: (Float) -> String, onChange: (Float) -> Unit, onDone: (Float) -> Unit) {
     var current by remember { mutableFloatStateOf(value) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(value) { if (!dragging) current = value }
-    Row(Modifier.width(320.dp).height(BOTTOM_TOOLBAR_HEIGHT).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.width(320.dp).height(toolbarHeight()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(format(current), Modifier.width(52.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
         Slider(
             value = current, onValueChange = { dragging = true; current = it; onChange(it) },
@@ -174,7 +175,7 @@ private fun LiveSlider(label: String, value: Float, range: ClosedFloatingPointRa
 
 /** A number typed in place; applied with the keyboard's Done (one undo step). */
 @Composable
-private fun NumberField(label: String, value: Double, onCommit: (Double) -> Unit) {
+internal fun NumberField(label: String, value: Double, onCommit: (Double) -> Unit) {
     val shown = String.format(Locale.ROOT, "%.1f", value)
     var text by remember(shown) { mutableStateOf(shown) }
     OutlinedTextField(
@@ -188,8 +189,8 @@ private fun NumberField(label: String, value: Double, onCommit: (Double) -> Unit
 }
 
 @Composable
-private fun Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(TOOL_BUTTON_WIDTH, BOTTOM_TOOLBAR_HEIGHT).clickable(onClickLabel = name, onClick = onClick).semantics { contentDescription = "Colour $name" }, contentAlignment = Alignment.Center) {
+internal fun Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(TOOL_BUTTON_WIDTH, toolbarHeight()).clickable(onClickLabel = name, onClick = onClick).semantics { contentDescription = "Colour $name" }, contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(color)
                 .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape),
