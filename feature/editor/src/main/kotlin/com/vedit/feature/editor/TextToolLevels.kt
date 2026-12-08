@@ -6,7 +6,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FlipToFront
-import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.OpenWith
@@ -26,8 +25,8 @@ val TEXT_COLOURS: List<Pair<String, Long>> = listOf(
 const val TEXT_INPUT_DESCRIPTION = "Text"
 
 /**
- * The clip tools for a selected text clip or subtitle cue (TXT-01..TXT-09). Edit text, Font, Style and
- * Presets open the text sheet at the matching tab (M3 Part B2); the rest open in place.
+ * The clip tools for a selected text clip or subtitle cue (TXT-01..TXT-09). Edit text and Style open the
+ * text sheet on the tab used last, Presets on its tab (M3 Part B2, Part C); the rest open in place.
  */
 @Composable
 internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
@@ -35,8 +34,8 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
     val t = vm.text
     fun open(level: ClipLevel) = vm.visual.open(level)
     Tool(Icons.Outlined.Edit, "Edit text") { t.openSheet(keyboard = true) }
-    Tool(Icons.Outlined.FontDownload, "Font") { t.openSheet(TextTab.FONTS) }
-    Tool(Icons.Outlined.Palette, if (clip.kind == ClipKind.SUBTITLE) "Track style" else "Style") { t.openSheet(TextTab.STYLES) }
+    // Style reopens the sheet on the tab used last (Fonts, Styles or Presets); the Fonts tab replaced the Font button.
+    Tool(Icons.Outlined.Palette, if (clip.kind == ClipKind.SUBTITLE) "Track style" else "Style") { t.openSheet() }
     Tool(Icons.Outlined.AutoAwesome, "Presets") { t.openSheet(TextTab.PRESETS) }
     if (clip.kind == ClipKind.TEXT) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }

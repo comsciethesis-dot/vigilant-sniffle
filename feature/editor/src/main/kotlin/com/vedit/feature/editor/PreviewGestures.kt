@@ -73,7 +73,7 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
     val haptics = LocalHapticFeedback.current
     var guides by remember { mutableStateOf<List<Guide>>(emptyList()) }
     val cropping = view.clipLevel == ClipLevel.CROP && clip?.isText == false
-    val look: ClipVisual? = clip?.let { c -> live?.takeIf { it.first == c.id }?.second ?: c.visual }
+    val look: ClipVisual? = clip?.let { c -> live?.takeIf { it.clipId == c.id }?.look ?: c.visualAt(view.playheadUs) }
     val place = clip?.let { vm.layers.geometryOf(timeline, it, canvas) }
     // While cropping the preview shows the whole picture; the frame shows the crop on it.
     val geometry: LayerGeometry? = if (place != null && look != null && k > 0) place(if (cropping) look.copy(crop = CropRect.FULL) else look) else null

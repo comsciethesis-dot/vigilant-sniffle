@@ -33,7 +33,7 @@ class ManifestV5Test {
         val v4Json = ManifestCodec.json.parseToJsonElement(v4Fixture()).jsonObject
         assertEquals(4, (v4Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v4Fixture())
-        assertEquals(5, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertEquals(emptyList<String>(), TimelineValidator.problems(m.timeline, FrameMath(m.settings.frameRate)))
         val styles = m.timeline.allClips().mapNotNull { it.second.textStyle }.toList() + m.timeline.tracks.mapNotNull { it.textStyle }
         assertEquals(4, styles.size) // two text clips, two subtitle tracks
@@ -54,7 +54,7 @@ class ManifestV5Test {
         val shadowed = m.timeline.allClips().map { it.second }.first { it.textStyle?.shadow == true }
         assertEquals(0xB0000000, shadowed.textStyle!!.shadowColor)
         // Removing the v5 fields (and restoring the v4 offset) gives the v4 JSON back exactly.
-        val v5Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
+        val v5Json = stripV6(ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject)
         assertEquals(v4Json, stripV5(v5Json) + ("schemaVersion" to JsonPrimitive(4)))
         // The migration writes exactly what the v5 encoder writes.
         assertEquals(v5Json, Migrations.v4ToV5(v4Json))

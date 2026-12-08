@@ -46,6 +46,7 @@ data class CropRect(val left: Double = 0.0, val top: Double = 0.0, val right: Do
  * - [x], [y]: the clip's centre, offset from the canvas centre in fractions of the canvas width and
  *   height (0, 0 = centred; 0.5 puts the centre on the right or bottom edge).
  * - [scale]: 1.0 is the size given by [fit] (the cropped picture fitted into, or filling, the canvas).
+ * - [scaleX], [scaleY]: extra stretch of the width and height on top of [scale] (KF-03, schema v6); 1.0 = none.
  * - [rotation]: degrees, clockwise on screen.
  * - [flipH], [flipV]: mirror the picture inside its box.
  * - [opacity]: 0..1.
@@ -56,6 +57,8 @@ data class ClipVisual(
     val x: Double = 0.0,
     val y: Double = 0.0,
     val scale: Double = 1.0,
+    val scaleX: Double = 1.0,
+    val scaleY: Double = 1.0,
     val rotation: Double = 0.0,
     val flipH: Boolean = false,
     val flipV: Boolean = false,
@@ -67,13 +70,15 @@ data class ClipVisual(
     val blend: BlendMode = BlendMode.NORMAL,
 ) {
     /** True if the transform part (position, scale, rotation) is the default. */
-    val isIdentityTransform: Boolean get() = x == 0.0 && y == 0.0 && scale == 1.0 && normalizedRotation(rotation) == 0.0
+    val isIdentityTransform: Boolean get() = x == 0.0 && y == 0.0 && scale == 1.0 && scaleX == 1.0 && scaleY == 1.0 && normalizedRotation(rotation) == 0.0
 
     /** Values kept in their valid ranges. */
     fun clamped(): ClipVisual = copy(
         x = x.coerceIn(-MAX_OFFSET, MAX_OFFSET),
         y = y.coerceIn(-MAX_OFFSET, MAX_OFFSET),
         scale = scale.coerceIn(MIN_SCALE, MAX_SCALE),
+        scaleX = scaleX.coerceIn(MIN_SCALE, MAX_SCALE),
+        scaleY = scaleY.coerceIn(MIN_SCALE, MAX_SCALE),
         rotation = normalizedRotation(rotation),
         crop = crop.clamped(),
         opacity = opacity.coerceIn(0.0, 1.0),

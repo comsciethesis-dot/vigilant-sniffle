@@ -1,0 +1,114 @@
+package com.vedit.core.model.keyframe
+
+import com.vedit.core.model.visual.ClipVisual
+import com.vedit.core.model.visual.CropRect
+import kotlinx.serialization.Serializable
+
+/**
+ * The animatable part of a clip's look (KF-03): position, scale, scale X/Y, rotation, opacity and crop.
+ * Flip, fit, background and blend are not animated; they stay on [ClipVisual].
+ */
+@Serializable
+data class KeyValues(
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val scale: Double = 1.0,
+    val scaleX: Double = 1.0,
+    val scaleY: Double = 1.0,
+    val rotation: Double = 0.0,
+    val opacity: Double = 1.0,
+    val crop: CropRect = CropRect.FULL,
+) {
+    /** [v] with these values in place of its animatable ones. */
+    fun applyTo(v: ClipVisual): ClipVisual =
+        v.copy(x = x, y = y, scale = scale, scaleX = scaleX, scaleY = scaleY, rotation = rotation, opacity = opacity, crop = crop)
+
+    companion object {
+        fun of(v: ClipVisual): KeyValues = KeyValues(v.x, v.y, v.scale, v.scaleX, v.scaleY, v.rotation, v.opacity, v.crop)
+    }
+}
+
+/**
+ * One keyframe of a clip (KF-01). [offsetUs] is measured from the clip's start and is always the start of
+ * a frame counted from there (see `Keyframes.canonical`), so it can be compared with frame times exactly.
+ * It may lie outside the clip's visible range after a trim; such keyframes still shape the motion.
+ * [easing] (and [curve] for [Easing.CUSTOM]) shapes the motion from this keyframe to the next one.
+ */
+@Serializable
+data class Keyframe(
+    val offsetUs: Long,
+    val values: KeyValues,
+    val easing: Easing = Easing.LINEAR,
+    val curve: BezierCurve? = null,
+) {
+    val timing: BezierCurve get() = easing.curve(curve)
+}
+
+/** Keyframe interpolation (KF-01), pure and shared by preview and export through `Clip.visualAt`. */
+object Keyframes {
+
+    /**
+     * The animated values at [localUs] (time since the clip's start) for [keyframes] sorted by offset, or
+     * null when there are none. Exactly a keyframe's values at its offset; held before the first and after
+     * the last; between two keyframes, the first one's easing gives the progress and every value moves by
+     * that progress. Rotation takes the shorter way round.
+     */
+    fun valuesAt(keyframes: List<Keyframe>, localUs: Long): KeyValues? {
+        if (keyframes.isEmpty()) return null
+        val first = keyframes.first()
+        if (localUs <= first.offsetUs) return first.values
+        val last = keyframes.last()
+        if (localUs >= last.offsetUs) return last.values
+        val i = keyframes.indexOfLast { it.offsetUs <= localUs }
+        val a = keyframes[i]
+        val b = keyframes[i + 1]
+        if (localUs == a.offsetUs) return a.values
+        val f = (localUs - a.offsetUs).toDouble() / (b.offsetUs - a.offsetUs)
+        return lerp(a.values, b.values, a.timing.progress(f))
+    }
+
+    /** Values [p] of the way from [a] to [b]. */
+    fun lerp(a: KeyValues, b: KeyValues, p: Double): KeyValues {
+        if (p <= 0.0) return a
+        if (p >= 1.0) return b
+        fun l(u: Double, v: Double) = u + (v - u) * p
+        return KeyValues(
+            x = l(a.x, b.x), y = l(a.y, b.y), scale = l(a.scale, b.scale), scaleX = l(a.scaleX, b.scaleX), scaleY = l(a.scaleY, b.scaleY),
+            rotation = ClipVisual.normalizedRotation(a.rotation + ClipVisual.normalizedRotation(b.rotation - a.rotation) * p),
+            opacity = l(a.opacity, b.opacity),
+            crop = CropRect(l(a.crop.left, b.crop.left), l(a.crop.top, b.crop.top), l(a.crop.right, b.crop.right), l(a.crop.bottom, b.crop.bottom)),
+        )
+    }
+
+    /**
+     * Cuts [keyframes] at [atUs] (time since the clip's start) into the part before and the part after, each
+     * with a keyframe exactly at the cut holding the values there, and the eased segment that crosses the cut
+     * split into two curves that together trace the same motion ([BezierCurve.part]). The second list's
+     * offsets are measured from the cut.
+     */
+    fun cut(keyframes: List<Keyframe>, atUs: Long): Pair<List<Keyframe>, List<Keyframe>> {
+        if (keyframes.isEmpty()) return emptyList<Keyframe>() to emptyList()
+        val values = valuesAt(keyframes, atUs)!!
+        val before = keyframes.filter { it.offsetUs < atUs }.toMutableList()
+        val after = keyframes.filter { it.offsetUs > atUs }.map { it.copy(offsetUs = it.offsetUs - atUs) }
+        val exact = keyframes.firstOrNull { it.offsetUs == atUs }
+        val i = before.lastIndex
+        // The cut keyframe of the second part carries on with the motion that was under way.
+        var boundaryAfter = exact?.copy(offsetUs = 0) ?: Keyframe(0, values)
+        if (exact == null && i >= 0 && after.isNotEmpty()) {
+            val a = before[i]
+            val nextOffset = after.first().offsetUs + atUs
+            val f = (atUs - a.offsetUs).toDouble() / (nextOffset - a.offsetUs)
+            val timing = a.timing
+            if (!timing.isLinear) {
+                before[i] = a.withCurve(timing.part(f, first = true))
+                boundaryAfter = boundaryAfter.withCurve(timing.part(f, first = false))
+            }
+        }
+        val boundaryBefore = (exact ?: Keyframe(atUs, values)).copy(offsetUs = atUs, easing = Easing.LINEAR, curve = null)
+        return (before + boundaryBefore) to (listOf(boundaryAfter) + after)
+    }
+
+    private fun Keyframe.withCurve(c: BezierCurve?): Keyframe =
+        if (c == null || c.isLinear) copy(easing = Easing.LINEAR, curve = null) else copy(easing = Easing.CUSTOM, curve = c)
+}

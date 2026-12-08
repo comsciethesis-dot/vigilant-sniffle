@@ -111,6 +111,9 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
             NumberField("X %", look.x * 100) { v.setTransform(x = it / 100) }
             NumberField("Y %", look.y * 100) { v.setTransform(y = it / 100) }
             NumberField("Scale %", look.scale * 100) { v.setTransform(scale = it / 100) }
+            // Stretch of the width and height on top of Scale (KF-03), animatable like the rest.
+            NumberField("Scale X %", look.scaleX * 100) { v.setTransform(scaleX = it / 100) }
+            NumberField("Scale Y %", look.scaleY * 100) { v.setTransform(scaleY = it / 100) }
             NumberField("Rotate °", look.rotation) { v.setTransform(rotation = it) }
             Tool(Icons.Outlined.Rotate90DegreesCw, "Rotate 90°", onClick = v::rotate90)
             Tool(Icons.Outlined.RestartAlt, "Reset", onClick = v::resetTransform)
@@ -134,7 +137,7 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
             Toggle(Icons.Outlined.Flip, "Vertical", clip.visual.flipV, v::flipVertical)
         }
         ClipLevel.OPACITY -> if (clip != null) {
-            LiveSlider("Opacity", clip.visual.opacity.toFloat(), 0f..1f, steps = 99, format = { "${(it * 100).roundToInt()}%" },
+            LiveSlider("Opacity", (v.lookOf(clip.id) ?: clip.visual).opacity.toFloat(), 0f..1f, steps = 99, format = { "${(it * 100).roundToInt()}%" },
                 onChange = { v.preview(clip.id, (v.lookOf(clip.id) ?: clip.visual).copy(opacity = it.toDouble())) },
                 onDone = { v.commitLive() })
         }

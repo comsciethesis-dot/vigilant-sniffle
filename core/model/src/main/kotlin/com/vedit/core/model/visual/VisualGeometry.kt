@@ -116,7 +116,7 @@ object VisualGeometry {
     /**
      * [pictureWidth]×[pictureHeight] is the upright picture (after the file's rotation). The cropped part is
      * fitted inside ([FitMode.FIT]) or made to fill ([FitMode.FILL]) the canvas, then scaled by
-     * [ClipVisual.scale], rotated by [ClipVisual.rotation] about its centre and centred at ([ClipVisual.x],
+     * [ClipVisual.scale] (and stretched by [ClipVisual.scaleX] and [ClipVisual.scaleY]), rotated by [ClipVisual.rotation] about its centre and centred at ([ClipVisual.x],
      * [ClipVisual.y]) from the canvas centre.
      */
     fun layer(pictureWidth: Int, pictureHeight: Int, canvasWidth: Int, canvasHeight: Int, v: ClipVisual): LayerGeometry {
@@ -129,8 +129,8 @@ object VisualGeometry {
         return LayerGeometry(
             centerX = canvasWidth / 2.0 + v.x * canvasWidth,
             centerY = canvasHeight / 2.0 + v.y * canvasHeight,
-            width = cw * base * v.scale,
-            height = ch * base * v.scale,
+            width = cw * base * v.scale * v.scaleX,
+            height = ch * base * v.scale * v.scaleY,
             rotation = v.rotation,
             crop = crop,
             flipH = v.flipH,
@@ -145,8 +145,8 @@ object VisualGeometry {
     fun box(width: Double, height: Double, canvasWidth: Int, canvasHeight: Int, v: ClipVisual): LayerGeometry = LayerGeometry(
         centerX = canvasWidth / 2.0 + v.x * canvasWidth,
         centerY = canvasHeight / 2.0 + v.y * canvasHeight,
-        width = width * v.scale,
-        height = height * v.scale,
+        width = width * v.scale * v.scaleX,
+        height = height * v.scale * v.scaleY,
         rotation = v.rotation,
         crop = CropRect.FULL,
         flipH = v.flipH,

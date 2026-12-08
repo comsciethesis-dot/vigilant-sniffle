@@ -36,7 +36,7 @@ class ManifestV3Test {
         }
         assertEquals(emptyList<String>(), TimelineValidator.problems(m.timeline, FrameMath(m.settings.frameRate)))
         // Everything v2 had is unchanged: removing the v3 fields from the re-encoded JSON gives the v2 JSON back.
-        val v3Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
+        val v3Json = stripV6(ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject)
         assertEquals(stripV3(v2Json), stripV3(v3Json) - "schemaVersion" + ("schemaVersion" to JsonPrimitive(2)))
         // The migration writes the defaults explicitly, exactly as the encoder writes them (after the v4 step).
         val migrated = Migrations.v3ToV4(Migrations.v2ToV3(v2Json))

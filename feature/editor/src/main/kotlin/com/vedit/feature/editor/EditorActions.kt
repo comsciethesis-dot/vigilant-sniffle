@@ -32,18 +32,18 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
 
     // ---- Selection (TL-16) -------------------------------------------------------------------
 
-    fun select(clipId: String) = vm.updateView { it.copy(selection = setOf(clipId), selectedMarkerId = null, clipLevel = it.clipLevel.takeIf { _ -> clipId in it.selection }) }
+    fun select(clipId: String) = vm.updateView { it.copy(selection = setOf(clipId), selectedMarkerId = null, clipLevel = it.clipLevel.takeIf { _ -> clipId in it.selection }, selectedKeyframe = null, curveEditor = false) }
 
     /** Long-press: add a clip to the selection or take it out. */
     fun toggle(clipId: String) = vm.updateView {
-        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null)
+        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false)
     }
 
-    fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null) }
+    fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false) }
 
     fun selectMarker(markerId: String) {
         val marker = timeline?.markers?.firstOrNull { it.id == markerId } ?: return
-        vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = markerId, playheadUs = marker.timeUs) }
+        vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = markerId, playheadUs = marker.timeUs, selectedKeyframe = null, curveEditor = false) }
     }
 
     // ---- Clips -------------------------------------------------------------------------------

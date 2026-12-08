@@ -37,10 +37,10 @@ class ManifestV4Test {
         assertEquals(BlendMode.SCREEN, m.timeline.allClips().first { it.second.kind.name == "VIDEO" }.second.visual.blend)
         assertEquals(emptyList<String>(), TimelineValidator.problems(m.timeline, FrameMath(m.settings.frameRate)))
         // Removing the v4 fields from the re-encoded JSON gives the v3 JSON back (v5 adds nothing without text).
-        val current = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
+        val current = stripV6(ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject)
         assertEquals(v3Json, stripV4(current) + ("schemaVersion" to JsonPrimitive(3)))
         // The migration (and the v4 → v5 step after it) writes exactly what the current encoder writes.
-        assertEquals(current, Migrations.v4ToV5(Migrations.v3ToV4(v3Json)))
+        assertEquals(current, stripV6(Migrations.v5ToV6(Migrations.v4ToV5(Migrations.v3ToV4(v3Json)))))
     }
 
     @Test fun stepIsOneVersionAndRefusesAV3FileWithText() {

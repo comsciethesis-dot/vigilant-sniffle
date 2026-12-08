@@ -84,14 +84,16 @@ object TrimEdits {
         val end = fm.endFrame(c)
         return when {
             edge == ClipEdge.TAIL -> c.copy(endUs = fm.timeOf(end + delta))
-            // Ripple head trim: the clip keeps its position; its content and length change.
-            ripple -> c.copy(
-                endUs = fm.timeOf(end - delta),
-                sourceInUs = fm.advanceSource(c, delta),
+            // Ripple head trim: the clip keeps its position; its content and length change. Keyframes stay with
+            // the content (KF-06), so they move earlier by the frames trimmed off; ones that leave the visible
+            // range are kept.
+            ripple -> fm.keyframesShifted(
+                c.copy(endUs = fm.timeOf(end - delta), sourceInUs = fm.advanceSource(c, delta)),
+                fm.timeOf(start + delta) - c.startUs,
             )
-            else -> c.copy(
-                startUs = fm.timeOf(start + delta),
-                sourceInUs = fm.advanceSource(c, delta),
+            else -> fm.keyframesShifted(
+                c.copy(startUs = fm.timeOf(start + delta), sourceInUs = fm.advanceSource(c, delta)),
+                fm.timeOf(start + delta) - c.startUs,
             )
         }
     }

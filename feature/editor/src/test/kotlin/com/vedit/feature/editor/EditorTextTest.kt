@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
@@ -126,18 +127,30 @@ class EditorTextTest {
         assertEquals("Text", textClip().text)
     }
 
-    @Test fun textClipToolsOpenTheSheetAtTheirTab() {
+    @Test fun textClipToolsOpenTheSheetAndStyleReopensTheLastTab() {
         vm.setPlayhead(2_000_000); compose.waitForIdle()
         tool("Text"); done()
         val clipTools = tools()
         assertEquals(TOOLBAR_BACK, clipTools.first())
-        for (t in listOf("Edit text", "Font", "Style", "Presets", "Transform", "Layer", "Opacity", "Blend", "Split", "Delete")) assertTrue("$t in $clipTools", t in clipTools)
-        for (t in listOf("Crop", "Flip", "Canvas", "Replace", "Speed", "Alignment")) assertTrue("no $t for text", t !in clipTools)
-        for ((tool, tab) in listOf("Font" to TextTab.FONTS, "Style" to TextTab.STYLES, "Presets" to TextTab.PRESETS)) {
-            tool(tool)
+        for (t in listOf("Edit text", "Style", "Presets", "Transform", "Layer", "Opacity", "Blend", "Split", "Delete")) assertTrue("$t in $clipTools", t in clipTools)
+        // M3 Part C (owner request): no separate Font button; the sheet's Fonts tab replaces it.
+        for (t in listOf("Font", "Crop", "Flip", "Canvas", "Replace", "Speed", "Alignment")) assertTrue("no $t for text", t !in clipTools)
+        // Presets opens its tab; Style then reopens the tab used last, whichever it was.
+        for ((open, inSheet, expected) in listOf(
+            Triple("Presets", null, TextTab.PRESETS),
+            Triple("Style", null, TextTab.PRESETS),
+            Triple("Style", "Fonts", TextTab.FONTS),
+            Triple("Style", null, TextTab.FONTS),
+            Triple("Style", "Styles", TextTab.STYLES),
+            Triple("Style", null, TextTab.STYLES),
+        )) {
+            tool(open)
             assertEquals(ClipLevel.TEXT_EDIT, vm.view.value.clipLevel)
-            assertEquals(tab, vm.view.value.textTab)
             assertTrue("the sheet replaces the toolbar", compose.onAllNodes(hasTestTag(BOTTOM_TOOLBAR_TAG)).fetchSemanticsNodes().isEmpty())
+            if (inSheet != null) {
+                compose.onAllNodes(hasText(inSheet) and hasClickAction() and !hasSetTextAction())[0].performClick(); compose.waitForIdle()
+            }
+            assertEquals("$open then $inSheet", expected, vm.view.value.textTab)
             done()
             assertEquals(clipTools, tools())
         }
@@ -236,7 +249,8 @@ class EditorTextTest {
         assertEquals("MyFont", font.name)
         waitFor { textClip().textStyle?.fontId == font.id }
         assertNotNull(vm.text.renderer.fonts.fileOf(font.id))
-        tool("Font")
+        tool("Style")
+        compose.onAllNodes(hasText("Fonts") and hasClickAction() and !hasSetTextAction())[0].performClick(); compose.waitForIdle()
         compose.onNodeWithContentDescription("Fonts Imported").performClick(); compose.waitForIdle()
         compose.onNodeWithContentDescription("Font MyFont").assertExistsCompat()
         compose.onAllNodesWithContentDescription("Font Lato").assertCountEquals(0)

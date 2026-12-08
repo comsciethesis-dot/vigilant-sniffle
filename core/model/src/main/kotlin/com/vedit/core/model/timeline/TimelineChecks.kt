@@ -34,6 +34,9 @@ object TimelineValidator {
                 if (c.kind == ClipKind.TEXT && c.textStyle == null) add("${c.id} is a text clip without a style")
                 if (c.isText && c.sourceInUs != 0L) add("${c.id} is text with a source offset")
                 if (c.sourceInUs < 0) add("${c.id} starts before its source")
+                if (c.keyframes.zipWithNext().any { (a, b) -> a.offsetUs >= b.offsetUs }) add("${c.id} has keyframes out of order or on one frame")
+                if (c.keyframes.any { !fm.isBoundary(c.startUs + it.offsetUs) }) add("${c.id} has a keyframe off the frame grid")
+                if (c.keyframes.isNotEmpty() && !(c.kind.trackKind == TrackKind.VIDEO || c.kind == ClipKind.TEXT)) add("${c.id} has keyframes but no picture to animate")
                 val limit = fm.maxFramesFrom(c)
                 if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")
             }
@@ -64,7 +67,7 @@ object Conform {
                 if (end <= start) {
                     return rejected("A clip on \"${track.name}\" is shorter than one frame at ${to.rate.label} fps, so the frame rate cannot be changed. Lengthen or delete that clip first.")
                 }
-                c.copy(startUs = to.timeOf(start), endUs = to.timeOf(end))
+                to.canonicalKeyframes(c.copy(startUs = to.timeOf(start), endUs = to.timeOf(end)))
             })
         }
         val markers = t.markers.map { it.copy(timeUs = to.snap(it.timeUs)) }.distinctBy { it.timeUs }

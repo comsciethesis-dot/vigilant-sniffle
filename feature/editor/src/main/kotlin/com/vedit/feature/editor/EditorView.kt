@@ -39,4 +39,11 @@ data class EditorView(
     val styleTab: StyleTab = StyleTab.TEXT,
     /** The text sheet was opened to type: its field takes the focus and the keyboard comes up. */
     val textKeyboard: Boolean = false,
+    /** The keyframe diamond tapped on the timeline (KF-06): the toolbar shows its easing and tools. */
+    val selectedKeyframe: KeyframeRef? = null,
+    /** The curve editor (KF-07) is open in place of the toolbar for [selectedKeyframe]. */
+    val curveEditor: Boolean = false,
 )
+
+/** One keyframe: its clip and its offset from the clip's start. */
+data class KeyframeRef(val clipId: String, val offsetUs: Long)

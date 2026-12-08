@@ -62,6 +62,7 @@ sealed interface Hit {
     data class OnMarker(val markerId: String) : Hit
     data object OnRuler : Hit
     data class OnClip(val trackId: String, val clipId: String, val zone: ClipZone) : Hit
+    data class OnKeyframe(val trackId: String, val clipId: String, val offsetUs: Long) : Hit
     data class OnTrack(val trackId: String) : Hit
     data object Nothing : Hit
 }
@@ -70,7 +71,8 @@ sealed interface Hit {
  * Hit testing in screen coordinates. The ruler is the top [rulerHeight] pixels and does not scroll
  * vertically; the track area below it is scrolled by [scrollY]. Trim handles belong only to clips in
  * [selection]; they reach [handleWidth] into the clip and half that outside it, so short clips stay
- * trimmable.
+ * trimmable. Keyframe diamonds of selected clips sit in the lower half of the row and win over handles
+ * there (KF-06); the upper half keeps the handles.
  */
 class TimelineHitTester(
     private val timeline: Timeline,
@@ -80,6 +82,7 @@ class TimelineHitTester(
     private val scrollY: Float,
     private val handleWidth: Float,
     private val markerSlop: Float,
+    private val keyframeSlop: Float = 0f,
 ) {
     fun hit(x: Float, y: Float, selection: Set<String>): Hit {
         if (y < rulerHeight) {
@@ -89,6 +92,8 @@ class TimelineHitTester(
         }
         val row = rows.rowAt(y - rulerHeight + scrollY) ?: return Hit.Nothing
         val track = timeline.track(row.trackId) ?: return Hit.Nothing
+        val inRow = y - rulerHeight + scrollY - row.top
+        if (inRow >= row.height / 2) keyframeAt(track.clips.filter { it.id in selection }, x)?.let { (c, k) -> return Hit.OnKeyframe(track.id, c, k) }
         // Handles of selected clips first, so a handle just outside a clip still wins.
         for (c in track.clips) {
             if (c.id !in selection) continue
@@ -98,6 +103,12 @@ class TimelineHitTester(
             ?: return Hit.OnTrack(track.id)
         return Hit.OnClip(track.id, clip.id, zoneOf(clip, x, withHandles = clip.id in selection) ?: ClipZone.BODY)
     }
+
+    private fun keyframeAt(clips: List<Clip>, x: Float): Pair<String, Long>? = clips
+        .flatMap { c -> c.keyframes.map { Triple(c.id, it.offsetUs, kotlin.math.abs(axis.x(c.startUs + it.offsetUs) - x)) } }
+        .filter { it.third <= keyframeSlop }
+        .minByOrNull { it.third }
+        ?.let { it.first to it.second }
 
     private fun zoneOf(c: Clip, x: Float, withHandles: Boolean): ClipZone? {
         val left = axis.x(c.startUs)

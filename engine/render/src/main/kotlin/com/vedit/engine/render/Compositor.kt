@@ -200,7 +200,7 @@ class Compositor(
             return LayerSource(programFor(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange)
         }
         // Photos are decoded upright, at most at the size they can be shown on this canvas.
-        val zoom = maxOf(1.0, layer.visual.scale)
+        val zoom = maxOf(1.0, layer.visual.scale * maxOf(layer.visual.scaleX, layer.visual.scaleY))
         val maxW = maxOf(1, (p.canvas.width * scale * zoom).toInt()).coerceAtMost(p.canvas.width * 2)
         val maxH = maxOf(1, (p.canvas.height * scale * zoom).toInt()).coerceAtMost(p.canvas.height * 2)
         val tex = photos.get(layer.media.id, Uri.parse(layer.media.uri), maxW, maxH, egl.maxTextureSize)
@@ -245,7 +245,7 @@ class Compositor(
         val k = TextRenderer.canvasScale(canvas.width, canvas.height)
         val v = layer.visual
         val g = VisualGeometry.box(block.width * k, block.height * k, canvas.width, canvas.height, v)
-        val shown = (k * scale * v.scale).toFloat()
+        val shown = (k * scale * v.scale * maxOf(v.scaleX, v.scaleY)).toFloat()
         val tex = texts.get(spec, TextRenderer.rasterScale(shown, block.width, block.height))
         val texMatrix = TexCoords.multiply(TexCoords.photo(), g.pictureMatrix())
         val opacity = v.opacity.toFloat()

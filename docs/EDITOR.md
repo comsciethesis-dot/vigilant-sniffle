@@ -45,7 +45,7 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 - **Playhead:** the red line stays in the middle. Drag the timeline left or right to move through time; it settles on the start of a frame. Tap the ruler to jump there.
 - **Zoom:** pinch.
 - **Scroll tracks:** drag up or down.
-- **Select:** tap a clip. Long-press adds or removes clips from the selection. Tap empty space to clear it.
+- **Select:** tap a clip. A long-press released without moving adds the clip to the selection or takes it out. Tap empty space to clear it.
   - A video and its sound are **linked**: selecting, moving, trimming, splitting or deleting one does the same to the other. The linked partner shows a dashed outline.
 - **Move:** drag a *selected* clip. Dragging an unselected clip scrolls instead, so clips don't move by accident.
   - Drop on another track of the same kind to change tracks.
@@ -56,6 +56,13 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
   - Trimming and **Ripple delete** move the later clips on the same tracks, so gaps stay the same.
   - Clips linked to those later clips move with them.
   - If keeping them together would overlap another clip, the edit is refused and the message says why.
+
+- **Drag and drop:** long-press a clip and drag. It lifts and follows your finger; you feel a light tick each time its drop place changes, and the timeline scrolls by itself near the edges.
+  - Up or down: the rows slide apart to open a gap. Drop in the gap (the top or bottom quarter of a row) to put the clip on a new layer there; the layer numbers update. Picture clips can't go below the main track.
+  - Onto another row with free space at that time: the clip moves there.
+  - Sideways on the main track (the lowest video track): the other clips slide aside and the clip is inserted where you drop it, with no overlaps and no holes.
+  - On overlay and text rows it moves freely in time, with snapping.
+  - Its linked sound moves with it. Dropping it back where it was cancels. A drop is one undo step.
 
 ## Tracks
 
@@ -161,13 +168,27 @@ The sheet replaces the timeline and toolbar; the preview stays above it with the
   Sliders preview live; letting go is one undo step.
 - **Presets**: built-in looks (they keep the size and alignment), **Save current style** (kept in the app for all projects), and your saved styles with a ✕ to delete.
 
-With a text clip selected the toolbar has **Edit text**, **Font**, **Style**, **Presets** (each opens the sheet at that tab), then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
+With a text clip selected the toolbar has **Edit text**, **Style** (opens the sheet on the tab you used last, Fonts included), **Presets**, then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
 
 Trim and move text clips on the timeline like any clip. Emoji work.
 
 **Subtitles** (main toolbar) opens: **Import SRT**, **Add cue**, and **Export** for each subtitle track.
 
 - Import reads UTF-8 SRT files (with or without BOM, Windows or Unix line ends, multi-line cues). If any entry is malformed, nothing is imported and each problem is listed with its line number. Overlapping cues go onto a second track, never dropped or moved.
-- Select a cue to get **Edit text**, **Font**, **Track style**, **Presets** (the text sheet), **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
+- Select a cue to get **Edit text**, **Track style**, **Presets** (the text sheet), **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
 
 Text is drawn by the same renderer for the preview and the export, at the export's own resolution, so it stays sharp.
+
+## Keyframes (Milestone 3 Part C)
+
+Videos, photos and text can be animated: position, scale (and the X/Y stretch in Transform), rotation, opacity and crop.
+
+- Select a clip. The **diamond** in the control row adds a keyframe of the clip's current look at the playhead. On a keyframe the diamond is filled; tap it to remove that keyframe.
+- Once a clip has keyframes, any change to it at the playhead (drag, pinch or twist on the preview, sliders, number fields, crop) adds or updates a keyframe there. With the playhead off the clip, a change is refused with a message.
+- On the timeline, an animated clip shows small diamonds along its lower edge. With the clip selected:
+  - tap a diamond to jump the playhead to it; the toolbar then shows **Linear**, **Ease in**, **Ease out**, **Ease in-out**, **Custom curve**, **Delete keyframe** and the copy tools; the easing applies from that keyframe to the next;
+  - drag a diamond to move it along the clip; it snaps to frames.
+- **Custom curve** opens the curve editor in place of the toolbar: drag the two control points, or pick a preset; ✓ closes it. The curve stays inside the square, so the motion never overshoots.
+- **Copy keyframes** and **Paste keyframes** copy a clip's whole animation to another clip, at the same times from its start.
+- Keyframes stay with the clip: moving keeps the animation, trimming keeps hidden keyframes, splitting keeps the motion smooth across the cut, and a speed change stretches it.
+- The preview and the export draw keyframes with the same code, so they match.

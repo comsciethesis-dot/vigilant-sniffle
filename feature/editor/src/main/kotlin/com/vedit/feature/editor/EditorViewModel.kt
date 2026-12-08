@@ -24,8 +24,6 @@ import com.vedit.core.model.visual.ClipVisual
 import com.vedit.engine.media.timeline.TimelineAssetCache
 import com.vedit.engine.render.PreviewStatus
 import com.vedit.engine.render.plan.FramePlanner
-import com.vedit.feature.editor.timeline.ActiveDrag
-import com.vedit.feature.editor.timeline.DragEdits
 import com.vedit.feature.editor.timeline.Zoom
 import com.vedit.feature.media.ImportFailure
 import com.vedit.feature.media.ImportProgress
@@ -103,6 +101,7 @@ class EditorViewModel @Inject constructor(
     internal val layers = PreviewLayers(this)
     /** Text clips and subtitles (TXT-01..TXT-11). */
     internal val text = TextActions(this)
+    internal val keyframes = KeyframeActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
@@ -111,7 +110,7 @@ class EditorViewModel @Inject constructor(
      * A clip's look while a gesture or slider is still moving (clip id → look). The preview draws it
      * straight away; it becomes one undoable edit when the finger lifts ([VisualActions.commitLive]).
      */
-    internal val live = MutableStateFlow<Pair<String, ClipVisual>?>(null)
+    internal val live = MutableStateFlow<LiveVisual?>(null)
     private val playback = PlaybackController(context, viewModelScope)
     /** MP4 export of this project (EXP-01..EXP-05). */
     val export = ExportController(context, viewModelScope, playback)
@@ -267,14 +266,6 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    /** Applies a finished move or trim: the same pure edit that was previewed while dragging. */
-    fun commitDrag(drag: ActiveDrag) = edit { t, fm ->
-        when (drag) {
-            is ActiveDrag.Move -> DragEdits.move(t, fm, drag.selection, drag.anchorId, drag.deltaUs, drag.targetTrackId, drag.snap).result
-            is ActiveDrag.Trim -> DragEdits.trim(t, fm, drag.clipId, drag.edge, drag.deltaUs, drag.ripple, drag.snap).result
-        }
-    }
-
     fun undo() { if (session?.undo() == true) prune() }
     fun redo() { if (session?.redo() == true) prune() }
 
@@ -288,6 +279,8 @@ class EditorViewModel @Inject constructor(
             v.copy(
                 selection = v.selection.filterTo(mutableSetOf()) { t.clip(it) != null },
                 selectedMarkerId = v.selectedMarkerId?.takeIf { id -> t.markers.any { it.id == id } },
+                selectedKeyframe = v.selectedKeyframe?.takeIf { k -> k.clipId in v.selection && t.clip(k.clipId)?.keyframes?.any { it.offsetUs == k.offsetUs } == true },
+                curveEditor = v.curveEditor && v.selectedKeyframe != null,
                 playheadUs = PlayheadLimit.clamp(v.playheadUs, t),
             )
         }

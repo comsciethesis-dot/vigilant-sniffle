@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +35,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.MediaType
+import com.vedit.core.model.timeline.DropTarget
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.KeyframeEdits
+import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.ui.ThumbnailMemoryCache
 import com.vedit.engine.media.timeline.AssetState
 import com.vedit.feature.editor.EditorViewModel
@@ -83,15 +87,18 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     val drag by dragState
 
     val rulerPx = with(density) { RULER_HEIGHT.toPx() }
-    val shown = (drag?.outcome?.result as? EditResult.Applied)?.timeline ?: manifest.timeline
+    // Read straight from the session: a drop is committed just before its preview is cleared, and the
+    // timeline must go from the preview to the result without showing the old one for a frame.
+    val base = session.manifest.value.timeline
+    val shown = (drag?.outcome?.result as? EditResult.Applied)?.timeline ?: base
     val rows = remember(shown.tracks, dp) { TrackRows(shown, VIDEO_ROW_HEIGHT.value * dp, AUDIO_ROW_HEIGHT.value * dp) }
     val maxScroll = (rows.contentHeight - (heightPx - rulerPx)).coerceAtLeast(0f)
     if (scrollY > maxScroll) scrollY = maxScroll
     val axis = TimeAxis(view.playheadUs, view.dpPerSecond * dp, widthPx / 2f)
 
     val env = rememberUpdatedState(
-        GestureEnv(manifest.timeline, fm, axis, TrackRows(manifest.timeline, VIDEO_ROW_HEIGHT.value * dp, AUDIO_ROW_HEIGHT.value * dp),
-            rulerPx, scrollY, maxScroll, view.selection, view.snapping, view.ripple, view.dpPerSecond, dp),
+        GestureEnv(base, fm, axis, TrackRows(base, VIDEO_ROW_HEIGHT.value * dp, AUDIO_ROW_HEIGHT.value * dp),
+            rulerPx, scrollY, maxScroll, view.selection, view.snapping, view.ripple, view.dpPerSecond, dp, widthPx, heightPx),
     )
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -102,29 +109,48 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
             override fun toggleClip(clipId: String) = vm.actions.toggle(clipId)
             override fun tapEmpty() = vm.actions.clearSelection()
             override fun tapMarker(markerId: String) = vm.actions.selectMarker(markerId)
+            override fun tapKeyframe(clipId: String, offsetUs: Long) = vm.keyframes.select(clipId, offsetUs)
             override fun tapRuler(timeUs: Long) { vm.setPlayhead(timeUs); vm.settlePlayhead() }
             override fun scrub(playheadUs: Long) = vm.setPlayhead(playheadUs)
             override fun settle() = vm.settlePlayhead()
             override fun zoom(dpPerSecond: Double) = vm.setZoom(dpPerSecond)
             override fun scrollTo(scrollY: Float) { scrollState.floatValue = scrollY }
             override fun preview(drag: ActiveDrag?) { dragState.value = drag }
-            override fun commit(drag: ActiveDrag) { vm.commitDrag(drag) }
+            override fun commit(drag: ActiveDrag) {
+                if (drag is ActiveDrag.Keyframe) vm.keyframes.move(drag.clipId, drag.offsetUs, drag.toUs) else vm.commitDrag(drag)
+            }
             override fun longPressFeedback() = haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            override fun dropTick() = haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
 
     val colors = timelineColors()
     val text = rememberTextMeasurer(cacheSize = 64)
-    val ghost = (drag as? ActiveDrag.Move)?.takeIf { it.outcome.result is EditResult.Rejected }?.let { d ->
-        manifest.timeline.clip(d.anchorId)?.let { c ->
-            Ghost(d.targetTrackId ?: manifest.timeline.trackOf(c.id)!!.id, (c.startUs + d.deltaUs).coerceAtLeast(0), (c.startUs + d.deltaUs).coerceAtLeast(0) + c.durationUs)
-        }
+    val ghost = ghostOf(drag, base)
+    val linked = remember(base, view.selection) { base.withLinked(view.selection) - view.selection }
+    val lift = drag as? ActiveDrag.Lift
+    val lifted = lift?.let { l ->
+        val c = base.clip(l.clipId)
+        val tr = base.track(l.trackId)
+        if (c == null || tr == null) null else LiftedClip(c, tr, l.fingerX - l.grabX, l.fingerY - rulerPx + scrollY - l.grabY)
     }
-    val linked = remember(manifest.timeline, view.selection) { manifest.timeline.withLinked(view.selection) - view.selection }
+    val keyframe = (drag as? ActiveDrag.Keyframe)?.let { d ->
+        base.clip(d.clipId)?.let { c -> d.clipId to (if (d.outcome.result is EditResult.Applied) KeyframeEdits.targetOffset(fm, c, d.toUs) else d.offsetUs) }
+    } ?: view.selectedKeyframe?.let { it.clipId to it.offsetUs }
+    // Rows and clips slide to their new places while a clip is lifted, and back when the drop is cancelled.
+    val rowSlides = remember { Slides(scope) }
+    val clipSlides = remember { Slides(scope) }
+    val wasLifting = remember { BooleanArray(1) }
+    SideEffect {
+        val animate = lift != null || wasLifting[0]
+        wasLifting[0] = lift != null
+        rowSlides.update(rows.rows.associate { it.trackId to it.top.toDouble() }, animate)
+        clipSlides.update(shown.allClips().associate { (_, c) -> c.id to c.startUs.toDouble() }, animate)
+    }
     val description = "Timeline, ${manifest.timeline.clipCount} clips on ${manifest.timeline.tracks.size} tracks. Playhead at ${fm.timecode(view.playheadUs)}."
 
     Row(modifier) {
-        TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight())
+        TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight(), rowShift = rowSlides::offset)
         Canvas(
             // Clipped: markers, labels and clips past the left edge must not draw over the track headers.
             Modifier.weight(1f).fillMaxHeight().clipToBounds()
@@ -137,9 +163,27 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
                 TimelineScene(
                     shown, fm, axis, rows, rulerPx, scrollY, view.selection, linked, view.selectedMarkerId, media, missing.keys,
                     waveforms, strips, photos, ghost, drag?.outcome?.snappedTo?.timeUs, colors, text, dp,
+                    keyframe, lifted, rowSlides::offset, clipSlides::offset,
                 ),
             )
         }
+    }
+}
+
+/** A refused move or drop, outlined in red where the owner tried to put the clip. */
+private fun ghostOf(drag: ActiveDrag?, t: Timeline): Ghost? {
+    if (drag == null || drag.outcome.result !is EditResult.Rejected) return null
+    return when (drag) {
+        is ActiveDrag.Move -> t.clip(drag.anchorId)?.let { c ->
+            val start = (c.startUs + drag.deltaUs).coerceAtLeast(0)
+            Ghost(drag.targetTrackId ?: t.trackOf(c.id)!!.id, start, start + c.durationUs)
+        }
+        is ActiveDrag.Lift -> {
+            val p = drag.plan ?: return null
+            val c = t.clip(drag.clipId) ?: return null
+            Ghost((p.target as? DropTarget.Row)?.trackId ?: return null, p.startUs, p.startUs + c.durationUs)
+        }
+        is ActiveDrag.Trim, is ActiveDrag.Keyframe -> null
     }
 }
 
