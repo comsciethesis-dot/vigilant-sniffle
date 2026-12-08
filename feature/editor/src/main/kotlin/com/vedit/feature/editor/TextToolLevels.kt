@@ -2,6 +2,7 @@ package com.vedit.feature.editor
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
@@ -37,6 +38,7 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
     Tool(Icons.Outlined.Edit, "Edit text") { t.openSheet(keyboard = true) }
     // Style reopens the sheet on the tab used last (Fonts, Styles or Presets); the Fonts tab replaced the Font button.
     Tool(Icons.Outlined.Palette, if (clip.kind == ClipKind.SUBTITLE) "Track style" else "Style") { t.openSheet() }
+    Tool(Icons.Outlined.Animation, if (clip.kind == ClipKind.SUBTITLE) "Track animation" else "Animation") { t.openSheet(TextTab.ANIMATIONS) }
     Tool(Icons.Outlined.AutoAwesome, "Presets") { t.openSheet(TextTab.PRESETS) }
     if (clip.kind == ClipKind.TEXT) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }

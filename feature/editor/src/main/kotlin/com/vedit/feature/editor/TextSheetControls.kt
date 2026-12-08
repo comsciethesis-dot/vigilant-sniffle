@@ -130,7 +130,7 @@ internal fun Palette(vm: EditorViewModel, style: TextStyle, title: String, get: 
 }
 
 @Composable
-private fun ColourDot(description: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+internal fun ColourDot(description: String, color: Color, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(TOUCH).clickable(onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description; if (selected) stateDescription = "selected" },

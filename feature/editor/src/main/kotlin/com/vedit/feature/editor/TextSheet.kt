@@ -52,7 +52,7 @@ import com.vedit.core.model.timeline.Clip
 import kotlin.math.abs
 
 /** The text sheet's tabs (M3 Part B2). */
-enum class TextTab(val label: String) { FONTS("Fonts"), STYLES("Styles"), PRESETS("Presets") }
+enum class TextTab(val label: String) { FONTS("Fonts"), STYLES("Styles"), ANIMATIONS("Animations"), PRESETS("Presets") }
 
 /** The Styles tab's sub-tabs, each with its controls stacked vertically. */
 enum class StyleTab(val label: String) {
@@ -138,6 +138,7 @@ internal fun TextSheet(
                 if (style != null) when (view.textTab) {
                     TextTab.FONTS -> FontsTab(vm, style, onImportFont)
                     TextTab.STYLES -> StylesTab(vm, view, style)
+                    TextTab.ANIMATIONS -> AnimationsTab(vm)
                     TextTab.PRESETS -> PresetsTab(vm)
                 }
             }

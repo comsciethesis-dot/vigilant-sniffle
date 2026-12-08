@@ -183,17 +183,39 @@ The sheet replaces the timeline and toolbar; the preview stays above it with the
   - **Case**: As typed, UPPER, lower, Title (the text you typed is kept)
   Sliders preview live; letting go is one undo step.
 - **Presets**: built-in looks (they keep the size and alignment), **Save current style** (kept in the app for all projects), and your saved styles with a ✕ to delete.
+- **Animations** (next to Styles): see "Text animations" below.
 
-With a text clip selected the toolbar has **Edit text**, **Style** (opens the sheet on the tab you used last, Fonts included), **Presets**, then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
+With a text clip selected the toolbar has **Edit text**, **Style** (opens the sheet on the tab you used last, Fonts included), **Animation**, **Presets**, then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
 
 Trim and move text clips on the timeline like any clip. Emoji work.
 
 **Subtitles** (main toolbar) opens: **Import SRT**, **Add cue**, and **Export** for each subtitle track.
 
 - Import reads UTF-8 SRT files (with or without BOM, Windows or Unix line ends, multi-line cues). If any entry is malformed, nothing is imported and each problem is listed with its line number. Overlapping cues go onto a second track, never dropped or moved.
-- Select a cue to get **Edit text**, **Track style**, **Presets** (the text sheet), **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
+- Select a cue to get **Edit text**, **Track style**, **Track animation**, **Presets** (the text sheet), **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
 
 Text is drawn by the same renderer for the preview and the export, at the export's own resolution, so it stays sharp.
+
+### Text animations (Milestone 3 Part D)
+
+**Animation** on a text clip's toolbar (or the **Animations** tab of the text sheet) opens the animations. 148 presets, all free; docs/TEXT_ANIMATIONS.md describes each one.
+
+- Top row: **search** (finds names in all four tabs), **bookmarks** (your bookmarked animations, kept in the app for all projects), then the tabs **In**, **Out**, **Loop** and **Captions**.
+- The grid shows 4 tiles per row, **None** first. Each tile shows "ABC123" moving with its animation. The chosen tile has a white outline. **Tap** a tile to apply it: it plays once on your text in the preview, then the playhead returns. **None** removes that tab's animation. **Press and hold** a tile to bookmark it (or remove the bookmark).
+- **Duration bar** (In, Out and Captions tabs): the whole text's length. The **teal** part from the left is the In and the **red** part from the right is the Out; drag the end of either. The length shows while you drag. Each is 0.5 s at first, at least 0.1 s, and In plus Out never exceed the text.
+- **Loop** tab: a **speed** slider from Slow (0.5×) to Fast (2×) replaces the bar.
+- **Captions** tab: Highlight Box, Simple Karaoke and Word Highlight add a **Highlight colour** row.
+- Every change is one undo step. Animations play on top of keyframes and never change them.
+
+How they combine (one of each can be on at once):
+- **In** plays from the start for its length, **Out** ends at the end, **Loop** runs over the whole text, **Captions** spread the words over the whole text.
+- Movements add up: letter, then word, line and the whole text; within each, Captions, then In, Loop and Out. Opacity and brightness multiply, so a letter shows only where every animation shows it. The strongest blur wins; wipes cut each other down; the highlight colour comes only from Captions.
+- If In plus Out would be longer than the text (for example after trimming), both are shortened in proportion.
+- **Split:** the first part keeps the In, the second the Out; both keep Loop and Captions. **Duplicate** copies everything.
+- **Subtitles:** the animation is set for the whole track (**Track animation**) and plays on every cue, each over its own length.
+- **Background box** in letter, word or line animations: the box is drawn once behind the whole text. It fades in over the In and out over the Out and follows only whole-text movement, so the letters move inside a steady box.
+- **Captions timing:** each word gets a share of the text's length in proportion to its letters. Milestone 7's speech recognition will be able to supply real word timings.
+- Random-looking animations (Random, Shuffle, Rain Down, Jitter…) use a fixed pattern per clip, so the preview and the export always match. **Flash**, **Blink** and **Strobe** never go above 3 flashes per second, at any speed.
 
 ## Keyframes (Milestone 3 Part C)
 

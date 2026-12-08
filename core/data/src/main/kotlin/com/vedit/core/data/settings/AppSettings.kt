@@ -20,6 +20,8 @@ data class AppSettings(
     val projectSort: ProjectSort = ProjectSort.LAST_OPENED,
     /** Export sheet defaults (SET-06). */
     val exportDefaults: ExportDefaults = ExportDefaults(),
+    /** Text animation presets the owner bookmarked (TXT-07), by id, in the order they were added. */
+    val animationBookmarks: List<String> = emptyList(),
 ) {
     /**
      * Where a new project starts before its media decides its size class and frame rate ([AutoFormat]):
