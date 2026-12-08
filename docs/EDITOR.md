@@ -102,7 +102,7 @@ Defaults for all of these are in Settings › Export defaults.
 
 ## Offline files
 
-If a file used in the project is renamed, moved or deleted (or its access is lost), its clip shows **Offline** on the timeline and the preview says "This file was renamed, moved or deleted. Tap to relink." Tap it, pick the file again, and VEDIT Studio checks it is the same file (it warns if not, and you can still use it). The check runs again every time you come back to the app.
+If a file used in the project is renamed, moved or deleted (or its access is lost), its clip shows **Offline** on the timeline and a slim banner at the top of the preview names the file. Tap **Relink** on the banner, pick the file again, and VEDIT Studio checks it is the same file (it warns if not, and you can still use it). The check runs again every time you come back to the app.
 
 ## Look, overlays and speed (Milestone 3 Part A)
 
@@ -110,9 +110,9 @@ If a file used in the project is renamed, moved or deleted (or its access is los
 
 ### On the preview
 
-With one video or photo clip selected and the playhead on it, the preview shows its box.
+**Tap** a clip on the preview to select it: the topmost one under your finger, text included. Tap empty canvas to deselect. With one video, photo or text clip selected and the playhead on it, the preview shows its box.
 
-- **Drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate.
+- **Drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate. Pinch and twist pivot around the point between your fingers.
 - Pink guide lines appear and the phone ticks when the clip's centre or edges reach the canvas edges or centre lines, or the rotation reaches 0°, 90°, 180° or 270°.
 - Each gesture is one undo step.
 
@@ -135,3 +135,27 @@ Select a video or photo clip. Each of these opens its own row in the toolbar. **
 **Edit options › Safe area** shows action-safe (93%) and title-safe (90%) frames and a centre cross over the canvas. Guides are never exported.
 
 Everything above is drawn by the same renderer for the preview and the export.
+
+## Text and subtitles (Milestone 3 Part B)
+
+**Text** (main toolbar) adds "Text" at the playhead for 3 seconds, centred, on a Text track above the video, and opens the text field with the keyboard. Type, then **Done**. Each change is one undo step.
+
+With a text clip selected:
+
+| Tool | Row |
+|---|---|
+| **Edit text** | The text field again |
+| **Font** | The built-in fonts, each shown in itself, and fonts you imported. **Import font** picks a TTF or OTF file; it is copied into the app, so the project keeps working if the file is moved |
+| **Style** | **Colour**, **Size**, **Bold**, **Italic**, **Stroke** (width and colour), **Shadow** (on/off, blur, colour), **Box** (on/off, colour, opacity, corner radius). Each opens its own row; **←** returns to Style |
+| **Alignment** | **Left**, **Centre**, **Right**; letter spacing and line spacing sliders |
+| **Presets** | Ready-made looks; they keep the size and alignment |
+| **Transform**, **Opacity**, **Blend** | As for pictures. Drag, pinch and twist work on the preview too |
+
+Trim and move text clips on the timeline like any clip. Emoji work.
+
+**Subtitles** (main toolbar) opens: **Import SRT**, **Add cue**, and **Export** for each subtitle track.
+
+- Import reads UTF-8 SRT files (with or without BOM, Windows or Unix line ends, multi-line cues). If any entry is malformed, nothing is imported and each problem is listed with its line number. Overlapping cues go onto a second track, never dropped or moved.
+- Select a cue to get **Edit text**, **Font**, **Track style**, **Alignment**, **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
+
+Text is drawn by the same renderer for the preview and the export, at the export's own resolution, so it stays sharp.

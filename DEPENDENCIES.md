@@ -60,3 +60,24 @@ Export uses only platform APIs (MediaCodec, MediaMuxer, EGL, foreground service)
 ## Milestone 3 Part A
 
 No new dependency. WSOLA time-stretch, blend modes, blur and auto-crop are our own code; the toolbar icons come from the existing Material icons dependency.
+
+## Milestone 3 Part B
+
+No new library. Text layout is Android's own `StaticLayout`; SRT reading and writing is our own code.
+
+**Robolectric in `:engine:render` tests (test-only, same version 4.18.1):** runs the real Android text stack on the JVM for the text layout tests (`TextLayoutTest`).
+
+### Bundled fonts
+
+Shipped in `engine/render/src/main/assets/fonts/`, each with its licence text next to it. All are SIL Open Font License 1.1, from the Google Fonts repository (`github.com/google/fonts`, `ofl/` folder). The OFL lets us bundle them in the app; they are not sold on their own and keep their names.
+
+| Font | Files | Licence file | Size | SHA-256 (first 16) | Why |
+|---|---|---|---|---|---|
+| Lato | Lato-Regular.ttf, Lato-Bold.ttf | OFL-lato.txt | 656,568 / 656,544 B | d636e4683231f931 / 8a0aace75d33794e | Default text and subtitle font: clean, readable, with a real bold |
+| Anton | Anton-Regular.ttf | OFL-anton.txt | 170,812 B | a4ba3a92350ebb03 | Condensed headline |
+| Bebas Neue | BebasNeue-Regular.ttf | OFL-bebasneue.txt | 61,400 B | 08e4623805102d81 | All-caps title |
+| Abril Fatface | AbrilFatface-Regular.ttf | OFL-abrilfatface.txt | 67,364 B | 5971d4a3758a922a | Display serif |
+| Pacifico | Pacifico-Regular.ttf | OFL-pacifico.txt | 329,380 B | 5b6c0d5334a7bf77 | Script / handwriting |
+| Space Mono | SpaceMono-Regular.ttf, SpaceMono-Bold.ttf | OFL-spacemono.txt | 99,356 / 98,232 B | 95837e182baeeada / 405e73d41afb7e59 | Monospace |
+
+Emoji and scripts these fonts lack come from the phone's own system fonts (fallback to `sans-serif`, which includes Noto Color Emoji); nothing is downloaded.

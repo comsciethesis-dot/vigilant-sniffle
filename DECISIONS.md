@@ -208,3 +208,33 @@ The selected clip's box is drawn with the same `LayerGeometry` the compositor us
 
 ### 2026-12-08 — Version code 6
 The Milestone 3 Part A build is `versionCode 6`, `versionName 0.3.0-m3a`, with the same signing key. Manifest schema v3 (migration from v2 above).
+
+### 2026-12-08 — AAC priming and padding in export
+MediaMuxer can't write an MP4 edit list, so the encoder's priming made the sound start late and run about 64 ms long. The export now measures the AAC encoder + platform decoder delay once per process (a short silent-then-tone probe through the same encoder settings) and drops the whole access units that hold only priming (the delay rounded to the nearest 1024 samples, so the remaining offset is under 10.7 ms, well inside one frame). Kept units are timestamped from their count (k × 1024 / 48 kHz), units that start after the timeline's last sample are dropped as padding, and each track's end is set with a zero-size end-of-stream sample at the exact end time. Negative timestamps were not used: MediaMuxer's handling of them could not be checked from here. `AacTimingTest`, `ExporterTest.soundStartsAtTimeZeroAndEndsWithTheVideo`.
+
+### 2026-12-08 — Text tracks and subtitle tracks
+Two new track kinds: Text (free text clips, each with its own style and the same look as pictures: position, scale, rotation, opacity, blend) and Subtitles (timed cues sharing one track-wide style and a track-wide height). Both are always above every video track (`TimelineValidator` checks it), so text is drawn after all pictures, bottom to top. New text tracks and subtitle tracks go to the top. Crop, flip, canvas, speed and replace don't apply to text and aren't offered. Keyframes for text (TXT-05's animation part) are Part C.
+
+### 2026-12-08 — Text layout in reference units
+Text is laid out once, independent of output size, on a reference canvas whose short side is 1080 px: font size in those pixels, lines wrapped at 90% of the canvas width. The same layout is then scaled to the canvas, so line breaks and proportions are identical in the preview, in a 720p export and in a 4K export. Bitmaps are drawn at the scale the text is shown at (preview size, or export size, times the clip's zoom), rounded up to the next quarter power of two so a pinch doesn't redraw every frame, capped at 4096 px. Draw order: box, shadow, outline, fill. Layouts are cached by text, style and wrap width; textures by that and the raster scale.
+
+### 2026-12-08 — Overlapping SRT cues
+A subtitle track holds non-overlapping cues. Overlapping cues in an SRT file are not retimed or dropped: each goes onto the first of the imported tracks ("name", "name (2)", …) where it fits. An SRT with any malformed entry is not imported at all; every problem is listed with its line number. SRT is read as strict UTF-8 (with or without BOM, CRLF or LF) and written as UTF-8 with CRLF.
+
+### 2026-12-08 — Fonts
+Six OFL fonts are bundled (DEPENDENCIES.md). Imported TTF/OTF files are checked (file signature, and Android must be able to load them), copied atomically into `files/fonts/<id>.<ext>` with the id `u-` + the first 16 hex digits of the file's SHA-256, and recorded in the project's manifest (`fonts`, schema v4). A text whose font can't be loaded is never drawn in another font: the preview reports it and the export refuses with the reason. Synthetic bold is used when a font has no bold face; italic is a slant.
+
+### 2026-12-08 — Manifest schema v4
+v4 adds clip `text` and `textStyle`, track `textStyle` and `subtitleY`, and the project's `fonts` list. Migration `v3ToV4` fills the defaults; fixture `manifest-v3.json` and `ManifestV4Test`.
+
+### 2026-12-08 — Preview taps and two-finger pivot
+A tap on the preview selects the topmost visible clip under the finger (text above pictures, upper tracks above lower), using the same geometry the compositor draws; the selected clip keeps a 24 dp margin so it's easy to grab. A tap on empty canvas deselects. Pinch and twist now turn and scale the clip about the fingers' midpoint instead of the clip's centre, so the part under the fingers stays there.
+
+### 2026-12-08 — Toolbar labels
+Owner request: labels 12 sp with 24 dp icons; buttons 64 dp wide (about six in view on the GT 50 Pro), wider only when a label couldn't otherwise fit on two lines without breaking a word. Labels wrap to a second centred line and are never ellipsized. The bar's height follows the phone's font size (each line converted on its own, because Android 14+ scales large fonts non-linearly). Checked at 100% and 130% font size.
+
+### 2026-12-08 — Relink banner
+The offline-file notice is a compact banner at the top of the preview with a Relink button; only the button takes touches, so the rest of the preview stays usable.
+
+### 2026-12-08 — Version code 7
+The Milestone 3 Part B build is `versionCode 7`, `versionName 0.3.0-m3b`, with the same signing key. Manifest schema v4.
