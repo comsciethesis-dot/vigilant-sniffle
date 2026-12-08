@@ -26,10 +26,10 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
         return view.selection.singleOrNull()?.let { t.clip(it) }?.takeIf { KeyframeEdits.animatable(it) }
     }
 
-    /** True when the playhead is on a keyframe of [clip]: the diamond button is filled and removes it. */
+    /** True when the playhead is within half a frame of a keyframe of [clip] (M3 Part C2): the diamond is filled and removes it. */
     fun onKeyframe(clip: Clip): Boolean {
         val fm = vm.session?.frameMath ?: return false
-        return KeyframeEdits.keyframeAt(fm, clip, view.playheadUs) != null
+        return KeyframeEdits.keyframeNear(fm, clip, view.playheadUs) != null
     }
 
     /** The diamond button: adds a keyframe at the playhead, or removes the one there. */

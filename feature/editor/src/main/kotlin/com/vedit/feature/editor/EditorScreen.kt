@@ -222,6 +222,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                     }
                     // The curve editor (KF-07) opens in place of the toolbar, like every other tool.
                     if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
+                    // Transform › Advanced (M3 Part C2) opens in place of the toolbar; the control row stays above it.
+                    else if (vm.visual.advancedOpen(view)) TransformPanel(vm, view)
                     else BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
                 }
             }

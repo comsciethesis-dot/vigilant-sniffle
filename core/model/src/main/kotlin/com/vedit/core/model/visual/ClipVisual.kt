@@ -47,7 +47,8 @@ data class CropRect(val left: Double = 0.0, val top: Double = 0.0, val right: Do
  *   height (0, 0 = centred; 0.5 puts the centre on the right or bottom edge).
  * - [scale]: 1.0 is the size given by [fit] (the cropped picture fitted into, or filling, the canvas).
  * - [scaleX], [scaleY]: extra stretch of the width and height on top of [scale] (KF-03, schema v6); 1.0 = none.
- * - [rotation]: degrees, clockwise on screen.
+ * - [rotation]: degrees, clockwise on screen, unbounded like CapCut (M3 Part C2): 450 is one full turn
+ *   and 90°, -720 two turns the other way. Never wrapped, so keyframes at 0 and 1080 spin three times.
  * - [flipH], [flipV]: mirror the picture inside its box.
  * - [opacity]: 0..1.
  * - [background], [backgroundColor] (ARGB): drawn over the whole canvas under this clip.
@@ -79,7 +80,7 @@ data class ClipVisual(
         scale = scale.coerceIn(MIN_SCALE, MAX_SCALE),
         scaleX = scaleX.coerceIn(MIN_SCALE, MAX_SCALE),
         scaleY = scaleY.coerceIn(MIN_SCALE, MAX_SCALE),
-        rotation = normalizedRotation(rotation),
+        rotation = if (rotation.isFinite()) rotation.coerceIn(-MAX_ROTATION, MAX_ROTATION) else 0.0,
         crop = crop.clamped(),
         opacity = opacity.coerceIn(0.0, 1.0),
     )
@@ -90,8 +91,13 @@ data class ClipVisual(
         const val MAX_SCALE = 20.0
         /** The centre may go this far past the canvas edge (in canvas widths or heights from the centre). */
         const val MAX_OFFSET = 2.0
+        /** Rotation is unbounded in use; this only keeps typed nonsense (1e300) out of the manifest. */
+        const val MAX_ROTATION = 360.0 * 10_000
 
-        /** Any angle to (-180, 180]. */
+        /** [deg] rotated by one Rotate tap: +90, never wrapped, so four taps from 0 give 360 (M3 Part C2). */
+        fun rotatedQuarter(deg: Double): Double = deg + 90.0
+
+        /** Any angle to (-180, 180], for comparing how a clip looks (never stored: rotation stays unbounded). */
         fun normalizedRotation(deg: Double): Double {
             var d = deg % 360.0
             if (d <= -180.0) d += 360.0

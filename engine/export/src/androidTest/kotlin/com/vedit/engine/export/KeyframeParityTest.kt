@@ -104,6 +104,44 @@ class KeyframeParityTest {
         assertTrue("the clips move ($motion dB)", motion < 30.0)
     }
 
+    /**
+     * M3 Part C2 acceptance 4: an overlay spinning from 0 to 720° (unbounded rotation, two full turns) with a
+     * zoom change and Mirror on exports what renderFrame draws (PSNR ≥ 30 dB at 4 times, one of them between
+     * the keyframes past 360°), and the spin really turns the picture.
+     */
+    @Test fun spinningMirroredOverlayExportsWhatRenderFrameDraws() {
+        val media = image("bg", 1280, 720, gradient = true) + image("ov", 640, 360, gradient = false)
+        var t = Timeline(listOf(Track("v", TrackKind.VIDEO, "Video 1", listOf(Clip("bg", "bg", ClipKind.IMAGE, 0, 2_000_000)))), nextId = 10)
+        t = t.applied(ClipPlacement.addOverlay(t, fm, MediaSource("ov", MediaType.IMAGE, null, false), 0, 2_000_000))
+        val ov = t.allClips().map { it.second }.single { it.mediaId == "ov" }.id
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), 0) { it.copy(flipH = true) }) // Mirror (not animated)
+        t = t.applied(KeyframeEdits.add(t, fm, ov, 0))
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), fm.timeOf(50)) { it.copy(rotation = 720.0, scale = 0.9) })
+        val kfs = t.clip(ov)!!.keyframes
+        assertEquals(listOf(0.0, 720.0), kfs.map { it.values.rotation })
+        assertTrue(t.clip(ov)!!.visual.flipH)
+
+        val out = File(dir, "spin.mp4")
+        export(t, media, out)
+        // Frame 10 (144°), 25 (360°), 33 (475.2°: between the keyframes, past one turn), 50 (720°, on the keyframe).
+        val frames = listOf(10, 25, 33, 50)
+        val times = frames.map { fm.timeOf(it.toLong()) }
+        assertEquals(475.2, t.clip(ov)!!.visualAt(times[2]).rotation, 0.01)
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnr(expected[i], got)
+                Log.i(TAG, "Spin PSNR at frame ${frames[i]} ($time µs, ${t.clip(ov)!!.visualAt(time).rotation}°): %.2f dB".format(psnr))
+                assertTrue("PSNR at frame ${frames[i]} is $psnr dB", psnr >= 30.0)
+            }
+        }
+        // 144° and 475.2° (= 115.2° on screen) are different pictures: the overlay really turns.
+        val motion = ParityHarness.psnr(expected[0], expected[2])
+        Log.i(TAG, "Frame 10 vs frame 33: %.2f dB".format(motion))
+        assertTrue("the overlay turns ($motion dB)", motion < 30.0)
+    }
+
     private fun image(id: String, w: Int, h: Int, gradient: Boolean): Map<String, MediaItem> {
         val file = File(dir, "$id.png")
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

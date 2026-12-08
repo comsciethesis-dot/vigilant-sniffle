@@ -127,6 +127,11 @@ class VisualGeometryTest {
         // Rotation within 4° of a right angle snaps to it.
         assertEquals(90.0, Snapping2D.snap(ClipVisual(rotation = 87.0), 100, 100, 100, 100, 1.0).visual.rotation, eps)
         assertEquals(80.0, Snapping2D.snap(ClipVisual(rotation = 80.0), 100, 100, 100, 100, 1.0).visual.rotation, eps)
+        // M3 Part C2: snapping catches the multiple of 90 nearest the unbounded angle, never 0.
+        assertEquals(450.0, Snapping2D.snap(ClipVisual(rotation = 452.0), 100, 100, 100, 100, 1.0).visual.rotation, eps)
+        assertEquals(720.0, Snapping2D.snap(ClipVisual(rotation = 718.5), 100, 100, 100, 100, 1.0).visual.rotation, eps)
+        assertEquals(-450.0, Snapping2D.snap(ClipVisual(rotation = -447.5), 100, 100, 100, 100, 1.0).visual.rotation, eps)
+        assertEquals("4° away doesn't snap", 454.0, Snapping2D.snap(ClipVisual(rotation = 454.0), 100, 100, 100, 100, 1.0).visual.rotation, eps)
     }
 
     @Test fun cropPresetsHaveTheirShapeInPixels() {
@@ -143,7 +148,10 @@ class VisualGeometryTest {
         val v = ClipVisual(scale = 100.0, opacity = 1.5, rotation = 270.0, crop = CropRect(0.9, 0.0, 0.91, 1.0)).clamped()
         assertEquals(ClipVisual.MAX_SCALE, v.scale, eps)
         assertEquals(1.0, v.opacity, eps)
-        assertEquals(-90.0, v.rotation, eps)
+        assertEquals("rotation is kept as given (M3 Part C2)", 270.0, v.rotation, eps)
+        assertEquals(1080.0, ClipVisual(rotation = 1080.0).clamped().rotation, eps)
+        assertEquals(-450.0, ClipVisual(rotation = -450.0).clamped().rotation, eps)
+        assertEquals(0.0, ClipVisual(rotation = Double.NaN).clamped().rotation, eps)
         assertTrue(v.crop.width >= CropRect.MIN_SIZE - eps)
     }
 }

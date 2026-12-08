@@ -43,6 +43,8 @@ data class EditorView(
     val selectedKeyframe: KeyframeRef? = null,
     /** The curve editor (KF-07) is open in place of the toolbar for [selectedKeyframe]. */
     val curveEditor: Boolean = false,
+    /** Transform › Advanced is open on this tab (M3 Part C2), in place of the toolbar; null when closed. */
+    val transformTab: TransformTab? = null,
 )
 
 /** One keyframe: its clip and its offset from the clip's start. */

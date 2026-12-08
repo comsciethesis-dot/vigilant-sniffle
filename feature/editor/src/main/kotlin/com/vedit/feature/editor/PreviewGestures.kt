@@ -9,7 +9,16 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
+import com.vedit.core.model.visual.RotationText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +60,8 @@ import com.vedit.engine.render.plan.PixelRect
 const val CLIP_BOUNDS_DESCRIPTION = "Selected clip bounds"
 const val CROP_FRAME_DESCRIPTION = "Crop frame"
 const val SAFE_AREA_DESCRIPTION = "Safe area guides"
+/** The angle readout shown on the preview while twisting (M3 Part C2). */
+const val TWIST_ANGLE_TAG = "twist-angle"
 
 /**
  * On-preview editing (VID-02, VID-03, TXT-01): tap a clip to select the topmost one under the finger,
@@ -72,8 +83,10 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     var guides by remember { mutableStateOf<List<Guide>>(emptyList()) }
+    // The angle while two fingers twist the clip (M3 Part C2), shown on the preview CapCut-style; null otherwise.
+    var twistAngle by remember { mutableStateOf<Double?>(null) }
     val cropping = view.clipLevel == ClipLevel.CROP && clip?.isText == false
-    val look: ClipVisual? = clip?.let { c -> live?.takeIf { it.clipId == c.id }?.look ?: c.visualAt(view.playheadUs) }
+    val look: ClipVisual? = clip?.let { c -> live?.takeIf { it.clipId == c.id }?.look ?: vm.visual.lookOf(c.id) }
     val place = clip?.let { vm.layers.geometryOf(timeline, it, canvas) }
     // While cropping the preview shows the whole picture; the frame shows the crop on it.
     val geometry: LayerGeometry? = if (place != null && look != null && k > 0) place(if (cropping) look.copy(crop = CropRect.FULL) else look) else null
@@ -167,10 +180,12 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
                 if (nowSnapped && !wasSnapped) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 wasSnapped = nowSnapped
                 guides = snapped.guides
+                if (event.changes.count { it.pressed } >= 2) twistAngle = snapped.visual.rotation
                 vm.visual.preview(targetId, snapped.visual)
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             } while (true)
             guides = emptyList()
+            twistAngle = null
             vm.visual.commitLive()
         }
     }
@@ -197,6 +212,16 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
             val pts = listOf(at(c.left, c.top), at(c.right, c.top), at(c.right, c.bottom), at(c.left, c.bottom))
             drawQuad(pts, CROP, 2.dp.toPx())
             for (pt in pts) drawCircle(CROP, radius = 7.dp.toPx(), center = pt)
+        }
+    }
+    // The twist's angle (M3 Part C2), unbounded like the value it stores: "450.0°". Gone when the fingers lift.
+    twistAngle?.let { angle ->
+        Box(Modifier.fillMaxSize().padding(top = with(density) { rect.top.toDp() } + 12.dp), contentAlignment = Alignment.TopCenter) {
+            Text(
+                RotationText.live(angle),
+                Modifier.testTag(TWIST_ANGLE_TAG).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                color = Color.White, fontSize = 15.sp,
+            )
         }
     }
 }

@@ -51,7 +51,7 @@ object Keyframes {
      * The animated values at [localUs] (time since the clip's start) for [keyframes] sorted by offset, or
      * null when there are none. Exactly a keyframe's values at its offset; held before the first and after
      * the last; between two keyframes, the first one's easing gives the progress and every value moves by
-     * that progress. Rotation takes the shorter way round.
+     * that progress. Rotation moves by its raw values (M3 Part C2): 0 to 1080 is three full turns, CapCut-style.
      */
     fun valuesAt(keyframes: List<Keyframe>, localUs: Long): KeyValues? {
         if (keyframes.isEmpty()) return null
@@ -74,7 +74,7 @@ object Keyframes {
         fun l(u: Double, v: Double) = u + (v - u) * p
         return KeyValues(
             x = l(a.x, b.x), y = l(a.y, b.y), scale = l(a.scale, b.scale), scaleX = l(a.scaleX, b.scaleX), scaleY = l(a.scaleY, b.scaleY),
-            rotation = ClipVisual.normalizedRotation(a.rotation + ClipVisual.normalizedRotation(b.rotation - a.rotation) * p),
+            rotation = l(a.rotation, b.rotation),
             opacity = l(a.opacity, b.opacity),
             crop = CropRect(l(a.crop.left, b.crop.left), l(a.crop.top, b.crop.top), l(a.crop.right, b.crop.right), l(a.crop.bottom, b.crop.bottom)),
         )

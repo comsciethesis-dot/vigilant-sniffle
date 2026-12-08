@@ -1,21 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, end of Milestone 3 Part C (keyframes, drag-and-drop). Milestone 4 (audio) not started._
+_Last updated: 2026-12-08, Milestone 3 Part C2 (keyframe rotation fix, Transform panel). Milestone 4 (audio) not started._
 
 ## Where milestone work stopped
 
-**Milestone 3 Part C is done. Milestone 3 is complete apart from the owner's checks on the phone.**
+**Milestone 3 Part C2 is code-complete; CI results are below.**
 
-- **Housekeeping:** TXT-02, TXT-03, TXT-04 and TL-03 set to VERIFIED from the owner's report on 0.3.0-m3b2 (2026-12-08).
-- **Owner changes:** the Font button is gone from text and subtitle tools; Style opens the sheet on the last tab. Long-press drag-and-drop on clips: lift with shadow, rows slide apart to open a gap (drop = new layer), rows with space take the clip, magnetic main track, free move with snapping elsewhere, ticks, auto-scroll near edges, cancel on the original spot, linked sound follows, one undo step (`DropEdits` in `:core:model`, `DropPlanner`, `LiftGestures`, `Slides` in the editor).
-- **Keyframes:** model, interpolation, easing presets and custom Bézier (`:core:model/keyframe`); edits (`KeyframeEdits`); behaviour under move, trim, split (boundary keyframe, curve subdivision), speed and freeze; schema v6 with `v5ToV6` and fixture; evaluated in `FramePlanner`/`TextPlanner` inside `Compositor.renderFrame`. Editor: diamond in the control row, auto-keyframing, timeline diamonds (tap jumps, drag moves), keyframe toolbar (easing, curve editor, delete, copy, paste), Scale X/Y fields in Transform.
-- **Version:** versionCode 10, `0.3.0-m3c`, same key.
+- **Housekeeping:** KF-01 set to VERIFIED (owner test, 2026-12-09). `WriteV5FixtureTmp.kt` is not in the repository or its history, and no other temporary file is tracked (`DEVICE_REPORT.txt` is the owner's upload and stays).
+- **Rotation bug, cause:** a touch on the timeline stops a fling by cancelling it, and the cancelled fling skipped `settle()`, so the playhead could rest a few milliseconds before a keyframe. The diamond then looked at the previous frame (empty), and a twist or Rotate added a new keyframe there, while the look at the playhead came almost entirely from the old 0° keyframe: the angle snapped back, Rotate read 0.0, and playback showed the turn for one frame. Fixed at both ends: the fling settles in `finally`, and edits, the diamond and the shown values use the keyframe within half a frame (`KeyframeEdits.keyframeNear`, `lookAt`, `offsetNear`).
+- **Unbounded rotation:** no wrapping in `clamped()`, raw interpolation (0 → 1080 = three turns), Rotate +90, snapping to the nearest multiple of 90 of the current angle within 3°, angle readout on the preview while twisting. No schema change.
+- **Transform:** sub-toolbar Rotate / Mirror / Advanced; Advanced panel (`TransformPanel`, `TickRuler`) with Position, Zoom and Rotate tabs, live preview, haptic ticks, typed values (`RotationText`), Reset per tab, ✓ and back. Scale X/Y moved to a new **Stretch** tool. Works for main-track clips, overlays and text.
+- **Version:** versionCode 11, `0.3.0-m3c2`, same key.
 
 ## What builds
 
-- **Local:** `assembleDebug` BUILD SUCCESSFUL. Unit tests that run here passed: core:model 191, core:project 54, core:data 5, engine:audio 21, feature:media 3. The Robolectric suites (engine:media, engine:render, engine:export, feature:editor, feature:projects) can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
-- **CI:** run 48109521917 (push, commit a853e11): Build, unit tests, debug-latest: success. **427 unit tests, 427 passed, 0 failed.** Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (same certificate `c64d5d27…ad7f`, versionCode 10, 0.3.0-m3c). Published `vedit-studio-debug.apk` on `debug-latest`: 27,767,418 bytes, SHA-256 `8f337df7…707e`, read back and matched.
-- The run before it (48108203141, commit 85d52e1) failed one test, `EditorKeyframeTest.theCurveEditor…`: the curve editor's five preset chips didn't fit the panel, so "Smooth" couldn't be tapped. Fixed in a853e11 (the chips scroll).
+- **Local:** `assembleDebug` BUILD SUCCESSFUL. `:core:model:test` and `:core:project:test`: 253 tests, 0 failed (new: `RotationKeyframeTest` 5, `RotationTextTest` 3; updated: `KeyframeInterpolationTest`, `VisualGeometryTest`, `OverlayReplaceVisualTest`). `:feature:editor:compileDebugUnitTestKotlin` BUILD SUCCESSFUL. The Robolectric suites can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
+- **CI:** pending (see the end of this file once the runs finish).
 
 ## Instrumented tests
 
@@ -56,5 +56,5 @@ Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide an
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3c) from `debug-latest` over 0.3.0-m3b2 and work through the Part C checklist in airplane mode.
-2. **Milestone 4 (audio)** after the owner's report; see the plan in the Part C report.
+1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3c2) from `debug-latest` over 0.3.0-m3c and work through the Part C2 checklist in airplane mode.
+2. **Milestone 4 (audio)** after the owner's report.

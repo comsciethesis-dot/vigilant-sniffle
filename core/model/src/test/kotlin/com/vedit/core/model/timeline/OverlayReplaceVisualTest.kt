@@ -38,7 +38,7 @@ class OverlayReplaceVisualTest {
         t = VisualEdits.rotate90(t, ids).ok()
         assertEquals(90.0, t.clipsOn("Video 1").single().visual.rotation, 0.0)
         t = VisualEdits.rotate90(VisualEdits.rotate90(t, ids).ok(), ids).ok()
-        assertEquals(-90.0, t.clipsOn("Video 1").single().visual.rotation, 0.0)
+        assertEquals("unbounded, never wrapped (M3 Part C2)", 270.0, t.clipsOn("Video 1").single().visual.rotation, 0.0)
         t = VisualEdits.resetTransform(t, ids).ok()
         assertEquals(0.0, t.clipsOn("Video 1").single().visual.rotation, 0.0)
         assertTrue(t.clipsOn("Video 1").single().visual.flipH) // reset keeps the flip

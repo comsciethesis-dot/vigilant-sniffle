@@ -234,7 +234,7 @@ class EditorLayoutTest {
     private companion object {
         val MAIN = listOf("Add media", "Add audio", "Overlay", "Text", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
         /** The look sub-levels of a selected video or photo clip (M3 Part A). */
-        val LOOK = listOf("Transform", "Crop", "Flip", "Opacity", "Canvas")
+        val LOOK = listOf("Transform", "Stretch", "Crop", "Flip", "Opacity", "Canvas")
         val GROUPS = listOf("Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
     }
 }
