@@ -131,8 +131,10 @@ class EditorAnimationsTest {
         val frame = compose.onAllNodes(hasContentDescription("In animation Fade In")).fetchSemanticsNodes().size
         assertEquals(1, frame)
         val first = frames()
-        Thread.sleep(120); compose.mainClock.advanceTimeBy(200); compose.waitForIdle()
-        assertTrue("tiles cycle frames: $first then ${frames()}", first != frames())
+        // Tiles move on the wall clock: within a few seconds a tile shows another frame.
+        var later = first
+        waitFor(5_000) { compose.waitForIdle(); later = frames(); later != first }
+        assertTrue("tiles cycle frames: $first then $later", first != later)
         assertTrue("only tiles on screen ask for frames (${asked.size} of ${TextAnimPresets.IN.size})", asked.size < TextAnimPresets.IN.size)
     }
 
