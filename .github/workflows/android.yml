@@ -169,7 +169,10 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue
+          # The device log is printed into the job log (crashes, and the PSNR and AAC delay lines), because the
+          # uploaded artifacts can't be read from every environment. The tests' own result decides the step.
+          script: |
+            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I ExporterTest:I | tail -n 400; echo "::endgroup::"; exit $s
 
       - name: Summarise instrumented tests
         if: always()
