@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.visual.ClipVisual
 import com.vedit.core.model.visual.RotationText
 import com.vedit.core.ui.TextInputDialog
@@ -72,13 +73,17 @@ val ROTATE_SCALE = RulerScale(step = 1.0, majorEvery = 15, spacing = 5.dp, defau
 @Composable
 internal fun TransformPanel(vm: EditorViewModel, view: EditorView) {
     val v = vm.visual
+    // Subscribed here so the readouts follow a ruler drag (the live look) and Reset, undo or a typed value
+    // (the timeline) even when the editor above doesn't recompose.
+    val live by vm.live.collectAsStateWithLifecycle()
+    val manifest = vm.session?.manifest?.collectAsStateWithLifecycle()?.value
     val tab = view.transformTab ?: return
     val clip = v.selectedVisual() ?: return
-    val look = v.lookOf(clip.id) ?: clip.visual
+    val look = live?.takeIf { it.clipId == clip.id }?.look ?: manifest?.let { v.lookOf(clip.id) } ?: clip.visual
     var typing by remember { mutableStateOf<String?>(null) }
     BackHandler { v.closeAdvanced() }
     Column(Modifier.testTag(TRANSFORM_PANEL_TAG).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(Modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
             for (t in TransformTab.entries) {
                 val selected = t == tab
                 Box(

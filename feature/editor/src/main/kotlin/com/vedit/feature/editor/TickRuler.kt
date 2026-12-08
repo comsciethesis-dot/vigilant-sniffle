@@ -131,12 +131,13 @@ internal fun TickRuler(
                 drawLine(RULER_TEAL, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.5.dp.toPx())
             }
         }
-        Text(
-            readout,
-            Modifier.width(84.dp).clickable(onClickLabel = "Type $label", role = Role.Button, onClick = onType)
-                .padding(vertical = 12.dp).testTag(rulerValueTag(label)),
-            fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-        )
+        // The value: a 48 dp target; tapping it types an exact number.
+        Box(Modifier.width(84.dp).height(48.dp).clickable(onClickLabel = "Type $label", role = Role.Button, onClick = onType), contentAlignment = Alignment.Center) {
+            Text(
+                readout, Modifier.testTag(rulerValueTag(label)),
+                fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+            )
+        }
     }
 }
 

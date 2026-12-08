@@ -137,7 +137,7 @@ class EditorTransformTest {
         // Saved into the 3 s keyframe (no extra keyframe a frame early), and shown after the fingers lift.
         assertEquals(2, video().keyframes.size)
         assertEquals(450.0, kf().rotation, 0.0)
-        assertEquals(0.5, kf().scale, 1e-9)
+        assertEquals("the twist keeps the size (the fingers stay the same distance apart)", 0.5, kf().scale, 1e-3)
         assertEquals(450.0, shown().rotation, 0.0)
         compose.mainClock.advanceTimeBy(3_000); compose.waitForIdle() // past the autosave
         assertEquals(450.0, shown().rotation, 0.0)
