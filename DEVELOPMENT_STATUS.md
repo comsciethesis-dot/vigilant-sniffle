@@ -33,7 +33,12 @@ _Last updated: 2026-12-08, end of the Milestone 2 Part D session (new-project fl
 - **Local run (2026-12-08):** `assembleDebug testDebugUnitTest :core:model:test :core:project:test --continue`: BUILD SUCCESSFUL.
   - 254 unit tests, 0 failed: core:model 106, core:project 42, core:data 5, engine:audio 16, engine:export 17, engine:media 21, engine:render 19, feature:editor 22, feature:media 3, feature:projects 3.
   - The debug APK was built locally (`app/build/outputs/apk/debug/app-debug.apk`).
-- **CI:** see the push run for this commit; the CI APK is the one to install.
+- **CI push run 48013358752 (commit e8c3b85):**
+  - Build, unit tests and debug-latest: success.
+  - 258 tests, 258 passed, 0 failed (the 254 above plus the buildSrc manifest-policy tests).
+  - Manifest policy OK: no INTERNET, allowBackup=false, cloud backup excluded. The APK INTERNET check passed.
+  - APK published to the `debug-latest` pre-release as `vedit-studio-debug.apk` (79,659,784 bytes, SHA-256 `ac629c33…2586`), versionCode 5, `0.2.0-m2d`.
+  - The instrumented job was skipped (manual only).
 
 ## Instrumented tests
 
