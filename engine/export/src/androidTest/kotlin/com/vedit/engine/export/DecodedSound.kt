@@ -11,7 +11,13 @@ import kotlin.math.abs
 object DecodedSound {
     /** Time in µs of the first decoded sample whose level passes [threshold], from the selected track of [ex]. */
     fun onsetUs(ex: MediaExtractor, format: MediaFormat, threshold: Float): Long {
-        val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format.also { it.setString(MediaFormat.KEY_FRAME_RATE, null) })
+        // The decoder lookup takes a copy without a frame rate (findDecoderForFormat refuses one). The
+        // emulator crash of run 48050889439 / 48080049060 was here: setString(KEY_FRAME_RATE, null) left a
+        // null string in the format, and MediaCodec.configure aborts the process on it in native code
+        // ("GetStringUTFChars received NULL jstring"). Never put a null into a MediaFormat.
+        val lookup = MediaFormat(format).apply { if (containsKey(MediaFormat.KEY_FRAME_RATE)) removeKey(MediaFormat.KEY_FRAME_RATE) }
+        val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(lookup)
+            ?: error("No decoder for ${format.getString(MediaFormat.KEY_MIME)} on this device")
         val codec = MediaCodec.createByCodecName(name)
         codec.configure(format, null, null, 0)
         codec.start()
