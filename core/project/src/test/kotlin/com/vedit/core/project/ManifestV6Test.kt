@@ -28,7 +28,7 @@ class ManifestV6Test {
         val v5Json = ManifestCodec.json.parseToJsonElement(v5Fixture()).jsonObject
         assertEquals(5, (v5Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v5Fixture())
-        assertEquals(6, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertEquals(emptyList<String>(), TimelineValidator.problems(m.timeline, FrameMath(m.settings.frameRate)))
         val clips = m.timeline.allClips().map { it.second }.toList()
         assertEquals(8, clips.size)
@@ -46,7 +46,7 @@ class ManifestV6Test {
         // Removing the v6 fields gives the v5 JSON back exactly, and the step writes what the v6 encoder writes.
         val v6Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals(v5Json, stripV6(v6Json))
-        assertEquals(v6Json, Migrations.v5ToV6(v5Json))
+        assertEquals(stripV7(v6Json), Migrations.v5ToV6(v5Json))
     }
 
     @Test fun stepIsOneVersionAndRefusesAV5FileWithKeyframes() {
@@ -72,7 +72,7 @@ class ManifestV6Test {
         ok(KeyframeEdits.setEasing(t, overlay.id, 0, Easing.CUSTOM, BezierCurve(0.1, 0.7, 0.3, 1.0)))
         val animated = m.copy(timeline = t)
         val back = codec.decode(codec.encode(animated))
-        assertEquals(animated.copy(schemaVersion = 6), back)
+        assertEquals(animated.copy(schemaVersion = ManifestCodec.CURRENT_SCHEMA_VERSION), back)
         val clip = back.timeline.clip(overlay.id)!!
         assertEquals(2, clip.keyframes.size)
         assertEquals(Easing.CUSTOM, clip.keyframes.first().easing)

@@ -4,6 +4,7 @@ import com.vedit.core.model.keyframe.KeyValues
 import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.keyframe.Keyframes
 import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.text.anim.TextAnimation
 import com.vedit.core.model.visual.ClipVisual
 import kotlinx.serialization.Serializable
 
@@ -71,6 +72,11 @@ data class Clip(
      * offset from [startUs], one per frame at most. Empty: the clip keeps [visual]. Schema v6.
      */
     val keyframes: List<Keyframe> = emptyList(),
+    /**
+     * A text clip's In, Out, Loop and Captions animations (TXT-07), drawn on top of [visual] and its keyframes;
+     * null for none and for media clips and cues (their track has them). Schema v7.
+     */
+    val animation: TextAnimation? = null,
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -140,6 +146,8 @@ data class Track(
     val textStyle: TextStyle? = null,
     /** Where a subtitle track's cues sit: their centre's offset below the canvas centre, in canvas heights (TXT-09). Schema v4. */
     val subtitleY: Double = DEFAULT_SUBTITLE_Y,
+    /** A subtitle track's animations, applied to every cue (TXT-07). Schema v7. */
+    val animation: TextAnimation? = null,
 ) {
     companion object {
         const val DEFAULT_SUBTITLE_Y = 0.36
