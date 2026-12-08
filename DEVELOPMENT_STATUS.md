@@ -4,7 +4,7 @@ _Last updated: 2026-12-08, Milestone 3 Part C2 (keyframe rotation fix, Transform
 
 ## Where milestone work stopped
 
-**Milestone 3 Part C2 is code-complete; CI results are below.**
+**Milestone 3 Part C2 is complete and passes CI (run 48155557774, commit d3589d1).** Awaiting the owner's check on the GT 50 Pro.
 
 - **Housekeeping:** KF-01 set to VERIFIED (owner test, 2026-12-09). `WriteV5FixtureTmp.kt` is not in the repository or its history, and no other temporary file is tracked (`DEVICE_REPORT.txt` is the owner's upload and stays).
 - **Rotation bug, cause:** a touch on the timeline stops a fling by cancelling it, and the cancelled fling skipped `settle()`, so the playhead could rest a few milliseconds before a keyframe. The diamond then looked at the previous frame (empty), and a twist or Rotate added a new keyframe there, while the look at the playhead came almost entirely from the old 0° keyframe: the angle snapped back, Rotate read 0.0, and playback showed the turn for one frame. Fixed at both ends: the fling settles in `finally`, and edits, the diamond and the shown values use the keyframe within half a frame (`KeyframeEdits.keyframeNear`, `lookAt`, `offsetNear`).
@@ -15,9 +15,14 @@ _Last updated: 2026-12-08, Milestone 3 Part C2 (keyframe rotation fix, Transform
 ## What builds
 
 - **Local:** `assembleDebug` BUILD SUCCESSFUL. `:core:model:test` and `:core:project:test`: 253 tests, 0 failed (new: `RotationKeyframeTest` 5, `RotationTextTest` 3; updated: `KeyframeInterpolationTest`, `VisualGeometryTest`, `OverlayReplaceVisualTest`). `:feature:editor:compileDebugUnitTestKotlin` BUILD SUCCESSFUL. The Robolectric suites can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
-- **CI:** pending (see the end of this file once the runs finish).
+- **CI, run 48155557774 (workflow_dispatch, commit d3589d1): both jobs success.** `assembleDebug testDebugUnitTest`: 440 tests, 440 passed, 0 failed, 0 skipped; manifest policy OK (no INTERNET, allowBackup=false); APK gate passed (zip integrity, apksigner v2, one signer). Published to `debug-latest` as `vedit-studio-debug.apk`, 27 800 198 bytes, SHA-256 `1f6df560564eeb5ea4ccc281305e337329172709595a7f0c4ec8de125286188b`.
+- **CI fixes on the way:** run 48128441521 (commit 98c64a5) failed 3 `EditorTransformTest` tests: the Advanced panel's readout didn't refresh during a ruler drag or after Reset (the panel now collects the live look and the manifest itself; f3799d2), and the twist test's 1e-9 scale tolerance was tighter than a real two-finger turn (now 1e-3). Run 48152969737 failed 2 because the 48 dp value target hid the readout's test tag in merged semantics (tag moved to the target; 7979951). Run 48154229557 failed 1: the test expected over 30° from a 400 px Rotate drag, but the ruler is 1° per 5 dp (about 24°); threshold corrected (d3589d1).
 
 ## Instrumented tests
+
+Run 48155557774 (commit d3589d1): **success**.
+- `KeyframeParityTest.spinningMirroredOverlayExportsWhatRenderFrameDraws` (new; overlay mirrored, 0° → 720° with zoom 100% → 90%): export vs renderFrame PSNR 35.77 dB (frame 10, 144°), 44.28 (frame 25, 360°), 36.30 (frame 33, 475.2°, between keyframes past one turn), 42.04 (frame 50, 720°). Frames 10 and 33 differ (13.99 dB), so it really spins.
+- The earlier parity tests passed again with the same values (`KeyframeParityTest` 36.80–39.95 dB, `ExporterTest` 45.03–47.06, `LookParityTest` 46.99–47.41, `TextParityTest` from 40.70).
 
 Run 48112306664 (workflow_dispatch, commit 971b866): **both jobs success**, the connected tasks BUILD SUCCESSFUL.
 - `KeyframeParityTest` (new): an overlay photo (3 keyframes, ease in-out, position, scale, scale X, rotation, opacity) and a text clip (fade 0 → 100%, growing, moving, turning, ease out); export vs renderFrame PSNR 37.74 dB (frame 15, between), 39.95 (frame 30, on a keyframe), 38.21 (35, between), 37.37 (40, on a keyframe), 36.80 (50, between). Frames 15 and 50 differ (11.08 dB), so the clips really move.
