@@ -265,3 +265,21 @@ The default export name is the project name, plus " yyyy-MM-dd HH.mm" only when 
 
 ### 2026-12-08 — Version code 9
 `versionCode 9`, `versionName 0.3.0-m3b2`, same signing key. Manifest schema v5 (migration from v4 above).
+
+### 2026-12-08 — Keyframe model (M3 Part C)
+Keyframes are stored per clip as offsets from the clip's start, always on the project's frame grid (`timeOf(nearestFrame(start + offset)) − start`), each holding the full set of animatable values (position, scale, scale X/Y, rotation, opacity, crop). A segment takes the easing of the keyframe it leaves. Presets are the CSS cubic-bezier curves (ease in 0.42,0,1,1; ease out 0,0,0.58,1; ease in-out 0.42,0,0.58,1); a custom curve keeps its control points inside 0..1, so values never overshoot. Rotation interpolates the shorter way round. Before the first and after the last keyframe the values hold. Scale X and Y are a stretch on top of the uniform scale (schema v6, both default 1.0).
+
+### 2026-12-08 — Keyframes under edits
+Moving a clip keeps its keyframes (offsets are relative). A trim keeps keyframes outside the visible range, so un-trimming brings the motion back. A split gives each part the keyframes in its range plus a boundary keyframe at the cut with the exact value there; the crossing segment's curve is cut by de Casteljau subdivision so the motion is continuous across the cut. A speed change scales offsets (rounded to the frame grid). A freeze frame takes the look at that moment and no keyframes. Values are exact on keyframes; between keyframes, after a move at NTSC rates (30000/1001), a frame's time from the clip's start can differ by 1 µs, so values can differ by less than 1e-4 (tested to that tolerance).
+
+### 2026-12-08 — Auto-keyframing
+Once a clip has keyframes, any change to an animatable value (preview gesture, slider, number field, rotate 90°, reset, crop) creates or updates the keyframe at the playhead. Changes to values that aren't animated (blend, speed, text) never add one. With the playhead outside an animated clip, a change to its look is refused with a message instead of silently changing every keyframe.
+
+### 2026-12-08 — Timeline diamonds and drag-and-drop gestures
+Diamonds are drawn on every animated clip; they are touchable only on a selected clip and only in the lower half of its row (14 dp either side), so the trim handles stay reachable in the upper half. A long-press on a clip now lifts it for drag-and-drop; released without moving, it still adds the clip to the selection or removes it (TL-16 kept). Drop rules: the top and bottom quarter of a row are the gaps above and below it (a new track there; picture tracks have no gap below the main track); the middle of the main track is a magnetic insert (the main track is then laid end to end from its first clip, no overlaps, no holes); any other row takes the clip as a free move with snapping. A clip alone on its track takes the track along instead of leaving an empty one. A drop that leaves the timeline unchanged is a cancel and adds no undo step. Linked sound moves by the same time and stays on its track. Auto-scroll starts only after the finger has been out of an edge zone, so lifting a clip near an edge doesn't scroll by itself.
+
+### 2026-12-08 — Text sheet entry
+The text clip's separate Font button is removed (owner request). Style opens the text sheet on the tab used last (kept in the editor's view state for the session).
+
+### 2026-12-08 — Version code 10
+`versionCode 10`, `versionName 0.3.0-m3c`, same signing key. Manifest schema v6 (keyframes, scale X/Y; migration from v5 with fixture).

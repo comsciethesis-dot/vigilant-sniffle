@@ -83,3 +83,5 @@ Shipped in `engine/render/src/main/assets/fonts/`, each with its licence text ne
 Emoji and scripts these fonts lack come from the phone's own system fonts (fallback to `sans-serif`, which includes Noto Color Emoji); nothing is downloaded.
 
 **Milestone 3 Part B2:** no new dependencies. Saved text styles use kotlinx.serialization JSON, already on the classpath through `:core:model`; the text sheet uses Compose Foundation and Material 3 components already pinned.
+
+**Milestone 3 Part C:** no new dependencies. Keyframe easing and Bézier curves are plain Kotlin in `:core:model`; the drag-and-drop animations use Compose `Animatable` and haptics from Compose UI, already pinned through the Compose BOM.

@@ -3,10 +3,13 @@ package com.vedit.feature.editor.timeline
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.timeline.ClipEdge
 import com.vedit.core.model.timeline.ClipEdits
+import com.vedit.core.model.timeline.DropEdits
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.KeyframeEdits
 import com.vedit.core.model.timeline.Snapping
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrimEdits
+import com.vedit.feature.editor.EditorViewModel
 
 /** A drag's would-be result while the finger is down, and what it snapped to. */
 data class DragOutcome(val result: EditResult, val snappedTo: Snapping.Target?)
@@ -58,5 +61,15 @@ object DragEdits {
         val from = if (edge == ClipEdge.HEAD) clip.startUs else clip.endUs
         val snapped = Snapping.snapPoint(from + deltaUs, targets, snap.thresholdUs, snap.enabled)
         return DragOutcome(TrimEdits.trim(t, fm, clipId, edge, snapped.timeUs, ripple), snapped.target)
+    }
+}
+
+/** Applies a finished drag as one edit (one undo step), recomputed from the current timeline. */
+fun EditorViewModel.commitDrag(drag: ActiveDrag) = edit { t, fm ->
+    when (drag) {
+        is ActiveDrag.Move -> DragEdits.move(t, fm, drag.selection, drag.anchorId, drag.deltaUs, drag.targetTrackId, drag.snap).result
+        is ActiveDrag.Trim -> DragEdits.trim(t, fm, drag.clipId, drag.edge, drag.deltaUs, drag.ripple, drag.snap).result
+        is ActiveDrag.Keyframe -> KeyframeEdits.move(t, fm, drag.clipId, drag.offsetUs, drag.toUs)
+        is ActiveDrag.Lift -> drag.plan?.let { DropEdits.drop(t, fm, drag.clipId, it.target, it.startUs) } ?: EditResult.Applied(t)
     }
 }
