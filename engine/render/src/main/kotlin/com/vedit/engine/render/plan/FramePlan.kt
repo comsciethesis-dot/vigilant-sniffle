@@ -7,6 +7,11 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.model.visual.BackgroundKind
+import com.vedit.core.model.visual.BlendMode
+import com.vedit.core.model.visual.ClipVisual
+import com.vedit.core.model.visual.LayerGeometry
+import com.vedit.core.model.visual.VisualGeometry
 
 /** One picture to draw at a moment of the timeline. */
 data class VisualLayer(
@@ -25,7 +30,19 @@ data class VisualLayer(
     val placement: Placement?,
     /** True if nothing below shows through: videos, and photo formats without transparency. */
     val opaque: Boolean,
-)
+    /** How the clip is drawn (VID-02..VID-08). */
+    val visual: ClipVisual = ClipVisual.DEFAULT,
+    /** Where the clip lands on the canvas, from its recorded size and [visual]; null if the size is unknown. */
+    val geometry: LayerGeometry? = null,
+) {
+    /**
+     * True if nothing below this layer can show: a background fills the canvas, or the picture is opaque,
+     * at full opacity, normally blended and covers the whole canvas.
+     */
+    fun hidesBelow(canvasWidth: Int, canvasHeight: Int): Boolean =
+        visual.background != BackgroundKind.NONE ||
+            (opaque && visual.opacity >= 1.0 && visual.blend == BlendMode.NORMAL && geometry?.coversCanvas(canvasWidth, canvasHeight) == true)
+}
 
 /** A clip that should be visible but can't be drawn, and why (DEV-04, MED-09). */
 data class LayerProblem(val clipId: String, val mediaName: String, val reason: String)
@@ -45,9 +62,10 @@ data class FramePlan(
  *
  * - Video tracks composite top over bottom; the timeline lists the upper track first.
  * - Hidden tracks are skipped (TL-04). Audio tracks have no picture.
- * - Every visual clip is fit and centred on the canvas over black ([Fit]), honouring rotation.
- * - A layer completely covered by an opaque full-canvas layer above it is not decoded at all, which
- *   saves the decoder budget.
+ * - Every visual clip is placed by its look ([ClipVisual], [VisualGeometry]): cropped, fitted or
+ *   filling the canvas, then scaled, rotated and moved; the file's rotation is honoured.
+ * - A layer completely hidden by a layer above it ([VisualLayer.hidesBelow]: an opaque full-canvas
+ *   picture, or a background) is not decoded at all, which saves the decoder budget.
  * - Missing or unplayable media is reported, never drawn as something else.
  */
 object FramePlanner {
@@ -81,7 +99,7 @@ object FramePlanner {
             }
             val layer = layerFor(track.id, clip, item, canvas, timeUs)
             topDown += layer
-            if (layer.opaque && layer.placement?.coversCanvas(canvas.width, canvas.height) == true) hidden = true
+            if (layer.hidesBelow(canvas.width, canvas.height)) hidden = true
         }
         return FramePlan(timeUs, topDown.asReversed(), problems, covered)
     }
@@ -122,6 +140,12 @@ object FramePlanner {
         } else {
             null
         }
+        val geometry = if (width != null && height != null && width > 0 && height > 0) {
+            val (uw, uh) = VisualGeometry.upright(width, height, m.rotationDegrees)
+            VisualGeometry.layer(uw, uh, canvas.width, canvas.height, clip.visual)
+        } else {
+            null
+        }
         return VisualLayer(
             clipId = clip.id,
             trackId = trackId,
@@ -132,6 +156,8 @@ object FramePlanner {
             clipEndUs = clip.endUs,
             placement = placement,
             opaque = item.type == MediaType.VIDEO || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS,
+            visual = clip.visual,
+            geometry = geometry,
         )
     }
 

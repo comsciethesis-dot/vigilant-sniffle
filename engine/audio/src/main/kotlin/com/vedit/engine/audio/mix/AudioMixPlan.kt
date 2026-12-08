@@ -26,6 +26,9 @@ data class MixSegment(
     val sourceUs: Long,
     /** True if this block starts the clip partway (playback began inside it, or after a seek). */
     val clipStartsInBlock: Boolean,
+    /** The clip's speed (VID-09) and whether its sound keeps its pitch. */
+    val speedPercent: Int = 100,
+    val keepPitch: Boolean = true,
 )
 
 /**
@@ -53,6 +56,8 @@ object AudioMixPlan {
                     frames = (to - from).toInt(),
                     sourceUs = clip.sourceTimeAt(AudioTime.timeOf(from).coerceAtLeast(clip.startUs)),
                     clipStartsInBlock = from == cs,
+                    speedPercent = clip.speedPercent,
+                    keepPitch = clip.keepPitch,
                 )
             }
         }
