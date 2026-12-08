@@ -140,13 +140,14 @@ class TextAnimationParityTest {
             }
             val t = timeline(listOf("ABC 123" to anim), 1)
             val still = timeline(listOf("ABC 123" to null), 1)
-            val at = when (p.tab) { AnimTab.IN -> fm.timeOf(8); AnimTab.OUT -> fm.timeOf(20); else -> fm.timeOf(14) }
-            val moving = ParityHarness.render(context, media, settings.resolution, t, listOf(at)).single()
-            val plain = ParityHarness.render(context, media, settings.resolution, still, listOf(at)).single()
-            val psnr = ParityHarness.psnr(moving, plain)
-            Log.i(TAG, "${p.id}: %.2f dB from the still text".format(psnr))
-            // Mid-animation the picture differs from the still text (loops may pass through it, so only log those).
-            if (p.tab != AnimTab.LOOP && psnr >= 60.0) { failures++; Log.e(TAG, "${p.id} looks still at $at µs") }
+            // Several moments across the 1 s clip: a caption word, for example, is back at its normal look once its pop ends.
+            val times = listOf(3, 8, 14, 20, 26).map { fm.timeOf(it.toLong()) }
+            val moving = ParityHarness.render(context, media, settings.resolution, t, times)
+            val plain = ParityHarness.render(context, media, settings.resolution, still, times)
+            val psnr = moving.indices.minOf { ParityHarness.psnr(moving[it], plain[it]) }
+            Log.i(TAG, "${p.id}: %.2f dB from the still text (most different of ${times.size} moments)".format(psnr))
+            // Some moment differs from the still text (loops may pass through it, so only log those).
+            if (p.tab != AnimTab.LOOP && psnr >= 60.0) { failures++; Log.e(TAG, "${p.id} looks still at every moment $times") }
         }
         assertEquals("presets that did not move", 0, failures)
     }
