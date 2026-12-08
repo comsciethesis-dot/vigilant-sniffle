@@ -64,9 +64,11 @@ internal class VideoEncoder(name: String, size: Resolution, rate: FrameRate, bit
         }
     }
 
-    fun finish() {
+    /** Ends the stream; the video track ends at [endUs] (the last frame lasts one frame). */
+    fun finish(endUs: Long) {
         codec.signalEndOfInputStream()
         drain(untilEnd = true)
+        sink.endTrack(video = true, ptsUs = endUs)
     }
 
     override fun close() {
@@ -81,11 +83,19 @@ internal class VideoEncoder(name: String, size: Resolution, rate: FrameRate, bit
     }
 }
 
-/** AAC-LC 48 kHz stereo from the mixer's float samples (EXP-01), 16-bit with TPDF dither. */
-internal class AudioEncoder(private val sink: MuxerSink) : AutoCloseable {
+/**
+ * AAC-LC 48 kHz stereo from the mixer's float samples (EXP-01), 16-bit with TPDF dither. Output units are
+ * stamped by count, without the encoder's priming and end padding ([AacTiming], [AacDelay]), so the sound
+ * starts at time zero and ends with the video.
+ */
+internal class AudioEncoder(private val sink: MuxerSink, delaySamples: Int = AacDelay.samples()) : AutoCloseable {
     private val codec: MediaCodec
     private val info = MediaCodec.BufferInfo()
     private val random = Random(1)
+    private val timing = AacTiming(delaySamples, ExportPlanner.AUDIO_SAMPLE_RATE)
+    private var units = 0L
+    /** Samples of real sound queued; set by [finish]. Units starting past it are padding and dropped. */
+    private var endSamples = Long.MAX_VALUE
     var done = false
         private set
 
@@ -126,9 +136,12 @@ internal class AudioEncoder(private val sink: MuxerSink) : AutoCloseable {
         drain(untilEnd = false)
     }
 
+    /** Ends the stream; the audio track ends exactly at [endSample], like the video. */
     fun finish(endSample: Long) {
+        endSamples = endSample
         codec.queueInputBuffer(inputIndex(), 0, 0, com.vedit.engine.audio.mix.AudioTime.timeOf(endSample), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         drain(untilEnd = true)
+        sink.endTrack(video = false, ptsUs = endSample * 1_000_000L / ExportPlanner.AUDIO_SAMPLE_RATE)
     }
 
     private fun inputIndex(): Int {
@@ -153,7 +166,14 @@ internal class AudioEncoder(private val sink: MuxerSink) : AutoCloseable {
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> sink.addAudio(codec.outputFormat)
                 index >= 0 -> {
                     val buf = codec.getOutputBuffer(index)!!
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) sink.write(false, buf, info)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) {
+                        val n = units++
+                        val pts = timing.ptsOf(n)
+                        if (pts != null && !timing.isPadding(n, endSamples)) {
+                            info.presentationTimeUs = pts
+                            sink.write(false, buf, info)
+                        }
+                    }
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
                     codec.releaseOutputBuffer(index, false)
                 }

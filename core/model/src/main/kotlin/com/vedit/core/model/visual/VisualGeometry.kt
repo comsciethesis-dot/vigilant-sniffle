@@ -138,6 +138,21 @@ object VisualGeometry {
         )
     }
 
+    /**
+     * A box of [width]×[height] canvas pixels at scale 1 (a text clip's laid-out text, TXT-05), scaled,
+     * rotated, moved and flipped by [v] like any clip. Crop, fit and background don't apply to text.
+     */
+    fun box(width: Double, height: Double, canvasWidth: Int, canvasHeight: Int, v: ClipVisual): LayerGeometry = LayerGeometry(
+        centerX = canvasWidth / 2.0 + v.x * canvasWidth,
+        centerY = canvasHeight / 2.0 + v.y * canvasHeight,
+        width = width * v.scale,
+        height = height * v.scale,
+        rotation = v.rotation,
+        crop = CropRect.FULL,
+        flipH = v.flipH,
+        flipV = v.flipV,
+    )
+
     /** Scale that fits ([FitMode.FIT]) or fills a w×h picture to the canvas. */
     fun baseScale(w: Double, h: Double, canvasW: Double, canvasH: Double, fit: FitMode): Double =
         if (fit == FitMode.FIT) min(canvasW / w, canvasH / h) else max(canvasW / w, canvasH / h)

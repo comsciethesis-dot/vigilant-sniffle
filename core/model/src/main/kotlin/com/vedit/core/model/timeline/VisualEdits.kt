@@ -11,7 +11,7 @@ object VisualEdits {
     /** Applies [change] to the visual properties of every video or photo clip in [clipIds]. */
     fun setVisual(t: Timeline, clipIds: Collection<String>, change: (ClipVisual) -> ClipVisual): EditResult {
         val ids = visualIds(t, clipIds)
-        if (ids.isEmpty()) return rejected("Select a video or photo clip first.")
+        if (ids.isEmpty()) return rejected("Select a video, photo or text clip first.")
         t.lockedReason(t.trackIdsOf(ids))?.let { return rejected(it) }
         return applied(ClipEdits.mapClips(t, ids) { it.copy(visual = change(it.visual).clamped()) })
     }
@@ -27,7 +27,7 @@ object VisualEdits {
     fun resetTransform(t: Timeline, clipIds: Collection<String>): EditResult =
         setVisual(t, clipIds) { it.copy(x = 0.0, y = 0.0, scale = 1.0, rotation = 0.0) }
 
-    /** The video and photo clips among [clipIds] (linked sound is left out). */
+    /** The video, photo and text clips among [clipIds] (linked sound and subtitle cues are left out: cues are placed by their track). */
     fun visualIds(t: Timeline, clipIds: Collection<String>): Set<String> =
-        clipIds.filter { t.clip(it)?.kind?.trackKind == TrackKind.VIDEO }.toSet()
+        clipIds.filter { t.clip(it)?.kind?.let { k -> k.trackKind == TrackKind.VIDEO || k == ClipKind.TEXT } == true }.toSet()
 }

@@ -1,0 +1,39 @@
+package com.vedit.engine.render.plan
+
+import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.visual.ClipVisual
+
+/** A text clip or subtitle cue to draw at a moment (TXT-01, TXT-08), above every picture. */
+data class TextLayer(
+    val clipId: String,
+    val trackId: String,
+    val kind: ClipKind,
+    val text: String,
+    /** The clip's own style; a cue takes its track's style (TXT-09). */
+    val style: TextStyle,
+    /** Text clips are placed like pictures; cues sit at their track's height. */
+    val visual: ClipVisual,
+)
+
+/**
+ * The text under the playhead (pure, shared by preview and export): one per visible text or subtitle
+ * track, bottom to top. Text tracks are always above video tracks (TimelineValidator), so text is drawn
+ * after every picture.
+ */
+object TextPlanner {
+    fun plan(t: Timeline, timeUs: Long): List<TextLayer> = t.tracks.asSequence()
+        .filter { it.kind.isText && !it.hidden }
+        .mapNotNull { track ->
+            val clip = track.clips.firstOrNull { it.covers(timeUs) } ?: return@mapNotNull null
+            val text = clip.text?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (clip.kind == ClipKind.SUBTITLE) {
+                TextLayer(clip.id, track.id, clip.kind, text, track.textStyle ?: TextStyle.SUBTITLE_DEFAULT, ClipVisual(y = track.subtitleY))
+            } else {
+                TextLayer(clip.id, track.id, clip.kind, text, clip.textStyle ?: TextStyle(), clip.visual)
+            }
+        }
+        .toList()
+        .asReversed()
+}

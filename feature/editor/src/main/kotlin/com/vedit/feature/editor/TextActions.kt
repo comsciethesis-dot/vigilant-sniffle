@@ -1,0 +1,227 @@
+package com.vedit.feature.editor
+
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.vedit.core.model.text.BundledFonts
+import com.vedit.core.model.text.ProjectFont
+import com.vedit.core.model.text.Srt
+import com.vedit.core.model.text.TextPresets
+import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.timeline.Clip
+import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.TextEdits
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.timeline.Track
+import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.project.ProjectManifest
+import com.vedit.engine.render.text.FontUnavailable
+import com.vedit.engine.render.text.TextRenderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** What a style change applies to: a text clip's own style, or a subtitle track's style (TXT-09). */
+sealed interface StyleTarget {
+    data class Clips(val ids: Set<String>) : StyleTarget
+    data class SubtitleTrack(val trackId: String) : StyleTarget
+}
+
+/** A style not yet committed (a slider moving), drawn live by the preview. */
+data class LiveStyle(val target: StyleTarget, val style: TextStyle)
+
+/**
+ * The editor's text and subtitle commands (TXT-01..TXT-11). Every change is one pure edit in
+ * `:core:model` ([TextEdits]) applied through [EditorViewModel.edit], so each is one undo step.
+ */
+class TextActions internal constructor(private val vm: EditorViewModel) {
+    private val view get() = vm.view.value
+    private val manifest: ProjectManifest? get() = vm.session?.manifest?.value
+    private val timeline: Timeline? get() = manifest?.timeline
+    val renderer: TextRenderer get() = TextRenderer.get(vm.context)
+
+    /** The one selected text clip or subtitle cue, or null. */
+    fun selected(): Clip? {
+        val t = timeline ?: return null
+        return view.selection.singleOrNull()?.let { t.clip(it) }?.takeIf { it.isText }
+    }
+
+    fun trackOf(clip: Clip): Track? = timeline?.trackOf(clip.id)
+
+    /** Where style changes go for the selection: the cue's track, or the selected text clips. */
+    fun styleTarget(): StyleTarget? {
+        val clip = selected() ?: return null
+        return if (clip.kind == ClipKind.SUBTITLE) trackOf(clip)?.let { StyleTarget.SubtitleTrack(it.id) } else StyleTarget.Clips(setOf(clip.id))
+    }
+
+    /** The style the preview shows for the selection now (with a slider's live value). */
+    fun style(): TextStyle? {
+        val target = styleTarget() ?: return null
+        vm.liveStyle.value?.takeIf { it.target == target }?.let { return it.style }
+        val clip = selected() ?: return null
+        return when (target) {
+            is StyleTarget.SubtitleTrack -> trackOf(clip)?.textStyle ?: TextStyle.SUBTITLE_DEFAULT
+            is StyleTarget.Clips -> clip.textStyle ?: TextStyle()
+        }
+    }
+
+    // ---- Adding and editing -------------------------------------------------------------------------
+
+    /** TXT-01: "Text" at the playhead, 3 s, centred, on a text track above the video; opens the text field. */
+    fun addText() {
+        if (vm.edit { t, fm -> TextEdits.addText(t, fm, view.playheadUs) }) vm.updateView { it.copy(clipLevel = ClipLevel.TEXT_EDIT) }
+    }
+
+    fun setText(text: String) {
+        val clip = selected() ?: return
+        if (text != clip.text) vm.edit { t, _ -> TextEdits.setText(t, clip.id, text) }
+    }
+
+    /** One undoable style change for the selection. */
+    fun changeStyle(change: (TextStyle) -> TextStyle) {
+        val target = styleTarget() ?: return
+        vm.liveStyle.value = null
+        vm.edit { t, _ ->
+            when (target) {
+                is StyleTarget.Clips -> TextEdits.setStyle(t, target.ids, change)
+                is StyleTarget.SubtitleTrack -> TextEdits.setTrackStyle(t, target.trackId, change)
+            }
+        }
+    }
+
+    /** A slider moving: shown live, committed once by [commitStyle]. */
+    fun previewStyle(change: (TextStyle) -> TextStyle) {
+        val target = styleTarget() ?: return
+        val base = style() ?: return
+        vm.liveStyle.value = LiveStyle(target, change(base).clamped())
+    }
+
+    fun commitStyle() {
+        val live = vm.liveStyle.value ?: return
+        changeStyle { live.style }
+    }
+
+    fun applyPreset(preset: TextStyle) = changeStyle { TextPresets.apply(it, preset) }
+
+    // ---- Fonts (TXT-02) -----------------------------------------------------------------------------
+
+    /** Fonts to choose from: the bundled ones, then fonts imported on this phone. */
+    fun fontChoices(): List<Pair<String, String>> =
+        BundledFonts.ALL.map { it.id to it.name } + renderer.fonts.imported().map { it.id to it.name }
+
+    fun chooseFont(id: String) {
+        recordFont(id)
+        changeStyle { it.copy(fontId = id) }
+    }
+
+    /** Imported fonts used by the project are listed in its manifest. */
+    private fun recordFont(id: String) {
+        if (!BundledFonts.isImported(id)) return
+        val s = vm.session ?: return
+        if (s.manifest.value.fonts.any { it.id == id }) return
+        val fonts = renderer.fonts
+        val file = fonts.fileOf(id) ?: return
+        val font = ProjectFont(id, fonts.nameOf(id) ?: id, "", file.extension)
+        s.update { m -> if (m.fonts.any { it.id == id }) m else m.copy(fonts = m.fonts + font) }
+    }
+
+    /** Copies a picked TTF/OTF into app storage and applies it to the selection (if any). */
+    fun importFont(uri: Uri) {
+        vm.busy.value = "Importing font…"
+        vm.launch {
+            val name = displayName(uri) ?: "Imported font"
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val stream = vm.context.contentResolver.openInputStream(uri) ?: throw FontUnavailable("\"$name\" could not be opened.")
+                    Result.success(stream.use { renderer.fonts.import(it, name) })
+                } catch (e: FontUnavailable) {
+                    Result.failure(e)
+                } catch (e: Exception) {
+                    Result.failure(FontUnavailable("\"$name\" could not be read: ${e.message ?: e.javaClass.simpleName}"))
+                }
+            }
+            vm.busy.value = null
+            result.fold(
+                onSuccess = { font ->
+                    if (selected()?.kind == ClipKind.TEXT || styleTarget() != null) chooseFont(font.id) else recordFont(font.id)
+                    vm.showInfo("Imported the font \"${font.name}\".")
+                },
+                onFailure = { vm.showMessage(it.message ?: "The font could not be imported.") },
+            )
+        }
+    }
+
+    // ---- Subtitles (TXT-08..TXT-11) -----------------------------------------------------------------
+
+    fun subtitleTracks(): List<Track> = timeline?.tracks?.filter { it.kind == TrackKind.SUBTITLE }.orEmpty()
+
+    /** A 2 s cue at the playhead on the selected cue's track, or the top subtitle track (made if needed). */
+    fun addCue() {
+        val track = selected()?.takeIf { it.kind == ClipKind.SUBTITLE }?.let { trackOf(it) } ?: subtitleTracks().firstOrNull()
+        vm.edit { t, fm -> TextEdits.addCue(t, fm, track?.id, view.playheadUs, "Subtitle") }
+            .also { if (it) vm.updateView { v -> v.copy(clipLevel = ClipLevel.TEXT_EDIT) } }
+    }
+
+    fun setTiming(startUs: Long, endUs: Long) {
+        val clip = selected() ?: return
+        vm.edit { t, fm -> TextEdits.setTiming(t, fm, clip.id, startUs, endUs) }
+    }
+
+    fun setSubtitleY(y: Double) {
+        val clip = selected()?.takeIf { it.kind == ClipKind.SUBTITLE } ?: return
+        val track = trackOf(clip) ?: return
+        vm.edit { t, _ -> TextEdits.setSubtitleY(t, track.id, y) }
+    }
+
+    /**
+     * TXT-10: reads an SRT file. Every malformed entry is reported with its line number and nothing is
+     * imported, so no cue is ever silently dropped; overlapping cues go onto extra tracks (TXT-11).
+     */
+    fun importSrt(uri: Uri) {
+        vm.busy.value = "Reading subtitles…"
+        vm.launch {
+            val name = displayName(uri) ?: "Subtitles"
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { vm.context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            vm.busy.value = null
+            if (bytes == null) return@launch vm.showMessage("\"$name\" could not be read.")
+            val parsed = Srt.parseBytes(bytes)
+            if (parsed.problems.isNotEmpty()) {
+                val shown = parsed.problems.take(MAX_PROBLEMS).joinToString("\n") { "Line ${it.line}: ${it.message}" }
+                val more = if (parsed.problems.size > MAX_PROBLEMS) "\n…and ${parsed.problems.size - MAX_PROBLEMS} more" else ""
+                return@launch vm.showMessage("\"$name\" was not imported because some entries are malformed:\n$shown$more")
+            }
+            if (parsed.cues.isEmpty()) return@launch vm.showMessage("\"$name\" has no subtitles in it.")
+            val trackName = name.substringBeforeLast('.').ifBlank { "Subtitles" }
+            if (vm.edit { t, fm -> TextEdits.importCues(t, fm, parsed.cues, trackName) }) {
+                vm.showInfo("Imported ${parsed.cues.size} subtitles from \"$name\".")
+            }
+        }
+    }
+
+    /** The track to export as SRT: the selected cue's, else the top subtitle track. */
+    fun exportTrack(): Track? = selected()?.takeIf { it.kind == ClipKind.SUBTITLE }?.let { trackOf(it) } ?: subtitleTracks().firstOrNull()
+
+    /** TXT-10: writes [trackId]'s cues as SRT (UTF-8, CRLF) to the document the owner created. */
+    fun exportSrt(trackId: String, uri: Uri) {
+        val t = timeline ?: return
+        val text = Srt.write(TextEdits.cuesOf(t, trackId))
+        vm.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { vm.context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)); true } ?: false }
+                    .getOrElse { false }
+            }
+            if (ok) vm.showInfo("Saved the subtitles as SRT.") else vm.showMessage("The SRT file could not be written there. Choose another place.")
+        }
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        vm.context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+
+    private companion object {
+        const val MAX_PROBLEMS = 5
+    }
+}

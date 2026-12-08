@@ -1,5 +1,6 @@
 package com.vedit.engine.render
 
+import com.vedit.engine.render.text.TextRenderer
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.opengl.EGLSurface
@@ -43,6 +44,7 @@ data class PreviewStatus(
  */
 class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) {
     private val resolver = context.applicationContext.contentResolver
+    private val text = TextRenderer.get(context)
     private val thread = HandlerThread("VeditRender").apply { start() }
     private val handler = Handler(thread.looper)
     private val callbackThread = HandlerThread("VeditFrames").apply { start() }
@@ -83,7 +85,7 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
             window = e.createWindowSurface(surface)
             windowW = width
             windowH = height
-            if (compositor == null) compositor = Compositor(e, resolver, callbacks, budget())
+            if (compositor == null) compositor = Compositor(e, resolver, callbacks, budget(), text)
             lastDrawn = null
             drawLatest()
         } catch (t: Throwable) {

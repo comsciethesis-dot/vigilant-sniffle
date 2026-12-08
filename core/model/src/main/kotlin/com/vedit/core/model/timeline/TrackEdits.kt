@@ -32,7 +32,7 @@ object TrackEdits {
         val neighbourIndex = if (up) index - 1 else index + 1
         val neighbour = t.tracks.getOrNull(neighbourIndex)
         if (neighbour == null || neighbour.kind != track.kind) {
-            val kind = if (track.kind == TrackKind.VIDEO) "video" else "audio"
+            val kind = trackPrefix(track.kind).lowercase()
             return rejected(if (up) "\"${track.name}\" is already the top $kind track." else "\"${track.name}\" is already the bottom $kind track.")
         }
         val list = t.tracks.toMutableList()
@@ -45,7 +45,7 @@ object TrackEdits {
 
     fun setHidden(t: Timeline, trackId: String, hidden: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
-        if (track.kind != TrackKind.VIDEO) return rejected("Only video tracks can be hidden; mute audio tracks instead.")
+        if (!track.kind.isVisual) return rejected("Only video, text and subtitle tracks can be hidden; mute audio tracks instead.")
         return setFlag(t, trackId) { it.copy(hidden = hidden) }
     }
 

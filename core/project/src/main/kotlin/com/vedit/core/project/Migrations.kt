@@ -14,6 +14,7 @@ object Migrations {
     val ALL: List<Migration> = listOf(
         Migration(1, ::v1ToV2),
         Migration(2, ::v2ToV3),
+        Migration(3, ::v3ToV4),
     )
 
     /** PRJ-13: v1 → v2 adds an empty timeline. Everything else is kept exactly as it was. */
@@ -53,6 +54,29 @@ object Migrations {
             JsonObject(t + ("clips" to JsonArray(clips)))
         }
         return JsonObject(v2 + ("schemaVersion" to JsonPrimitive(3)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
+
+    /**
+     * M3 Part B: v3 → v4 adds text (TXT-01..TXT-11): every clip gets `text` and `textStyle` (null: a media
+     * clip), every track gets `textStyle` (null) and `subtitleY` (0.36), and the project an empty `fonts`
+     * list. A format 3 file can't hold text, so one that already has these fields is refused.
+     */
+    fun v3ToV4(v3: JsonObject): JsonObject {
+        require(!v3.containsKey("fonts")) { "a format 3 project already has fonts" }
+        val timeline = v3["timeline"] as? JsonObject ?: error("a format 3 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            require(!t.containsKey("textStyle")) { "a format 3 track already has a text style" }
+            val kind = (t["kind"] as? JsonPrimitive)?.content
+            require(kind == "VIDEO" || kind == "AUDIO") { "a format 3 track is of kind $kind" }
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require(!c.containsKey("text")) { "a format 3 clip already has text" }
+                JsonObject(c + mapOf("text" to JsonNull, "textStyle" to JsonNull))
+            }
+            JsonObject(t + mapOf("clips" to JsonArray(clips), "textStyle" to JsonNull, "subtitleY" to JsonPrimitive(0.36)))
+        }
+        return JsonObject(v3 + ("schemaVersion" to JsonPrimitive(4)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))) + ("fonts" to JsonArray(emptyList())))
     }
 
     /** The default look as format 3 writes it; spelled out so the step never follows later class changes. */

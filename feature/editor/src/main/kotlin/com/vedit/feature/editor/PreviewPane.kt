@@ -4,14 +4,12 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,30 +73,34 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
         }
         if (editable) PreviewGestureLayer(vm, canvas, rect)
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A compact banner at the top; only its Relink button takes touches, so the rest of the
+            // preview stays usable (owner request, Part B).
+            offline?.let { o -> OfflineBanner(o) { vm.pause(); vm.relink.start(o.item) } }
             for (n in notices.take(MAX_NOTICES)) Badge(n, MaterialTheme.colorScheme.error)
             if (notices.size > MAX_NOTICES) Badge("…and ${notices.size - MAX_NOTICES} more", MaterialTheme.colorScheme.error)
         }
-        offline?.let { o -> OfflineCard(o, { vm.pause(); vm.relink.start(o.item) }, Modifier.align(Alignment.Center).padding(12.dp)) }
         if (playing && status.cantKeepUp) Badge("Preview can't keep up", Color(0xFFFFD54F), Modifier.align(Alignment.BottomEnd).padding(6.dp))
         if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5), Modifier.align(Alignment.BottomStart).padding(6.dp))
     }
 }
 
-/** The offline-file notice (MED-09): one plain sentence, the file's name, and a tap to relink it. */
+/** The offline-file notice (MED-09): one line saying a file is offline, its name, and a Relink button. */
 @Composable
-private fun OfflineCard(o: OfflineNotice, onRelink: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.widthIn(max = 360.dp).background(Color.Black.copy(alpha = 0.8f), MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = "Relink \"${o.item.displayName}\"", onClick = onRelink).padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun OfflineBanner(o: OfflineNotice, onRelink: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.8f), MaterialTheme.shapes.small)
+            .semantics(mergeDescendants = false) { contentDescription = OFFLINE_BANNER_DESCRIPTION }.padding(start = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icons.Outlined.LinkOff, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-        Text(OfflineNotice.MESSAGE, color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        val where = if (o.atPlayhead) "" else " (elsewhere on the timeline)"
-        val more = if (o.others > 0) " · ${o.others} more offline" else ""
-        Text("\"${o.item.displayName}\"$where$more", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        FilledTonalButton(onClick = onRelink, Modifier.heightIn(min = 48.dp)) { Text("Relink") }
+        Icon(Icons.Outlined.LinkOff, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(OfflineNotice.MESSAGE, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val where = if (o.atPlayhead) "" else " (elsewhere on the timeline)"
+            val more = if (o.others > 0) " · ${o.others} more offline" else ""
+            Text("\"${o.item.displayName}\"$where$more", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        TextButton(onClick = onRelink, Modifier.heightIn(min = 48.dp)) { Text("Relink") }
     }
 }
 
@@ -111,6 +113,7 @@ private fun Badge(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 private const val MAX_NOTICES = 3
+const val OFFLINE_BANNER_DESCRIPTION = "Offline file"
 
 /**
  * Hands the SurfaceView's surface to the renderer while it exists. The surface's buffer follows the

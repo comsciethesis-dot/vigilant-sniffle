@@ -77,8 +77,8 @@ internal fun FrameMath.shift(c: Clip, deltaFrames: Long): Clip =
  * speed, keeping the source bound valid. Photos stay at 0 and freeze frames keep their still.
  */
 internal fun FrameMath.advanceSource(c: Clip, frames: Long, sourceInUs: Long = c.sourceInUs): Long = when {
-    c.kind == ClipKind.IMAGE -> 0
     c.frozen -> sourceInUs
+    !c.isMoving -> 0
     frames >= 0 -> sourceInUs + Speed.sourceSpan(minSpanUs(frames), c.speedPercent)
     else -> sourceInUs - Speed.sourceSpanCeil(maxSpanUs(-frames), c.speedPercent)
 }
@@ -96,17 +96,32 @@ internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs, s
 internal fun FrameMath.maxFramesBefore(c: Clip): Long? =
     if (!c.isMoving) null else framesWithin(Speed.timelineWithin(c.sourceInUs, c.speedPercent))
 
-/** Video tracks are searched from the bottom (main track) upwards, audio tracks from the top down. */
+/** Video and text tracks are searched from the bottom upwards, audio tracks from the top down. */
 internal fun Timeline.placementOrder(kind: TrackKind): List<Track> =
-    if (kind == TrackKind.VIDEO) tracksOf(kind).asReversed() else tracksOf(kind)
+    if (kind == TrackKind.AUDIO) tracksOf(kind) else tracksOf(kind).asReversed()
 
-/** Adds a new empty track of [kind]: video tracks go on top, audio tracks at the bottom. */
-internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen): Pair<Timeline, Track> {
-    val prefix = if (kind == TrackKind.VIDEO) "Video" else "Audio"
+/** Name prefix of new tracks of [kind]. */
+internal fun trackPrefix(kind: TrackKind): String = when (kind) {
+    TrackKind.VIDEO -> "Video"
+    TrackKind.AUDIO -> "Audio"
+    TrackKind.TEXT -> "Text"
+    TrackKind.SUBTITLE -> "Subtitles"
+}
+
+/**
+ * Adds a new empty track of [kind]: text and subtitle tracks go on top of everything, video tracks on
+ * top of the video tracks (under any text), audio tracks at the bottom.
+ */
+internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen, name: String? = null): Pair<Timeline, Track> {
+    val prefix = trackPrefix(kind)
     val used = tracks.map { it.name }.toSet()
     var n = tracksOf(kind).size + 1
     while ("$prefix $n" in used) n++
-    val track = Track(gen.track(), kind, "$prefix $n")
-    val list = if (kind == TrackKind.VIDEO) listOf(track) + tracks else tracks + track
+    val track = Track(gen.track(), kind, name ?: "$prefix $n", textStyle = if (kind == TrackKind.SUBTITLE) com.vedit.core.model.text.TextStyle.SUBTITLE_DEFAULT else null)
+    val list = when (kind) {
+        TrackKind.TEXT, TrackKind.SUBTITLE -> listOf(track) + tracks
+        TrackKind.VIDEO -> tracks.indexOfFirst { !it.kind.isText }.let { i -> if (i < 0) tracks + track else tracks.take(i) + track + tracks.drop(i) }
+        TrackKind.AUDIO -> tracks + track
+    }
     return copy(tracks = list) to track
 }

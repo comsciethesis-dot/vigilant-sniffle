@@ -156,8 +156,10 @@ object ExportPlanner {
     ): List<String> {
         val out = LinkedHashSet<String>()
         for (track in t.tracks) {
-            if (track.kind == TrackKind.VIDEO && track.hidden) continue
+            if (track.kind.isVisual && track.hidden) continue
             if (track.kind == TrackKind.AUDIO && track.muted) continue
+            // Text and cues use no media; a missing font fails the frame with its reason (TXT-02).
+            if (track.kind.isText) continue
             for (clip in track.clips) {
                 val item = media[clip.mediaId]
                 val name = item?.displayName ?: clip.mediaId

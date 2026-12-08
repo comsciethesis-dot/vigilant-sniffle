@@ -1,17 +1,31 @@
 package com.vedit.core.model.timeline
 
+import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.visual.ClipVisual
 import kotlinx.serialization.Serializable
 
-/** Video tracks hold video and image clips; audio tracks hold audio clips. */
+/**
+ * Video tracks hold video and image clips; audio tracks hold audio clips. Text tracks hold text clips
+ * (TXT-01) and subtitle tracks hold timed cues (TXT-08); both are shown above the video tracks.
+ */
 @Serializable
-enum class TrackKind { VIDEO, AUDIO }
+enum class TrackKind {
+    VIDEO, AUDIO, TEXT, SUBTITLE;
+
+    /** Text and subtitle tracks: drawn over every video track. */
+    val isText: Boolean get() = this == TEXT || this == SUBTITLE
+
+    /** Tracks with a picture: video, text and subtitles (they can be hidden; their clips can be selected on the preview). */
+    val isVisual: Boolean get() = this != AUDIO
+}
 
 @Serializable
 enum class ClipKind(val trackKind: TrackKind) {
     VIDEO(TrackKind.VIDEO),
     IMAGE(TrackKind.VIDEO),
     AUDIO(TrackKind.AUDIO),
+    TEXT(TrackKind.TEXT),
+    SUBTITLE(TrackKind.SUBTITLE),
 }
 
 /**
@@ -45,19 +59,26 @@ data class Clip(
     val frozen: Boolean = false,
     /** Position, scale, rotation, crop, flip, opacity, fit, background and blend (VID-02..VID-08). Schema v3. */
     val visual: ClipVisual = ClipVisual.DEFAULT,
+    /** The words of a text clip or subtitle cue (TXT-01, TXT-08); null for media clips. Schema v4. */
+    val text: String? = null,
+    /** A text clip's look (TXT-03, TXT-04); null for media clips and subtitle cues (their track has one). Schema v4. */
+    val textStyle: TextStyle? = null,
 ) {
     val durationUs: Long get() = endUs - startUs
 
     /** True if the clip reads its source as time passes (not a photo or freeze frame). */
-    val isMoving: Boolean get() = kind != ClipKind.IMAGE && !frozen
+    val isMoving: Boolean get() = (kind == ClipKind.VIDEO || kind == ClipKind.AUDIO) && !frozen
+
+    /** Text clips and subtitle cues: no media file. */
+    val isText: Boolean get() = kind.trackKind.isText
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs
 
     /** Source time shown at timeline time [timeUs]: `sourceIn + (t − start) × speed`, rounded down. */
     fun sourceTimeAt(timeUs: Long): Long = when {
-        kind == ClipKind.IMAGE -> 0
         frozen -> sourceInUs
+        !isMoving -> 0
         else -> sourceInUs + Speed.sourceSpan(timeUs - startUs, speedPercent)
     }
 }
@@ -97,7 +118,15 @@ data class Track(
     val hidden: Boolean = false,
     /** Muted audio tracks are silent in preview and export (TL-04). */
     val muted: Boolean = false,
-)
+    /** A subtitle track's style, shared by all its cues (TXT-09). Schema v4. */
+    val textStyle: TextStyle? = null,
+    /** Where a subtitle track's cues sit: their centre's offset below the canvas centre, in canvas heights (TXT-09). Schema v4. */
+    val subtitleY: Double = DEFAULT_SUBTITLE_Y,
+) {
+    companion object {
+        const val DEFAULT_SUBTITLE_Y = 0.36
+    }
+}
 
 /** A named point on the timeline (TL-21). */
 @Serializable
@@ -106,7 +135,8 @@ data class Marker(val id: String, val timeUs: Long, val label: String = "")
 /**
  * The project timeline, stored in the v2 manifest. Immutable: every edit is a pure function that
  * returns a new timeline. [tracks] are in display order, top to bottom: all video tracks first
- * (the upper one is drawn over the lower one), then all audio tracks.
+ * (the upper one is drawn over the lower one), then all audio tracks. Text and subtitle tracks (schema v4)
+ * come before every video track.
  */
 @Serializable
 data class Timeline(

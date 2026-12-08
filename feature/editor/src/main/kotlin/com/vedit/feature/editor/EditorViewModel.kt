@@ -100,6 +100,11 @@ class EditorViewModel @Inject constructor(
     internal val actions = EditorActions(this)
     /** Transform, crop, flip, opacity, canvas, speed, freeze, blend, overlay and replace (M3 Part A). */
     internal val visual = VisualActions(this)
+    internal val layers = PreviewLayers(this)
+    /** Text clips and subtitles (TXT-01..TXT-11). */
+    internal val text = TextActions(this)
+    /** A text style while a slider is still moving; one undoable edit when released. */
+    internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /**
      * A clip's look while a gesture or slider is still moving (clip id → look). The preview draws it
      * straight away; it becomes one undoable edit when the finger lifts ([VisualActions.commitLive]).
@@ -147,8 +152,8 @@ class EditorViewModel @Inject constructor(
     private fun startPlayback() {
         val stored = sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }
         // The preview shows a gesture's look before it is committed, and the whole picture while cropping.
-        val manifests = combine(stored, live, _view.map { v -> v.selection.singleOrNull().takeIf { v.clipLevel == ClipLevel.CROP } }.distinctUntilChanged()) { m, l, cropping ->
-            LiveLook.apply(m, l, cropping)
+        val manifests = combine(stored, live, _view.map { v -> v.selection.singleOrNull().takeIf { v.clipLevel == ClipLevel.CROP } }.distinctUntilChanged(), liveStyle) { m, l, cropping, style ->
+            LiveLook.apply(m, l, cropping, style)
         }
         // Codec checks for every media item, before anything of it is decoded (DEV-04).
         viewModelScope.launch {

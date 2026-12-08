@@ -37,7 +37,7 @@ class TrackEditsTest {
         t = TrackEdits.setHidden(t, v, true).ok()
         t = TrackEdits.setMuted(t, a, true).ok()
         assertTrue(t.named("Video 1").locked && t.named("Video 1").hidden && t.named("Audio 1").muted)
-        assertTrue(TrackEdits.setHidden(t, a, true).refusal().contains("Only video tracks"))
+        assertTrue(TrackEdits.setHidden(t, a, true).refusal().contains("Only video, text and subtitle tracks"))
         assertTrue(TrackEdits.setMuted(t, v, true).refusal().contains("Only audio tracks"))
         assertTrue(TrackEdits.delete(t, v).refusal().contains("locked"))
         // Renaming and unlocking a locked track is allowed.

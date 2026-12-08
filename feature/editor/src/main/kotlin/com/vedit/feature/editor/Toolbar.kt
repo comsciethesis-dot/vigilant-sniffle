@@ -20,7 +20,12 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -63,6 +68,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -82,14 +91,20 @@ import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
 
+/** The bar's height at the normal font size; it grows with the phone's font size ([toolbarHeight]). */
 val BOTTOM_TOOLBAR_HEIGHT: Dp = 60.dp
-/** About five buttons show on a 403 dp wide phone; the rest are reached by swiping the bar. */
-val TOOL_BUTTON_WIDTH: Dp = 72.dp
+/** About six buttons show on a 403 dp wide phone (the GT 50 Pro); the rest are reached by swiping the bar. */
+val TOOL_BUTTON_WIDTH: Dp = 64.dp
+/** Tool labels: 12 sp, up to two lines, never cut short (owner request, Part B). */
+private val TOOL_LABEL_SIZE = 12.sp
+private val TOOL_LABEL_LINE = 14.sp
+private val TOOL_ICON = 24.dp
 const val BOTTOM_TOOLBAR_TAG = "bottom-toolbar"
 const val TOOLBAR_BACK = "Back"
+const val TOOL_LABEL_TAG = "tool-label"
 
 /** The bar's levels (UI-05). A group button opens its level in place; the back arrow returns to MAIN. */
-enum class ToolLevel { MAIN, ADD_TRACK, ASPECT, PLAYHEAD, MARKERS, IN_OUT, EDIT_OPTIONS }
+enum class ToolLevel { MAIN, ADD_TRACK, ASPECT, PLAYHEAD, MARKERS, IN_OUT, EDIT_OPTIONS, SUBTITLES }
 
 /** What the bar shows: the main level or a group, or tools for the selected clips or marker. */
 sealed interface ToolbarMode {
@@ -114,6 +129,12 @@ class ToolbarHandlers(
     val onAddAudio: () -> Unit,
     val onPhotoDuration: (String) -> Unit,
     val onRenameMarker: (String) -> Unit,
+    /** TXT-02: the file picker for a TTF or OTF font. */
+    val onImportFont: () -> Unit = {},
+    /** TXT-10: the file picker for an SRT file. */
+    val onImportSrt: () -> Unit = {},
+    /** TXT-10: create-document for a subtitle track's SRT (track id, track name). */
+    val onExportSrt: (String, String) -> Unit = { _, _ -> },
 )
 
 /** The aspect ratios offered by the Aspect ratio tool, null meaning Original. */
@@ -134,14 +155,14 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
     val mode = toolbarMode(view)
     fun open(level: ToolLevel) = vm.updateView { it.copy(toolLevel = level) }
     Row(
-        Modifier.testTag(BOTTOM_TOOLBAR_TAG).fillMaxWidth().height(BOTTOM_TOOLBAR_HEIGHT).background(MaterialTheme.colorScheme.surfaceContainerLow),
+        Modifier.testTag(BOTTOM_TOOLBAR_TAG).fillMaxWidth().height(toolbarHeight()).background(MaterialTheme.colorScheme.surfaceContainerLow),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val back: (() -> Unit)? = when (mode) {
             ToolbarMode.Level(ToolLevel.MAIN) -> null
             is ToolbarMode.Level -> ({ open(ToolLevel.MAIN) })
             // In a clip sub-level the arrow returns to the clip tools; from the clip tools it deselects.
-            ToolbarMode.Clips -> if (view.clipLevel != null) ({ vm.visual.open(null) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            ToolbarMode.Clips -> if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
             ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
         }
         if (back != null) {
@@ -154,6 +175,8 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.AddPhotoAlternate, "Add media", onClick = h.onAddMedia)
                     Tool(Icons.Outlined.LibraryMusic, "Add audio", onClick = h.onAddAudio)
                     Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
+                    Tool(Icons.Outlined.TextFields, "Text", onClick = vm.text::addText)
+                    Tool(Icons.Outlined.Subtitles, "Subtitles") { open(ToolLevel.SUBTITLES) }
                     Tool(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add track") { open(ToolLevel.ADD_TRACK) }
                     Tool(Icons.Outlined.AspectRatio, "Aspect ratio") { open(ToolLevel.ASPECT) }
                     Tool(Icons.Outlined.ContentCut, "Split all", onClick = a::split)
@@ -191,17 +214,28 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.AutoMirrored.Outlined.Logout, "Set out", onClick = a::setOut)
                     if (timeline.inUs != null || timeline.outUs != null) Tool(Icons.Outlined.LayersClear, "Clear in/out", onClick = a::clearInOut)
                 }
+                ToolbarMode.Level(ToolLevel.SUBTITLES) -> {
+                    Tool(Icons.Outlined.UploadFile, "Import SRT", onClick = h.onImportSrt)
+                    Tool(Icons.Outlined.AddComment, "Add cue", onClick = vm.text::addCue)
+                    for (track in timeline.tracks.filter { it.kind == TrackKind.SUBTITLE }) {
+                        Tool(Icons.Outlined.FileDownload, "Export ${track.name}") { h.onExportSrt(track.id, track.name) }
+                    }
+                }
                 ToolbarMode.Level(ToolLevel.EDIT_OPTIONS) -> {
                     Toggle(Icons.Outlined.Straighten, "Snapping", view.snapping) { vm.updateView { it.copy(snapping = !it.snapping) } }
                     Toggle(Icons.Outlined.Timeline, "Ripple mode", view.ripple) { vm.updateView { it.copy(ripple = !it.ripple) } }
                     Toggle(Icons.Outlined.Repeat, "Loop playback", view.loop) { vm.updateView { it.copy(loop = !it.loop) } }
                     Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
-                ToolbarMode.Clips -> if (view.clipLevel != null) ClipLevelTools(vm, view, view.clipLevel) else {
+                ToolbarMode.Clips -> if (view.clipLevel != null) {
+                    if (!TextLevelTools(vm, view, view.clipLevel, h)) ClipLevelTools(vm, view, view.clipLevel)
+                } else {
+                    val text = vm.text.selected() != null
+                    if (text) TextClipTools(vm, h)
                     Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
                     Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
-                    VisualClipTools(vm, view, timeline, h)
+                    if (!text) VisualClipTools(vm, view, timeline, h)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
@@ -234,12 +268,44 @@ private fun aspectIcon(a: AspectRatio?): ImageVector = when (a) {
     else -> Icons.Outlined.CropLandscape
 }
 
+/**
+ * The bar's height: the icon and two lines of label at the phone's font size, and at least
+ * [BOTTOM_TOOLBAR_HEIGHT], so labels fit when the owner uses a larger font.
+ */
+@Composable
+fun toolbarHeight(): Dp {
+    val density = LocalDensity.current
+    // Two lines, each converted on its own: large font sizes scale non-linearly (Android 14+).
+    val content = TOOL_ICON + with(density) { TOOL_LABEL_LINE.toDp() } * 2 + 8.dp
+    return maxOf(BOTTOM_TOOLBAR_HEIGHT, content)
+}
+
+/**
+ * A button's width: [TOOL_BUTTON_WIDTH], or wider if the label needs it to fit on two lines without
+ * breaking a word ("Duplicate" stays whole; "Aspect ratio" wraps to two lines; at a large font size
+ * "Back one frame" still takes two lines, not three).
+ */
+@Composable
+internal fun toolWidth(label: String): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val needed = remember(label, density) {
+        fun width(text: String) = measurer.measure(text, TextStyle(fontSize = TOOL_LABEL_SIZE), maxLines = 1, softWrap = false).size.width
+        val words = label.split(' ')
+        // The narrowest split into two lines (or one line, for a single word).
+        (1 until words.size).minOfOrNull { cut ->
+            maxOf(width(words.take(cut).joinToString(" ")), width(words.drop(cut).joinToString(" ")))
+        } ?: width(label)
+    }
+    return maxOf(TOOL_BUTTON_WIDTH, with(density) { needed.toDp() } + 8.dp)
+}
+
 @Composable
 internal fun Tool(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
     val highlight = if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)) else Modifier
     TextButton(
         onClick = onClick,
-        modifier = Modifier.width(TOOL_BUTTON_WIDTH).height(BOTTOM_TOOLBAR_HEIGHT).then(highlight)
+        modifier = Modifier.width(toolWidth(label)).height(toolbarHeight()).then(highlight)
             .semantics { if (selected) stateDescription = "selected" },
         shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(2.dp),
     ) { ToolFace(icon, label) }
@@ -250,7 +316,7 @@ internal fun Tool(icon: ImageVector, label: String, selected: Boolean = false, o
 internal fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () -> Unit) {
     TextButton(
         onClick = onToggle,
-        modifier = Modifier.width(TOOL_BUTTON_WIDTH).height(BOTTOM_TOOLBAR_HEIGHT)
+        modifier = Modifier.width(toolWidth(label)).height(toolbarHeight())
             .semantics { role = Role.Switch; stateDescription = if (on) "on" else "off" },
         shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(2.dp),
     ) {
@@ -265,7 +331,11 @@ internal fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () 
 @Composable
 private fun ToolFace(icon: ImageVector, label: String, tint: Color = Color.Unspecified) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
-        Text(label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
+        Icon(icon, contentDescription = null, Modifier.size(TOOL_ICON), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
+        // Wraps at spaces onto a second centred line; never ellipsized (EditorLayoutTest checks every level).
+        Text(
+            label, Modifier.testTag(TOOL_LABEL_TAG), fontSize = TOOL_LABEL_SIZE, lineHeight = TOOL_LABEL_LINE, maxLines = 2,
+            overflow = TextOverflow.Visible, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

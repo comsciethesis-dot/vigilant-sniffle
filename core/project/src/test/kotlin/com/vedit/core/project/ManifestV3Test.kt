@@ -25,7 +25,7 @@ class ManifestV3Test {
         val v2Json = ManifestCodec.json.parseToJsonElement(v2Fixture()).jsonObject
         assertEquals(2, (v2Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v2Fixture())
-        assertEquals(3, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         val clips = m.timeline.allClips().map { it.second }.toList()
         assertEquals(4, clips.size)
         for (c in clips) {
@@ -38,8 +38,8 @@ class ManifestV3Test {
         // Everything v2 had is unchanged: removing the v3 fields from the re-encoded JSON gives the v2 JSON back.
         val v3Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals(stripV3(v2Json), stripV3(v3Json) - "schemaVersion" + ("schemaVersion" to JsonPrimitive(2)))
-        // The migration writes the defaults explicitly, exactly as the v3 encoder writes them.
-        val migrated = Migrations.v2ToV3(v2Json)
+        // The migration writes the defaults explicitly, exactly as the encoder writes them (after the v4 step).
+        val migrated = Migrations.v3ToV4(Migrations.v2ToV3(v2Json))
         assertEquals(v3Json.getValue("timeline"), migrated.getValue("timeline"))
     }
 
@@ -67,10 +67,10 @@ class ManifestV3Test {
         val tl = root.getValue("timeline").jsonObject
         val tracks = tl.getValue("tracks").jsonArray.map { tr ->
             val o = tr.jsonObject
-            JsonObject(o + ("clips" to kotlinx.serialization.json.JsonArray(o.getValue("clips").jsonArray.map { c ->
-                JsonObject(c.jsonObject - setOf("speedPercent", "keepPitch", "frozen", "visual"))
+            JsonObject(o - setOf("textStyle", "subtitleY") + ("clips" to kotlinx.serialization.json.JsonArray(o.getValue("clips").jsonArray.map { c ->
+                JsonObject(c.jsonObject - setOf("speedPercent", "keepPitch", "frozen", "visual", "text", "textStyle"))
             })))
         }
-        return JsonObject(root + ("timeline" to JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+        return JsonObject(root - "fonts" + ("timeline" to JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
     }
 }

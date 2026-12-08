@@ -8,6 +8,7 @@ import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.ReplaceEdits
 import com.vedit.core.model.timeline.SpeedEdits
+import com.vedit.core.model.timeline.TextEdits
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
 import com.vedit.core.model.timeline.VisualEdits
@@ -22,7 +23,14 @@ import com.vedit.engine.media.BlackBars
 import kotlinx.coroutines.launch
 
 /** Sub-levels of the clip tools (UI-05), each opened in place with the back arrow. */
-enum class ClipLevel { TRANSFORM, CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND }
+enum class ClipLevel(val parent: ClipLevel? = null) {
+    TRANSFORM, CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
+    /** Text (TXT-01..TXT-06): the input field, and Font, Style (with its own sub-levels), Alignment, Presets. */
+    TEXT_EDIT, FONT, STYLE, ALIGN, PRESETS,
+    COLOR(STYLE), SIZE(STYLE), STROKE(STYLE), SHADOW(STYLE), BOX(STYLE),
+    /** Subtitle cues (TXT-08, TXT-09): timing, and the track's position on the canvas. */
+    TIMING, POSITION,
+}
 
 /** Crop shapes offered in the Crop level (VID-03); null sides mean Free. */
 enum class CropAspect(val label: String, val w: Int?, val h: Int?) {
@@ -38,9 +46,16 @@ sealed interface ImportTarget {
 
 /** The timeline the preview draws: with a gesture's look not yet committed, and uncropped while cropping. */
 object LiveLook {
-    fun apply(m: ProjectManifest, live: Pair<String, ClipVisual>?, croppingClipId: String?): ProjectManifest {
-        if (live == null && croppingClipId == null) return m
+    fun apply(m: ProjectManifest, live: Pair<String, ClipVisual>?, croppingClipId: String?, style: LiveStyle? = null): ProjectManifest {
+        if (live == null && croppingClipId == null && style == null) return m
         var t = m.timeline
+        if (style != null) {
+            val r = when (val target = style.target) {
+                is StyleTarget.Clips -> TextEdits.setStyle(t, target.ids) { style.style }
+                is StyleTarget.SubtitleTrack -> TextEdits.setTrackStyle(t, target.trackId) { style.style }
+            }
+            t = (r as? EditResult.Applied)?.timeline ?: t
+        }
         if (live != null) t = (VisualEdits.replaceVisual(t, live.first, live.second) as? EditResult.Applied)?.timeline ?: t
         if (croppingClipId != null && t.clip(croppingClipId)?.kind?.trackKind == TrackKind.VIDEO) {
             t = (VisualEdits.setVisual(t, listOf(croppingClipId)) { it.copy(crop = CropRect.FULL) } as? EditResult.Applied)?.timeline ?: t

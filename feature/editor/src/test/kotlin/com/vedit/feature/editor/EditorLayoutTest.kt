@@ -153,9 +153,9 @@ class EditorLayoutTest {
     }
 
     @Test fun bottomToolbarScrollsChangesLevelInPlaceAndHasLargeTargets() {
-        // Nothing selected: the main level, one scrollable row with about five buttons in view.
+        // Nothing selected: the main level, one scrollable row with about six buttons in view.
         assertEquals(MAIN, tools())
-        assertTrue("visible ${visibleTools()}", visibleTools() in 5..6)
+        assertTrue("visible ${visibleTools()}", visibleTools() in 6..7) // about six on the GT 50 Pro
         val nodes = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG))).fetchSemanticsNodes()
         for (n in nodes) assertTrue("${label(n)} is ${n.size}", n.size.width >= 48 * d - 1 && n.size.height >= 48 * d - 1)
 
@@ -232,9 +232,9 @@ class EditorLayoutTest {
     }
 
     private companion object {
-        val MAIN = listOf("Add media", "Add audio", "Overlay", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
+        val MAIN = listOf("Add media", "Add audio", "Overlay", "Text", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
         /** The look sub-levels of a selected video or photo clip (M3 Part A). */
         val LOOK = listOf("Transform", "Crop", "Flip", "Opacity", "Canvas")
-        val GROUPS = listOf("Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
+        val GROUPS = listOf("Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
     }
 }

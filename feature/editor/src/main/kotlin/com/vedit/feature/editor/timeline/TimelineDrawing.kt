@@ -122,9 +122,11 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
 
 private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
     val item = s.media[clip.mediaId]
-    val missing = clip.mediaId in s.missing || item == null
+    val missing = !clip.isText && (clip.mediaId in s.missing || item == null)
     val base = when {
         missing -> s.colors.missing
+        clip.kind == ClipKind.TEXT -> TEXT_CLIP
+        clip.kind == ClipKind.SUBTITLE -> SUBTITLE_CLIP
         clip.kind == ClipKind.VIDEO -> s.colors.video
         clip.kind == ClipKind.IMAGE -> s.colors.image
         else -> s.colors.audio
@@ -139,8 +141,10 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
             ClipKind.VIDEO -> s.strips[clip.mediaId]?.let { drawStrip(s, clip, it, visL, visR, top, h, alpha) }
             ClipKind.IMAGE -> s.photos[clip.mediaId]?.let { drawPhoto(it, visL, visR, l, top, h, alpha) }
             ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (track.muted) s.colors.waveMuted else s.colors.wave) }
+            ClipKind.TEXT, ClipKind.SUBTITLE -> Unit
         }
-        val name = item?.displayName ?: "Unknown media"
+        // Text clips and cues show their words (first line), like CapCut.
+        val name = if (clip.isText) clip.text.orEmpty().replace('\n', ' ') else item?.displayName ?: "Unknown media"
         val label = if (missing) "Offline: $name" else name
         val maxW = (visR - visL - 8 * s.dp).roundToInt()
         if (maxW > 12 * s.dp) {
@@ -163,6 +167,9 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
             style = Stroke(1.5f * s.dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * s.dp, 4 * s.dp))))
     }
 }
+
+private val TEXT_CLIP = Color(0xFFB8860B)
+private val SUBTITLE_CLIP = Color(0xFF00838F)
 
 /** TL-24: tiles of the video's strip, each showing the source time at its left edge. */
 private fun DrawScope.drawStrip(s: TimelineScene, clip: Clip, strip: StripImage, visL: Float, visR: Float, top: Float, h: Float, alpha: Float) {

@@ -6,6 +6,8 @@ plugins {
 
 android {
     namespace = "com.vedit.engine.render"
+    // Text layout tests run Android's real text stack in Robolectric with the bundled font assets.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {
@@ -13,4 +15,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
 }

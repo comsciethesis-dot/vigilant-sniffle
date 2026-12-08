@@ -1,5 +1,6 @@
 package com.vedit.engine.export
 
+import com.vedit.engine.render.text.TextRenderer
 import android.content.ContentResolver
 import android.os.Handler
 import android.os.HandlerThread
@@ -50,6 +51,8 @@ data class ExportProgress(val fraction: Double, val remainingMs: Long?, val ther
  */
 class Exporter(
     private val resolver: ContentResolver,
+    /** The app's text renderer ([TextRenderer.get]), shared with the preview so text matches (TXT-12). */
+    private val text: TextRenderer,
     private val job: ExportJob,
     private val output: File,
     private val isCancelled: () -> Boolean,
@@ -99,7 +102,7 @@ class Exporter(
                 override val height = plan.resolution.height
                 override fun makeCurrent() = e.makeCurrent(w)
             }
-            val c = Compositor(e, resolver, Handler(callbackThread.looper), job.budget).also { compositor = it }
+            val c = Compositor(e, resolver, Handler(callbackThread.looper), job.budget, text).also { compositor = it }
             c.project = job.render
 
             val totalSamples = AudioTime.sampleAt(plan.durationUs)
@@ -146,7 +149,7 @@ class Exporter(
                 }
             }
             if (isCancelled()) throw CancellationException("Export cancelled")
-            video.finish()
+            video.finish(fm.timeOf(plan.frameCount))
             audio.finish(totalSamples)
             sink.finish()
             VLog.i(TAG, "Exported ${plan.frameCount} frames, ${totalSamples} samples to ${output.name} (${output.length()} bytes)")
