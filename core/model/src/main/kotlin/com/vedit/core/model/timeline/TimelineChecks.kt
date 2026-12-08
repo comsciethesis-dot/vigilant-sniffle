@@ -7,6 +7,8 @@ object TimelineValidator {
     fun problems(t: Timeline, fm: FrameMath): List<String> = buildList {
         val firstAudio = t.tracks.indexOfFirst { it.kind == TrackKind.AUDIO }
         if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind == TrackKind.VIDEO }) add("a video track is below an audio track")
+        val firstMedia = t.tracks.indexOfFirst { !it.kind.isText }
+        if (firstMedia >= 0 && t.tracks.drop(firstMedia).any { it.kind.isText }) add("a text or subtitle track is below a video or audio track")
         val trackIds = t.tracks.map { it.id }
         if (trackIds.size != trackIds.toSet().size) add("duplicate track ids")
         val clipIds = t.allClips().map { it.second.id }.toList()
@@ -29,6 +31,9 @@ object TimelineValidator {
                 if (c.speedPercent !in Speed.MIN_PERCENT..Speed.MAX_PERCENT) add("${c.id} has speed ${c.speedPercent}%")
                 if (!c.isMoving && c.speedPercent != Speed.NORMAL) add("${c.id} is a still with a speed change")
                 if (c.frozen && c.kind != ClipKind.VIDEO) add("${c.id} is a freeze frame but not a video")
+                if (c.isText != (c.text != null)) add("${c.id} has text but is not a text clip or cue, or the other way round")
+                if (c.kind == ClipKind.TEXT && c.textStyle == null) add("${c.id} is a text clip without a style")
+                if (c.isText && c.sourceInUs != 0L) add("${c.id} is text with a source offset")
                 if (c.sourceInUs < 0) add("${c.id} starts before its source")
                 val limit = fm.maxFramesFrom(c)
                 if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")

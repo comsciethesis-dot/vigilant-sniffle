@@ -22,6 +22,16 @@ object Snapping2D {
         canvasHeight: Int,
         thresholdPx: Double,
         rotationThresholdDeg: Double = 4.0,
+    ): SnapResult = snap(v, { VisualGeometry.layer(pictureWidth, pictureHeight, canvasWidth, canvasHeight, it) }, canvasWidth, canvasHeight, thresholdPx, rotationThresholdDeg)
+
+    /** The same for any clip shape: [geometryOf] places the clip for a look (a picture, or a text box). */
+    fun snap(
+        v: ClipVisual,
+        geometryOf: (ClipVisual) -> LayerGeometry,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        thresholdPx: Double,
+        rotationThresholdDeg: Double = 4.0,
     ): SnapResult {
         var out = v
         var rotationSnapped = false
@@ -32,7 +42,7 @@ object Snapping2D {
         } else if (v.rotation == nearest) {
             rotationSnapped = true
         }
-        val g = VisualGeometry.layer(pictureWidth, pictureHeight, canvasWidth, canvasHeight, out)
+        val g = geometryOf(out)
         val b = g.bounds
         val guides = mutableListOf<Guide>()
         val w = canvasWidth.toDouble()

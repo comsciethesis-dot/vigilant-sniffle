@@ -26,7 +26,12 @@ object ClipEdits {
         val moving = t.withLinked(clipIds + anchorId)
         val target = targetTrackId?.let { t.track(it) ?: return rejected("That track no longer exists.") } ?: anchorTrack
         if (target.kind != anchorTrack.kind) {
-            return rejected(if (anchorTrack.kind == TrackKind.VIDEO) "Video and image clips can only go on video tracks." else "Audio clips can only go on audio tracks.")
+            return rejected(when (anchorTrack.kind) {
+                TrackKind.VIDEO -> "Video and image clips can only go on video tracks."
+                TrackKind.AUDIO -> "Audio clips can only go on audio tracks."
+                TrackKind.TEXT -> "Text clips can only go on text tracks."
+                TrackKind.SUBTITLE -> "Subtitle cues can only go on subtitle tracks."
+            })
         }
         val kindTracks = t.tracksOf(anchorTrack.kind)
         val trackShift = kindTracks.indexOf(target) - kindTracks.indexOf(anchorTrack)

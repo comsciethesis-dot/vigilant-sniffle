@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -105,7 +107,8 @@ private fun HeaderRow(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val video = track.kind == TrackKind.VIDEO
+    // Video, text and subtitle tracks can be hidden; audio tracks muted.
+    val video = track.kind.isVisual
     val off = if (video) track.hidden else track.muted
     val state = listOfNotNull("locked".takeIf { track.locked }, (if (video) "hidden" else "muted").takeIf { off }).joinToString()
     Box(Modifier.fillMaxWidth().height(heightDp.dp), contentAlignment = Alignment.Center) {
@@ -121,6 +124,8 @@ private fun HeaderRow(
                 Icon(
                     when {
                         video && track.hidden -> Icons.Outlined.VisibilityOff
+                        track.kind == TrackKind.TEXT -> Icons.Outlined.TextFields
+                        track.kind == TrackKind.SUBTITLE -> Icons.Outlined.Subtitles
                         video -> Icons.Outlined.Movie
                         track.muted -> Icons.AutoMirrored.Outlined.VolumeOff
                         else -> Icons.Outlined.MusicNote

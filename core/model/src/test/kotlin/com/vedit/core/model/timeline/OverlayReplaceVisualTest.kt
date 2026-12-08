@@ -44,7 +44,7 @@ class OverlayReplaceVisualTest {
         assertTrue(t.clipsOn("Video 1").single().visual.flipH) // reset keeps the flip
         val locked = TrackEdits.setLocked(t, t.named("Video 1").id, true).ok()
         assertTrue(VisualEdits.setVisual(locked, ids) { it.copy(opacity = 0.1) }.refusal().contains("locked"))
-        assertTrue(VisualEdits.setVisual(t, listOf(t.clipsOn("Audio 1").single().id)) { it }.refusal().contains("video or photo"))
+        assertTrue(VisualEdits.setVisual(t, listOf(t.clipsOn("Audio 1").single().id)) { it }.refusal().contains("video, photo or text"))
     }
 
     @Test fun replaceKeepsPlaceLengthAndLookAndRefusesShortFiles() {
