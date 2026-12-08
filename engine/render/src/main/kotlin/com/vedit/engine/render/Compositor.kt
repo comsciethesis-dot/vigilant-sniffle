@@ -34,6 +34,8 @@ import com.vedit.engine.render.plan.DrawOrder
 import com.vedit.engine.render.plan.TextLayer
 import com.vedit.engine.render.plan.TextPlanner
 import com.vedit.engine.render.plan.VisualLayer
+import com.vedit.engine.render.text.AnimatedTextDrawer
+import com.vedit.engine.render.text.AnimatedTextGeometry
 import com.vedit.engine.render.text.FontUnavailable
 import com.vedit.engine.render.text.TextRenderer
 import com.vedit.engine.render.text.TextSpec
@@ -100,6 +102,7 @@ class Compositor(
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
 
     private val texts = TextTextures(text)
+    private val animated = AnimatedTextDrawer(text)
     private val blur = LayerProgram.texture2d(Shaders.BLUR)
     private val buffers = CanvasBuffers()
 
@@ -246,17 +249,36 @@ class Compositor(
         val v = layer.visual
         val g = VisualGeometry.box(block.width * k, block.height * k, canvas.width, canvas.height, v)
         val shown = (k * scale * v.scale * maxOf(v.scaleX, v.scaleY)).toFloat()
+        // Text animations (TXT-07): drawn piece by piece on top of the keyframed look, unless this moment
+        // looks exactly like the plain text.
+        val anim = animated.evaluate(spec, layer.animation, layer.localUs, layer.durationUs, layer.seed, canvas.width, canvas.height)
+        if (anim != null) {
+            val target = buffers.layer
+            target.bind()
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            animated.draw(anim, AnimatedTextGeometry.base(g, block.width.toDouble(), block.height.toDouble(), v, canvas.width, canvas.height), shown, egl.maxTextureSize)
+            buffers.current.bind()
+            composite(target.texture, FULL_QUAD, FBO_TEX, v)
+            return
+        }
         val tex = texts.get(spec, TextRenderer.rasterScale(shown, block.width, block.height))
         val texMatrix = TexCoords.multiply(TexCoords.photo(), g.pictureMatrix())
+        composite(tex.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, v)
+    }
+
+    /** Draws a premultiplied text texture with the clip's opacity and blend mode. */
+    private fun composite(texture: Int, posMatrix: FloatArray, texMatrix: FloatArray, v: ClipVisual) {
         val opacity = v.opacity.toFloat()
         if (v.blend == BlendMode.NORMAL) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-            photo.draw(tex.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, Transfer.SDR.shaderValue, false, opacity)
+            photo.draw(texture, posMatrix, texMatrix, Transfer.SDR.shaderValue, false, opacity)
             GLES30.glDisable(GLES30.GL_BLEND)
         } else {
             val backdrop = buffers.beginReadBack()
-            photo.draw(tex.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, Transfer.SDR.shaderValue, false, opacity, v.blend.ordinal, backdrop.texture)
+            photo.draw(texture, posMatrix, texMatrix, Transfer.SDR.shaderValue, false, opacity, v.blend.ordinal, backdrop.texture)
         }
     }
 
@@ -319,11 +341,13 @@ class Compositor(
         prepared = emptySet()
         photos.clear()
         texts.clear()
+        animated.clearCaches()
     }
 
     fun release() {
         releaseCaches()
         buffers.release()
+        animated.release()
         blur.release()
         sdr.release()
         photo.release()

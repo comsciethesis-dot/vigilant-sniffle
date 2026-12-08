@@ -7,11 +7,17 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.text.Layout
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.util.LruCache
 import com.vedit.core.model.text.TextAlign
 import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.text.anim.PieceUnit
+import com.vedit.core.model.text.anim.TextPieces
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -54,15 +60,61 @@ class TextBlock internal constructor(
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(scale, scale)
-        c.translate(margin, margin)
+        drawBox(c)
+        drawBack(c)
+        drawFront(c)
+        return bmp
+    }
+
+    /** The text before animation, as a [Spannable] whose [HideSpan]s pick the characters drawn (see [only]). */
+    internal val spannable: Spannable get() = layout.text as Spannable
+
+    /** Left and top of the text inside the block (margin plus box padding), in reference units. */
+    internal val textLeft: Float get() = margin + pad
+    internal val marginRef: Float get() = margin
+
+    /** The box in block coordinates (reference units), or null when the style has none. */
+    internal val boxRect: RectF? get() = if (spec.style.box) RectF(margin, margin, margin + layout.width + 2 * pad, margin + layout.height + 2 * pad) else null
+
+    /** The box's corner radius in reference units. */
+    internal val boxRadius: Float get() = (spec.style.boxRadius * spec.style.size).toFloat()
+
+    /** True if the style draws anything behind the letters (glow, shadow or outline). */
+    internal val hasBack: Boolean get() {
+        val s = spec.style
+        return (s.glow && s.glowSize > 0 && s.glowIntensity > 0) || s.shadow || s.strokeWidth > 0
+    }
+
+    /**
+     * Runs [draw] with only characters [start]..[end] visible (M3 Part D): the others are laid out as before
+     * but drawn fully transparent, so a piece keeps its exact place, shaping and kerning.
+     */
+    internal fun only(start: Int, end: Int, draw: () -> Unit) {
+        val text = spannable
+        val before = HideSpan()
+        val after = HideSpan()
+        if (start > 0) text.setSpan(before, 0, start, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (end < text.length) text.setSpan(after, end, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        try { draw() } finally {
+            text.removeSpan(before)
+            text.removeSpan(after)
+        }
+    }
+
+    /** The box, on a canvas in block reference units. */
+    internal fun drawBox(c: Canvas) {
+        val s = spec.style
+        val r = boxRect ?: return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(s.boxColor, s.boxOpacity) }
+        c.drawRoundRect(r, boxRadius, boxRadius, p)
+    }
+
+    /** Glow, shadow and outline, bottom to top, on a canvas in block reference units. */
+    internal fun drawBack(c: Canvas) {
         val s = spec.style
         val size = s.size.toFloat()
-        if (s.box) {
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(s.boxColor, s.boxOpacity) }
-            val r = (s.boxRadius * size).toFloat()
-            c.drawRoundRect(RectF(0f, 0f, layout.width + 2 * pad, layout.height + 2 * pad), r, r, p)
-        }
-        c.translate(pad, pad)
+        c.save()
+        c.translate(textLeft, textLeft)
         val stroke = (s.strokeWidth * size).toFloat()
         paint.isUnderlineText = s.underline
         if (s.glow && s.glowSize > 0 && s.glowIntensity > 0) {
@@ -99,10 +151,19 @@ class TextBlock internal constructor(
             paint.color = s.strokeColor.toInt()
             layout.draw(c)
         }
+        c.restore()
+    }
+
+    /** The letters themselves (and their underline), on a canvas in block reference units. */
+    internal fun drawFront(c: Canvas) {
+        val s = spec.style
+        c.save()
+        c.translate(textLeft, textLeft)
+        paint.isUnderlineText = s.underline
         paint.style = Paint.Style.FILL
         paint.color = withAlpha(s.color, s.textOpacity)
         layout.draw(c)
-        return bmp
+        c.restore()
     }
 
     internal companion object {
@@ -116,6 +177,11 @@ class TextBlock internal constructor(
         val a = (((argb ushr 24) and 0xFF) * opacity.coerceIn(0.0, 1.0)).toInt()
         return (a shl 24) or (argb and 0xFFFFFF).toInt()
     }
+}
+
+/** Draws the characters it covers fully transparent (they keep their place in the layout). */
+internal class HideSpan : CharacterStyle() {
+    override fun updateDrawState(tp: TextPaint) { tp.alpha = 0 }
 }
 
 /**
@@ -146,7 +212,8 @@ class TextRenderer(val fonts: FontRegistry) {
             hinting = Paint.HINTING_OFF
             isUnderlineText = s.underline
         }
-        val text = s.textCase.apply(spec.text)
+        // Always a Spannable, so animated pieces can hide the other characters without a new layout.
+        val text = SpannableString(s.textCase.apply(spec.text))
         val desired = ceil(StaticLayout.getDesiredWidth(text, paint)).toInt()
         val width = max(1, min(desired, spec.wrapWidth))
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
@@ -168,6 +235,25 @@ class TextRenderer(val fonts: FontRegistry) {
         blocks.put(spec, block)
         return block
     }
+
+    private data class PieceKey(val spec: TextSpec, val unit: PieceUnit, val canvasW: Double, val canvasH: Double)
+    private val pieceCache = object : LruCache<PieceKey, TextPieces>(MAX_BLOCKS) {}
+
+    /**
+     * [spec] cut into animation pieces of [unit] (M3 Part D), on a canvas [canvasW]×[canvasH] reference units.
+     * Throws [FontUnavailable] if its font can't be used.
+     */
+    @Synchronized
+    fun pieces(spec: TextSpec, unit: PieceUnit, canvasW: Double, canvasH: Double): TextPieces {
+        val key = PieceKey(spec, unit, canvasW, canvasH)
+        pieceCache.get(key)?.let { return it }
+        return TextPieceLayout.pieces(block(spec), unit, canvasW, canvasH).also { pieceCache.put(key, it) }
+    }
+
+    /** [pieces] of [spec] rasterised into atlases at about [scale] texels per reference unit; the caller recycles them. */
+    @Synchronized
+    internal fun atlas(spec: TextSpec, pieces: TextPieces, scale: Float, maxSide: Int = MAX_SIDE): PieceAtlas =
+        PieceAtlas.build(block(spec), pieces, scale, maxSide)
 
     /** A bitmap of [spec] at about [scale] pixels per reference unit (see [rasterScale]). The caller recycles it. */
     @Synchronized
@@ -191,6 +277,12 @@ class TextRenderer(val fonts: FontRegistry) {
         /** Lines wrap at 90% of the canvas width (in reference units of that canvas). */
         fun wrapWidth(canvasWidth: Int, canvasHeight: Int): Int =
             (0.9 * canvasWidth * TextStyle.REFERENCE_SHORT_SIDE / min(canvasWidth, canvasHeight)).toInt()
+
+        /** The canvas in reference units (short side [TextStyle.REFERENCE_SHORT_SIDE]). */
+        fun canvasInReference(canvasWidth: Int, canvasHeight: Int): Pair<Double, Double> {
+            val k = canvasScale(canvasWidth, canvasHeight)
+            return canvasWidth / k to canvasHeight / k
+        }
 
         /** Canvas pixels per reference unit. */
         fun canvasScale(canvasWidth: Int, canvasHeight: Int): Double = min(canvasWidth, canvasHeight).toDouble() / TextStyle.REFERENCE_SHORT_SIDE

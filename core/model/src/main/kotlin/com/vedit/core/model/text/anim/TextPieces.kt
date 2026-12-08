@@ -132,7 +132,7 @@ data class TextPieces(
             }
             fun cell(b: Box) = b.grow(cellMargin, cellMargin)
             val pieces = when (unit) {
-                PieceUnit.WHOLE -> listOf(Piece(0, 0, glyphs.lastOrNull()?.end ?: 0, block, block, -1, -1, -1))
+                PieceUnit.WHOLE -> listOf(Piece(0, 0, glyphs.lastOrNull()?.end ?: 0, block, cell(block), -1, -1, -1))
                 PieceUnit.LETTER -> glyphs.mapIndexed { i, g -> Piece(i, g.start, g.end, g.box, cell(g.box), i, wordOf[i], g.line, g.blank) }
                 PieceUnit.WORD -> words.indices.map { w ->
                     val gs = glyphs.indices.filter { wordOf[it] == w }
