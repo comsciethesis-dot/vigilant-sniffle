@@ -20,6 +20,7 @@ import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.PlayheadLimit
 import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.visual.ClipVisual
 import com.vedit.engine.media.timeline.TimelineAssetCache
 import com.vedit.engine.render.PreviewStatus
 import com.vedit.engine.render.plan.FramePlanner
@@ -75,6 +76,12 @@ data class EditorView(
     val toolLevel: ToolLevel = ToolLevel.MAIN,
     /** The last playhead move was a frame step, so the time display shows frames. */
     val stepping: Boolean = false,
+    /** The open sub-level of the clip tools (Transform, Crop…), or null for the clip tools themselves. */
+    val clipLevel: ClipLevel? = null,
+    /** The crop shape chosen in the Crop level (Free or a ratio); drags keep it (VID-03). */
+    val cropAspect: CropAspect = CropAspect.FREE,
+    /** Safe-area guides over the preview (PRV-06). */
+    val safeArea: Boolean = false,
 )
 
 /**
@@ -86,7 +93,7 @@ data class EditorView(
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
-    @ApplicationContext context: Context,
+    @ApplicationContext internal val context: Context,
     private val sessions: ProjectSessionManager,
     private val repository: ProjectRepository,
     private val library: MediaLibrary,
@@ -117,11 +124,20 @@ class EditorViewModel @Inject constructor(
     val offline: StateFlow<OfflineNotice?> = _offline.asStateFlow()
     private val _importProgress = MutableStateFlow<ImportProgress?>(null)
     val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
+    /** A short job in progress (for example Auto-crop), shown with a progress indicator; null when idle. */
+    internal val busy = MutableStateFlow<String?>(null)
     private val _importReport = MutableStateFlow<ImportReport?>(null)
     val importReport: StateFlow<ImportReport?> = _importReport.asStateFlow()
 
     internal val clipboard = ClipboardState()
     internal val actions = EditorActions(this)
+    /** Transform, crop, flip, opacity, canvas, speed, freeze, blend, overlay and replace (M3 Part A). */
+    internal val visual = VisualActions(this)
+    /**
+     * A clip's look while a gesture or slider is still moving (clip id → look). The preview draws it
+     * straight away; it becomes one undoable edit when the finger lifts ([VisualActions.commitLive]).
+     */
+    internal val live = MutableStateFlow<Pair<String, ClipVisual>?>(null)
     private val playback = PlaybackController(context, viewModelScope)
     /** MP4 export of this project (EXP-01..EXP-05). */
     val export = ExportController(context, viewModelScope, playback)
@@ -162,7 +178,11 @@ class EditorViewModel @Inject constructor(
 
     /** Wires the project into the live preview and playback (PRV-01..PRV-05, DEV-04). */
     private fun startPlayback() {
-        val manifests = sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }
+        val stored = sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }
+        // The preview shows a gesture's look before it is committed, and the whole picture while cropping.
+        val manifests = combine(stored, live, _view.map { v -> v.selection.singleOrNull().takeIf { v.clipLevel == ClipLevel.CROP } }.distinctUntilChanged()) { m, l, cropping ->
+            LiveLook.apply(m, l, cropping)
+        }
         // Codec checks for every media item, before anything of it is decoded (DEV-04).
         viewModelScope.launch {
             combine(manifests.map { it.media }.distinctUntilChanged(), _missing) { media, miss -> media to miss.keys }
@@ -359,7 +379,7 @@ class EditorViewModel @Inject constructor(
      * picker and places them at the playhead one after another, in the order picked, as one undoable
      * edit. Files already in the project are reused. Files that can't be used are listed afterwards.
      */
-    fun import(uris: List<Uri>) {
+    fun import(uris: List<Uri>, target: ImportTarget = ImportTarget.Timeline) {
         val s = session ?: return
         if (uris.isEmpty()) return
         viewModelScope.launch {
@@ -373,7 +393,9 @@ class EditorViewModel @Inject constructor(
                 _importProgress.value = null
             }
             val items = report.inOrder.filter { it.id !in _missing.value }
-            if (items.isNotEmpty()) {
+            if (items.isNotEmpty() && target != ImportTarget.Timeline) {
+                visual.placePicked(items, target)
+            } else if (items.isNotEmpty()) {
                 val sources = items.map { MediaSource(it.id, it.type, it.metadata.durationUs, it.hasUsableAudio) }
                 val at = _view.value.playheadUs
                 if (edit { t, fm -> ClipPlacement.addSequence(t, fm, sources, fm.timeOf(fm.frameOf(at))) }) {
@@ -392,6 +414,9 @@ class EditorViewModel @Inject constructor(
     }
 
     fun dismissImportReport() { _importReport.value = null }
+
+    /** Runs [block] in this editor's scope (for the tool controllers). */
+    internal fun launch(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) { viewModelScope.launch(block = block) }
 
     /** The project's thumbnail of a media item (photos use it on the timeline). */
     fun thumbnailFile(mediaId: String): File? = session?.let { repository.thumbnailFile(it.id, mediaId) }

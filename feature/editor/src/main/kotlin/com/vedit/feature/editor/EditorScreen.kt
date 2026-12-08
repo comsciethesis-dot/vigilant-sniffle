@@ -2,6 +2,10 @@ package com.vedit.feature.editor
 
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,6 +126,14 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     // Videos and photos come from the system photo picker, audio from the files app's Audio section (Part D).
     val pickVisual = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> -> vm.import(uris) }
     val pickAudio = rememberLauncherForActivityResult(PickAudioFiles()) { uris: List<Uri> -> vm.import(uris) }
+    // VID-07: overlays come from the photo picker too; TL-14: so does the media that replaces a clip.
+    val pickOverlay = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> -> vm.import(uris, ImportTarget.Overlay) }
+    var replacing by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickReplacement = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        replacing?.let { id -> if (uri != null) vm.import(listOf(uri), ImportTarget.Replace(id)) }
+        replacing = null
+    }
+    val busy by vm.busy.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
 
@@ -165,6 +177,7 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                 )
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     TimelinePanel(vm, session, Modifier.fillMaxSize())
+                    busy?.let { BusyBanner(it, Modifier.align(Alignment.TopCenter).padding(8.dp)) }
                     message?.let { m ->
                         LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
                         val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
@@ -177,6 +190,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                     ToolbarHandlers(
                         onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO },
                         onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
+                        onOverlay = { vm.pause(); pickOverlay.launch(PickVideosAndPhotos.REQUEST) },
+                        onReplace = { id -> vm.pause(); replacing = id; pickReplacement.launch(PickVideosAndPhotos.REQUEST) },
                     ),
                 )
             }
@@ -235,7 +250,7 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
 private fun FullScreenPreview(vm: EditorViewModel, canvas: com.vedit.core.model.Resolution, playing: Boolean, onExit: () -> Unit) {
     BackHandler(onBack = onExit)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        PreviewPane(vm, canvas, Modifier.fillMaxSize())
+        PreviewPane(vm, canvas, Modifier.fillMaxSize(), editable = false)
         Row(Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.large)) {
             IconButton(onClick = vm::togglePlay) {
                 Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color.White)
@@ -277,3 +292,16 @@ private val MIN_PREVIEW_HEIGHT = 120.dp
 private val EDITOR_BARS_HEIGHT = 48.dp + CONTROL_ROW_HEIGHT + BOTTOM_TOOLBAR_HEIGHT
 /** The ruler and three 48 dp track rows stay visible however far the divider is dragged. */
 val MIN_TIMELINE_HEIGHT = 24.dp + 48.dp * 3
+
+/** A long job in the editor (auto-crop): what it is doing, with a spinner. */
+@Composable
+private fun BusyBanner(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { contentDescription = text },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(text, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+    }
+}

@@ -130,7 +130,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-11 | Trim head and tail | 2 | MUST | TESTED | `TrimEditsTest`, `DragEditsTest`; `EditorScreenTest` trims by dragging the tail handle |
 | TL-12 | Delete and ripple delete | 2 | MUST | TESTED | `DeleteTest`, `RippleLinkTest`; `EditorToolbarTest` uses Ripple delete and Delete |
 | TL-13 | Duplicate, copy, paste | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` uses Duplicate (then Undo), Copy and Paste |
-| TL-14 | Replace clip | 3 | SHOULD | NOT STARTED | |
+| TL-14 | Replace clip | 3 | SHOULD | TESTED | Clip tools › Replace opens the photo picker; keeps place, length, speed and look; refuses a file too short for the clip. `OverlayReplaceVisualTest` |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
 | TL-16 | Multi-clip selection | 2 | MUST | TESTED | `EditorScreenTest`: a tap selects a clip with its linked sound; a long-press adds another clip |
 | TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | TESTED | `TimelineGeometryTest`; `EditorScreenTest` pinch zoom; `EditorToolbarTest` drag-scroll with fling |
@@ -153,7 +153,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | PRV-03 | Frame-accurate seeking and stepping | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Paused: every playhead change (scrub, ruler tap, frame step, edit jump) draws the composited frame at that frame's start; decoder seeks to the previous sync frame and decodes forward to the exact frame. Needs the phone |
 | PRV-04 | Loop playback and preview playback speed | 2 | SHOULD | IN PROGRESS | Loop playback built (Edit options › Loop playback). Playback speed not built in Part C: export took the session; it stays a SHOULD for later (DECISIONS.md 2026-12-07) |
 | PRV-05 | Full-screen preview | 2 | SHOULD | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Full screen: preview only, rotation allowed (full user sensor), system bars hidden, Back or the exit button returns to portrait. Layout checked in `EditorLayoutTest.previewIsFullWidthAndTheLargestElement`; rotation needs the phone |
-| PRV-06 | Safe-area and aspect-ratio guides | 3 | SHOULD | NOT STARTED | |
+| PRV-06 | Safe-area and aspect-ratio guides | 3 | SHOULD | IMPLEMENTED | Edit options › Safe area: action-safe 93%, title-safe 90% and a centre cross over the canvas. No automated test |
 | PRV-07 | Adaptive preview resolution | 6 | MUST | NOT STARTED | |
 | PRV-08 | Proxy generation and proxy preview | 6 | MUST | NOT STARTED | For 4K sources |
 | PRV-09 | Before/after comparison | 5 | SHOULD | NOT STARTED | |
@@ -164,15 +164,15 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
 | VID-01 | Image clips with adjustable duration | 2 | MUST | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. `TrimEditsTest`; `EditorToolbarTest` sets a photo's duration in the dialog |
-| VID-02 | Position, scale, rotation | 3 | MUST | NOT STARTED | |
-| VID-03 | Crop | 3 | MUST | NOT STARTED | |
-| VID-04 | Flip horizontal and vertical | 3 | MUST | NOT STARTED | |
-| VID-05 | Opacity | 3 | MUST | NOT STARTED | |
-| VID-06 | Resize: fit, fill, background color or blur | 3 | MUST | NOT STARTED | |
-| VID-07 | Multiple overlay layers, picture-in-picture | 3 | MUST | NOT STARTED | |
-| VID-08 | Blend modes | 3 | SHOULD | NOT STARTED | |
-| VID-09 | Constant speed change, with keep-pitch option | 3 | MUST | NOT STARTED | |
-| VID-10 | Freeze frame | 3 | MUST | NOT STARTED | |
+| VID-02 | Position, scale, rotation | 3 | MUST | IMPLEMENTED | On-preview drag, pinch and two-finger rotate with snapping guides and haptics, one undo step per gesture; Transform level with X/Y/Scale/Rotate fields, Rotate 90°, Reset. `VisualGeometryTest`, `EditorVisualTest`; render parity awaits the emulator test |
+| VID-03 | Crop | 3 | MUST | IMPLEMENTED | Crop level: handles on the preview (uncropped picture shown while cropping), Free, 9:16, 16:9, 1:1, 4:5, Reset. `CropDragTest`, `VisualGeometryTest`; render parity awaits the emulator test |
+| VID-04 | Flip horizontal and vertical | 3 | MUST | IMPLEMENTED | Flip level. `VisualGeometryTest`, `EditorVisualTest` |
+| VID-05 | Opacity | 3 | MUST | IMPLEMENTED | Opacity level: slider, live while dragging, one undo step on release |
+| VID-06 | Resize: fit, fill, background color or blur | 3 | MUST | IMPLEMENTED | Canvas level: Fit/Fill; background None, Blur (1/8-size, 3× 9-tap Gaussian) or one of 8 colours. Fit/fill maths in `VisualGeometryTest` (16:9, 9:16, 1:1) |
+| VID-07 | Multiple overlay layers, picture-in-picture | 3 | MUST | IMPLEMENTED | Main level › Overlay: photo picker, placed at the playhead on the nearest free track above the main one, 50% scale, centred. `OverlayReplaceVisualTest`; render parity awaits the emulator test |
+| VID-08 | Blend modes | 3 | SHOULD | IMPLEMENTED | Blend level: Normal, Multiply, Screen, Overlay, Lighten, Darken (W3C formulas, offscreen canvas). CPU reference in `BlendAndAutoCropTest`; shader comparison awaits the emulator test |
+| VID-09 | Constant speed change, with keep-pitch option | 3 | MUST | TESTED | Speed level: 0.25x–4x in 0.05 steps, Keep pitch on by default (WSOLA), off = varispeed. Clip length changes, linked audio follows, later clips on those tracks ripple. `SpeedFreezeTest`, `SpeedStageTest` |
+| VID-10 | Freeze frame | 3 | MUST | TESTED | Clip tools › Freeze: splits at the playhead and inserts a 3 s still of that frame. `SpeedFreezeTest`, `EditorVisualTest` |
 | VID-11 | Chroma key / green screen | 5 | SHOULD | NOT STARTED | |
 | VID-12 | Shape masks with feathering | 8 | SHOULD | NOT STARTED | |
 | VID-13 | Scene detection (split suggestions) | 8 | SHOULD | NOT STARTED | |
@@ -181,7 +181,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | VID-16 | Stabilization | 8 | STRETCH | NOT STARTED | |
 | VID-17 | Optical-flow frame interpolation | 8 | STRETCH | NOT STARTED | |
 | VID-18 | Motion and object tracking (attach overlay to tracked point) | 8 | STRETCH | NOT STARTED | |
-| VID-19 | Auto-crop black bars (sample frames, find uniform dark borders, set the crop) | 3 | SHOULD | NOT STARTED | Added 2026-12-08 at the owner's request |
+| VID-19 | Auto-crop black bars (sample frames, find uniform dark borders, set the crop) | 3 | SHOULD | IMPLEMENTED | Added 2026-12-08 at the owner's request. Crop level › Auto-crop: 7 frames, one undo step. Detection tested on generated frames (`BlendAndAutoCropTest`); frame sampling on the device is not tested |
 
 ## 9. Keyframes (KF)
 

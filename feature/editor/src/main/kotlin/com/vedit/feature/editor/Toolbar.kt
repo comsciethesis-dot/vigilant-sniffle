@@ -38,6 +38,8 @@ import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.PictureInPicture
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.LastPage
 import androidx.compose.material.icons.outlined.LayersClear
@@ -105,6 +107,10 @@ fun toolbarMode(view: EditorView): ToolbarMode = when {
 /** Callbacks of the bottom toolbar that open something on screen. */
 class ToolbarHandlers(
     val onAddMedia: () -> Unit,
+    /** VID-07: the photo picker, placing the picks as overlays. */
+    val onOverlay: () -> Unit = {},
+    /** TL-14: the photo picker, replacing the given clip's media. */
+    val onReplace: (String) -> Unit = {},
     val onAddAudio: () -> Unit,
     val onPhotoDuration: (String) -> Unit,
     val onRenameMarker: (String) -> Unit,
@@ -134,7 +140,9 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
         val back: (() -> Unit)? = when (mode) {
             ToolbarMode.Level(ToolLevel.MAIN) -> null
             is ToolbarMode.Level -> ({ open(ToolLevel.MAIN) })
-            ToolbarMode.Clips, ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            // In a clip sub-level the arrow returns to the clip tools; from the clip tools it deselects.
+            ToolbarMode.Clips -> if (view.clipLevel != null) ({ vm.visual.open(null) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
         }
         if (back != null) {
             IconButton(onClick = back, modifier = Modifier.width(52.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = TOOLBAR_BACK) }
@@ -145,6 +153,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                 ToolbarMode.Level(ToolLevel.MAIN) -> {
                     Tool(Icons.Outlined.AddPhotoAlternate, "Add media", onClick = h.onAddMedia)
                     Tool(Icons.Outlined.LibraryMusic, "Add audio", onClick = h.onAddAudio)
+                    Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
                     Tool(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add track") { open(ToolLevel.ADD_TRACK) }
                     Tool(Icons.Outlined.AspectRatio, "Aspect ratio") { open(ToolLevel.ASPECT) }
                     Tool(Icons.Outlined.ContentCut, "Split all", onClick = a::split)
@@ -186,11 +195,13 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Toggle(Icons.Outlined.Straighten, "Snapping", view.snapping) { vm.updateView { it.copy(snapping = !it.snapping) } }
                     Toggle(Icons.Outlined.Timeline, "Ripple mode", view.ripple) { vm.updateView { it.copy(ripple = !it.ripple) } }
                     Toggle(Icons.Outlined.Repeat, "Loop playback", view.loop) { vm.updateView { it.copy(loop = !it.loop) } }
+                    Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
-                ToolbarMode.Clips -> {
+                ToolbarMode.Clips -> if (view.clipLevel != null) ClipLevelTools(vm, view, view.clipLevel) else {
                     Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
                     Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
+                    VisualClipTools(vm, view, timeline, h)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
@@ -224,7 +235,7 @@ private fun aspectIcon(a: AspectRatio?): ImageVector = when (a) {
 }
 
 @Composable
-private fun Tool(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
+internal fun Tool(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
     val highlight = if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)) else Modifier
     TextButton(
         onClick = onClick,
@@ -236,7 +247,7 @@ private fun Tool(icon: ImageVector, label: String, selected: Boolean = false, on
 
 /** A mode switch: the label stays, and the icon and "On"/"Off" show the state. */
 @Composable
-private fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () -> Unit) {
+internal fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () -> Unit) {
     TextButton(
         onClick = onToggle,
         modifier = Modifier.width(TOOL_BUTTON_WIDTH).height(BOTTOM_TOOLBAR_HEIGHT)

@@ -50,7 +50,7 @@ import com.vedit.engine.render.plan.CanvasPlacement
  * says when playback can't keep up.
  */
 @Composable
-fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Modifier) {
+fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Modifier, editable: Boolean = true) {
     val status by vm.previewStatus.collectAsStateWithLifecycle()
     val notices by vm.previewNotices.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
@@ -73,6 +73,7 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
                     .size(rect.width.toDp(), rect.height.toDp()).semantics { contentDescription = "Canvas ${canvas.width}×${canvas.height}" },
             )
         }
+        if (editable) PreviewGestureLayer(vm, canvas, rect)
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (n in notices.take(MAX_NOTICES)) Badge(n, MaterialTheme.colorScheme.error)
             if (notices.size > MAX_NOTICES) Badge("…and ${notices.size - MAX_NOTICES} more", MaterialTheme.colorScheme.error)
