@@ -132,9 +132,9 @@ internal fun TickRuler(
             }
         }
         // The value: a 48 dp target; tapping it types an exact number.
-        Box(Modifier.width(84.dp).height(48.dp).clickable(onClickLabel = "Type $label", role = Role.Button, onClick = onType), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(84.dp).height(48.dp).clickable(onClickLabel = "Type $label", role = Role.Button, onClick = onType).testTag(rulerValueTag(label)), contentAlignment = Alignment.Center) {
             Text(
-                readout, Modifier.testTag(rulerValueTag(label)),
+                readout,
                 fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
             )
         }
