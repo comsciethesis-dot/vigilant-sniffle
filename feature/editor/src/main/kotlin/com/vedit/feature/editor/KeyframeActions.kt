@@ -66,8 +66,7 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
         if (!ok) return
         val clip = timeline?.clip(clipId) ?: return
         val fm = vm.session?.frameMath ?: return
-        val k = (fm.nearestFrame(toUs) - fm.frameOf(clip.startUs)).coerceIn(0, fm.framesBetween(clip.startUs, clip.endUs) - 1)
-        val offset = KeyframeEdits.offsetOf(fm, clip, k)
+        val offset = KeyframeEdits.targetOffset(fm, clip, toUs)
         vm.updateView { it.copy(selection = setOf(clipId), selectedKeyframe = KeyframeRef(clipId, offset)) }
         vm.setPlayhead(clip.startUs + offset)
         vm.settlePlayhead()

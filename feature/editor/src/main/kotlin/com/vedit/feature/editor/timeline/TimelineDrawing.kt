@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -79,7 +80,17 @@ class TimelineScene(
     val colors: TimelineColors,
     val text: TextMeasurer,
     val dp: Float,
+    /** The diamond to highlight: the selected keyframe, or the one being dragged (KF-06). */
+    val keyframe: Pair<String, Long>? = null,
+    /** A clip lifted for drag-and-drop: drawn under the finger; its would-be place is an outline. */
+    val lifted: LiftedClip? = null,
+    /** How far each row (by track id, pixels) and clip (by id, microseconds) is drawn from its place while sliding. */
+    val rowShift: (String) -> Float = { 0f },
+    val clipShiftUs: (String) -> Float = { 0f },
 )
+
+/** The lifted clip, its track (for its look), and its top-left corner in track content coordinates. */
+class LiftedClip(val clip: Clip, val track: Track, val left: Float, val top: Float)
 
 /** Draws the timeline (TL-17): tracks and clips, then the ruler, markers, in/out and the playhead. */
 fun DrawScope.drawTimeline(s: TimelineScene) {
@@ -87,16 +98,22 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
     clipRect(top = s.rulerHeight) {
         translate(top = s.rulerHeight - s.scrollY) {
             s.rows.rows.forEachIndexed { i, row ->
-                if (row.bottom < s.scrollY || row.top > s.scrollY + size.height) return@forEachIndexed
-                drawRect(if (i % 2 == 0) s.colors.rowEven else s.colors.rowOdd, Offset(0f, row.top), Size(size.width, row.height))
+                val top = row.top + s.rowShift(row.trackId)
+                if (top + row.height < s.scrollY || top > s.scrollY + size.height) return@forEachIndexed
+                drawRect(if (i % 2 == 0) s.colors.rowEven else s.colors.rowOdd, Offset(0f, top), Size(size.width, row.height))
                 val track = s.timeline.track(row.trackId) ?: return@forEachIndexed
                 for (clip in track.clips) {
-                    val l = s.axis.x(clip.startUs)
-                    val r = s.axis.x(clip.endUs)
+                    val shift = s.clipShiftUs(clip.id) * (s.axis.pxPerSecond / 1_000_000.0).toFloat()
+                    val l = s.axis.x(clip.startUs) + shift
+                    val r = s.axis.x(clip.endUs) + shift
                     if (r < 0f || l > size.width) continue
-                    drawClip(s, track, clip, l, r, row.top + 2 * s.dp, row.height - 4 * s.dp)
+                    if (clip.id == s.lifted?.clip?.id) {
+                        drawDropSpot(s, l, r, top + 2 * s.dp, row.height - 4 * s.dp)
+                    } else {
+                        drawClip(s, track, clip, l, r, top + 2 * s.dp, row.height - 4 * s.dp)
+                    }
                 }
-                if (track.locked) drawLocked(s, row.top, row.height)
+                if (track.locked) drawLocked(s, top, row.height)
             }
             s.ghost?.let { g ->
                 s.rows.row(g.trackId)?.let { row ->
@@ -105,6 +122,7 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
                         CornerRadius(4 * s.dp), style = Stroke(2 * s.dp))
                 }
             }
+            s.lifted?.let { drawLifted(s, it) }
         }
     }
     drawRuler(s)
@@ -166,7 +184,52 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
         in s.linked -> drawRoundRect(s.colors.linked, Offset(l, top), Size(r - l, h), radius,
             style = Stroke(1.5f * s.dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * s.dp, 4 * s.dp))))
     }
+    if (clip.keyframes.isNotEmpty()) drawDiamonds(s, clip, l, r, top, h)
 }
+
+/** KF-06: a diamond per keyframe along the clip's lower edge; the selected or dragged one is larger and white. */
+private fun DrawScope.drawDiamonds(s: TimelineScene, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
+    val y = top + h - 7 * s.dp
+    for (k in clip.keyframes) {
+        val x = l + s.axis.widthOf(k.offsetUs)
+        if (x < l - 1 || x > r + 1 || x < -8 * s.dp || x > size.width + 8 * s.dp) continue
+        val on = s.keyframe == (clip.id to k.offsetUs)
+        val d = (if (on) 6.5f else 4.5f) * s.dp
+        val diamond = Path().apply { moveTo(x, y - d); lineTo(x + d, y); lineTo(x, y + d); lineTo(x - d, y); close() }
+        drawPath(diamond, if (on) Color.White else KEYFRAME)
+        drawPath(diamond, Color.Black.copy(alpha = 0.6f), style = Stroke(1 * s.dp))
+    }
+}
+
+/** Where the lifted clip would land: an outline in its place. */
+private fun DrawScope.drawDropSpot(s: TimelineScene, l: Float, r: Float, top: Float, h: Float) {
+    drawRoundRect(s.colors.selection.copy(alpha = 0.15f), Offset(l, top), Size(r - l, h), CornerRadius(4 * s.dp))
+    drawRoundRect(s.colors.selection, Offset(l, top), Size(r - l, h), CornerRadius(4 * s.dp),
+        style = Stroke(1.5f * s.dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * s.dp, 4 * s.dp))))
+}
+
+/** The lifted clip: slightly larger, with a shadow, under the finger. */
+private fun DrawScope.drawLifted(s: TimelineScene, lift: LiftedClip) {
+    val w = s.axis.widthOf(lift.clip.durationUs)
+    val h = s.rows.row(lift.track.id)?.height?.minus(4 * s.dp) ?: return
+    val l = lift.left
+    val top = lift.top + 2 * s.dp
+    withTransform({ scale(LIFT_SCALE, LIFT_SCALE, Offset(l + w / 2, top + h / 2)) }) {
+        for (i in 3 downTo 1) {
+            val spread = i * 2f * s.dp
+            drawRoundRect(Color.Black.copy(alpha = 0.12f), Offset(l - spread / 2, top + 3 * s.dp - spread / 2), Size(w + spread, h + spread), CornerRadius(6 * s.dp + spread))
+        }
+        drawClip(s.copyWithSelection(lift.clip.id), lift.track, lift.clip, l, l + w, top, h)
+    }
+}
+
+private fun TimelineScene.copyWithSelection(id: String) = TimelineScene(
+    timeline, fm, axis, rows, rulerHeight, scrollY, setOf(id), emptySet(), selectedMarkerId, media, missing, waveforms, strips, photos,
+    null, null, colors, text, dp, keyframe, null,
+)
+
+private const val LIFT_SCALE = 1.06f
+private val KEYFRAME = Color(0xFFFFC107)
 
 private val TEXT_CLIP = Color(0xFFB8860B)
 private val SUBTITLE_CLIP = Color(0xFF00838F)

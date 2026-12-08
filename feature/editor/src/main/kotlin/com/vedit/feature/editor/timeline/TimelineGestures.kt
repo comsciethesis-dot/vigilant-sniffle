@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.timeline.ClipEdge
+import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.Timeline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -40,6 +41,26 @@ sealed interface ActiveDrag {
         val snap: SnapSettings,
         override val outcome: DragOutcome,
     ) : ActiveDrag
+
+    /** A timeline diamond dragged to [toUs] (KF-06). */
+    data class Keyframe(val clipId: String, val offsetUs: Long, val toUs: Long, override val outcome: DragOutcome) : ActiveDrag
+
+    /**
+     * A clip lifted by a long-press (owner request, M3 Part C), drawn under the finger at [fingerX], [fingerY]
+     * (canvas pixels), held [grabX] from its left edge and [grabY] below its row's top. [plan] is where it
+     * would drop; null until the finger moves.
+     */
+    data class Lift(
+        val clipId: String,
+        val trackId: String,
+        val fingerX: Float,
+        val fingerY: Float,
+        val grabX: Float,
+        val grabY: Float,
+        val plan: DropPlan?,
+    ) : ActiveDrag {
+        override val outcome: DragOutcome get() = plan?.outcome ?: DragOutcome(EditResult.Rejected(""), null)
+    }
 }
 
 /** What the gestures need to know at the moment a touch starts. Pixels throughout. */
@@ -56,15 +77,18 @@ data class GestureEnv(
     val ripple: Boolean,
     val dpPerSecond: Double,
     val dp: Float,
+    val width: Float = axis.centerX * 2,
+    val height: Float = 0f,
 ) {
     val snap: SnapSettings get() = SnapSettings(snapping, axis.durationOf(SNAP_DP * dp), axis.playheadUs)
 
-    fun hitTester() = TimelineHitTester(timeline, axis, rows, rulerHeight, scrollY, HANDLE_DP * dp, MARKER_SLOP_DP * dp)
+    fun hitTester() = TimelineHitTester(timeline, axis, rows, rulerHeight, scrollY, HANDLE_DP * dp, MARKER_SLOP_DP * dp, KEYFRAME_SLOP_DP * dp)
 
     private companion object {
         const val SNAP_DP = 12f
         const val HANDLE_DP = 24f
         const val MARKER_SLOP_DP = 20f
+        const val KEYFRAME_SLOP_DP = 14f
     }
 }
 
@@ -74,6 +98,7 @@ interface TimelineInput {
     fun toggleClip(clipId: String)
     fun tapEmpty()
     fun tapMarker(markerId: String)
+    fun tapKeyframe(clipId: String, offsetUs: Long)
     fun tapRuler(timeUs: Long)
     fun scrub(playheadUs: Long)
     fun settle()
@@ -82,14 +107,19 @@ interface TimelineInput {
     fun preview(drag: ActiveDrag?)
     fun commit(drag: ActiveDrag)
     fun longPressFeedback()
+
+    /** A light tick: the lifted clip's drop place changed. */
+    fun dropTick()
 }
 
 private enum class Gesture { TAP, LONG_PRESS, DRAG, PINCH }
 
 /**
- * Timeline touch handling (TL-16, TL-17, TL-18, TL-09, TL-11): tap selects, long-press adds to the
- * selection, dragging a selected clip moves it, dragging a handle trims, dragging anywhere else scrolls
- * (and flings) the timeline under the fixed playhead, and pinching zooms.
+ * Timeline touch handling (TL-16, TL-17, TL-18, TL-09, TL-11, KF-06): tap selects, dragging a selected clip
+ * moves it, dragging a handle trims, tapping or dragging a selected clip's keyframe diamond jumps to it or
+ * moves it, dragging anywhere else scrolls (and flings) the timeline under the fixed playhead, and pinching
+ * zooms. A long-press lifts a clip for drag-and-drop (M3 Part C); released without moving, it adds the clip
+ * to the selection or takes it out instead.
  */
 fun Modifier.timelineGestures(env: () -> GestureEnv, input: TimelineInput, scope: CoroutineScope, decay: DecayAnimationSpec<Float>): Modifier =
     pointerInput(input) {
@@ -103,20 +133,17 @@ fun Modifier.timelineGestures(env: () -> GestureEnv, input: TimelineInput, scope
                 Gesture.TAP -> when (hit) {
                     is Hit.OnClip -> input.tapClip(hit.clipId)
                     is Hit.OnMarker -> input.tapMarker(hit.markerId)
+                    is Hit.OnKeyframe -> input.tapKeyframe(hit.clipId, hit.offsetUs)
                     Hit.OnRuler -> input.tapRuler(e.axis.time(down.position.x))
                     is Hit.OnTrack, Hit.Nothing -> input.tapEmpty()
                 }
-                Gesture.LONG_PRESS -> {
-                    if (hit is Hit.OnClip) {
-                        input.longPressFeedback()
-                        input.toggleClip(hit.clipId)
-                        val nowSelected = hit.clipId !in e.selection
-                        if (nowSelected) moveDrag(down, e, hit.clipId, e.selection + hit.clipId, input) else waitForRelease()
-                    } else {
-                        waitForRelease()
-                    }
+                Gesture.LONG_PRESS -> when (hit) {
+                    is Hit.OnClip -> liftDrag(down, env, hit.clipId, input, scope)
+                    is Hit.OnKeyframe -> liftDrag(down, env, hit.clipId, input, scope)
+                    else -> waitForRelease()
                 }
                 Gesture.DRAG -> when {
+                    hit is Hit.OnKeyframe -> keyframeDrag(down, e, hit, input)
                     hit is Hit.OnClip && hit.zone != ClipZone.BODY ->
                         trimDrag(down, e, hit.clipId, if (hit.zone == ClipZone.HEAD) ClipEdge.HEAD else ClipEdge.TAIL, input)
                     hit is Hit.OnClip && hit.clipId in e.selection -> moveDrag(down, e, hit.clipId, e.selection, input)
@@ -158,7 +185,7 @@ private suspend fun AwaitPointerEventScope.classify(down: PointerInputChange): G
         result
     } ?: Gesture.LONG_PRESS
 
-private suspend fun AwaitPointerEventScope.waitForRelease() {
+internal suspend fun AwaitPointerEventScope.waitForRelease() {
     while (true) {
         val event = awaitPointerEvent()
         if (event.changes.none { it.pressed }) return

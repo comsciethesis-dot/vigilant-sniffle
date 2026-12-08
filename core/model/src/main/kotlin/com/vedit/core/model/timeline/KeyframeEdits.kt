@@ -69,10 +69,13 @@ object KeyframeEdits {
      * Moves the keyframe at [offsetUs] to the frame under timeline time [toUs], kept inside the clip (KF-06).
      * Refused when another keyframe is on that frame.
      */
+    /** Where a keyframe dragged to timeline time [toUs] lands: the nearest frame, kept inside [clip]. */
+    fun targetOffset(fm: FrameMath, clip: Clip, toUs: Long): Long =
+        offsetOf(fm, clip, (fm.nearestFrame(toUs) - fm.startFrame(clip)).coerceIn(0, fm.frames(clip) - 1))
+
     fun move(t: Timeline, fm: FrameMath, clipId: String, offsetUs: Long, toUs: Long): EditResult = withClip(t, clipId) { clip ->
         val kf = clip.keyframes.firstOrNull { it.offsetUs == offsetUs } ?: return rejected("That keyframe no longer exists.")
-        val k = (fm.nearestFrame(toUs) - fm.startFrame(clip)).coerceIn(0, fm.frames(clip) - 1)
-        val target = offsetOf(fm, clip, k)
+        val target = targetOffset(fm, clip, toUs)
         if (target == offsetUs) return applied(t)
         if (clip.keyframes.any { it.offsetUs == target }) return rejected("There is already a keyframe on that frame.")
         clip.copy(keyframes = (clip.keyframes - kf + kf.copy(offsetUs = target)).sortedBy { it.offsetUs })

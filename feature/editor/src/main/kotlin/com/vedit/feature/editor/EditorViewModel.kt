@@ -16,7 +16,9 @@ import com.vedit.core.model.FrameMath
 import com.vedit.core.model.VLog
 import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.timeline.ClipPlacement
+import com.vedit.core.model.timeline.DropEdits
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.KeyframeEdits
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.PlayheadLimit
 import com.vedit.core.model.timeline.Timeline
@@ -273,6 +275,8 @@ class EditorViewModel @Inject constructor(
         when (drag) {
             is ActiveDrag.Move -> DragEdits.move(t, fm, drag.selection, drag.anchorId, drag.deltaUs, drag.targetTrackId, drag.snap).result
             is ActiveDrag.Trim -> DragEdits.trim(t, fm, drag.clipId, drag.edge, drag.deltaUs, drag.ripple, drag.snap).result
+            is ActiveDrag.Keyframe -> KeyframeEdits.move(t, fm, drag.clipId, drag.offsetUs, drag.toUs)
+            is ActiveDrag.Lift -> drag.plan?.let { DropEdits.drop(t, fm, drag.clipId, it.target, it.startUs) } ?: EditResult.Applied(t)
         }
     }
 

@@ -126,14 +126,14 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
 | TL-08 | Add clips from the media library | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` adds a video with its linked sound at the playhead from the media panel Part D: Add media opens the photo picker and places the picks in order at the playhead as one edit (`ClipPlacement.addSequence`) |
-| TL-09 | Move clips within and between tracks | 2 | MUST | TESTED | `MoveTest`, `DragEditsTest`; `EditorScreenTest` drags a selected clip and its sound follows |
+| TL-09 | Move clips within and between tracks | 2 | MUST | TESTED | `MoveTest`, `DragEditsTest`; `EditorScreenTest` drags a selected clip and its sound follows Long-press drag-and-drop (M3 Part C, IMPLEMENTED, tests in CI): the clip lifts and follows the finger; rows slide apart to open a gap (drop = new layer there), a row with space takes the clip, the main track is magnetic (no overlaps, no holes), linked sound follows, dropping back cancels, one undo step; ticks on every change of drop place; auto-scroll near the edges. `DropEditsTest` (core, passed locally), `DropPlannerTest`, `EditorDragDropTest` (CI). |
 | TL-10 | Split | 2 | MUST | TESTED | `SplitTest`; `EditorScreenTest` splits from the toolbar, then Undo and Redo |
 | TL-11 | Trim head and tail | 2 | MUST | TESTED | `TrimEditsTest`, `DragEditsTest`; `EditorScreenTest` trims by dragging the tail handle |
 | TL-12 | Delete and ripple delete | 2 | MUST | TESTED | `DeleteTest`, `RippleLinkTest`; `EditorToolbarTest` uses Ripple delete and Delete |
 | TL-13 | Duplicate, copy, paste | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` uses Duplicate (then Undo), Copy and Paste |
 | TL-14 | Replace clip | 3 | SHOULD | VERIFIED | Owner: Part A checklist passed on the GT 50 Pro with 0.3.0-m3a, 2026-12-08. Clip tools › Replace opens the photo picker; keeps place, length, speed and look; refuses a file too short for the clip. `OverlayReplaceVisualTest` |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED | |
-| TL-16 | Multi-clip selection | 2 | MUST | TESTED | `EditorScreenTest`: a tap selects a clip with its linked sound; a long-press adds another clip |
+| TL-16 | Multi-clip selection | 2 | MUST | TESTED | `EditorScreenTest`: a tap selects a clip with its linked sound; a long-press adds another clip. M3 Part C: the long-press now lifts the clip for drag-and-drop; released without moving it still adds the clip to the selection or removes it (`EditorScreenTest` long-press unchanged). |
 | TL-17 | Horizontal scroll and pinch zoom | 2 | MUST | TESTED | `TimelineGeometryTest`; `EditorScreenTest` pinch zoom; `EditorToolbarTest` drag-scroll with fling |
 | TL-18 | Playhead scrubbing and frame stepping | 2 | MUST | TESTED | Playhead fixed at centre. `EditorScreenTest`: a ruler tap lands on a frame, and the preview shows the real decoder result. `EditorToolbarTest`: scrolling settles on a frame; ±1 frame steps exactly one. Part C: the playhead stops at the end of the last clip, and the time reads MM:SS / MM:SS (hours only past an hour, frames only while stepping or zoomed in): `TimeFormatTest` (5), `DragEditsTest.draggingPastTheEndExtendsTheTimeline` |
 | TL-19 | Snapping to clips, playhead and markers; magnetic toggle | 2 | MUST | TESTED | `SnappingTest`, `DragEditsTest`; `EditorToolbarTest` drops a clip next to a marker and it snaps onto it |
@@ -189,13 +189,13 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
 | KF-01 | Keyframe engine: linear, ease in, ease out, ease in-out | 3 | MUST | TESTED | `Keyframes.valuesAt` in `:core:model` (exact at keyframes, held outside, easing of the earlier keyframe, rotation the shorter way). `KeyframeInterpolationTest` (6). UI and parity in progress |
-| KF-02 | Custom Bézier curves | 3 | SHOULD | IN PROGRESS | `BezierCurve` (CSS cubic-bezier, control points kept in 0..1, so no overshoot); `KeyframeInterpolationTest.bezierCurvesStayInRange…` |
+| KF-02 | Custom Bézier curves | 3 | SHOULD | TESTED | `BezierCurve` (CSS cubic-bezier; control points kept in 0..1, so no overshoot; progress by bisection). `KeyframeInterpolationTest.bezierCurvesStayInRange…` ran and passed locally. Split cuts a curve by de Casteljau subdivision so the motion stays continuous (`KeyframeEditsTest`). Edited in the curve editor (KF-07). |
 | KF-03 | Animate position, scale X/Y, rotation, opacity, crop | 3 | MUST | IN PROGRESS | Schema v6: `Clip.keyframes`, `ClipVisual.scaleX/scaleY`; evaluated by `Clip.visualAt` inside `FramePlanner`/`TextPlanner` (so in `Compositor.renderFrame`). `KeyframeEditsTest` |
 | KF-04 | Animate volume | 4 | MUST | NOT STARTED | |
 | KF-05 | Animate blur, color and effect parameters | 5 | MUST | NOT STARTED | |
-| KF-06 | Keyframe UI: add, delete, move, markers on clips | 3 | MUST | IN PROGRESS | Diamond button in the control row, keyframe toolbar level, auto-keyframing of gestures, sliders and fields |
-| KF-07 | Curve editor | 3 | SHOULD | NOT STARTED | |
-| KF-08 | Copy and paste keyframes | 3 | SHOULD | NOT STARTED | |
+| KF-06 | Keyframe UI: add, delete, move, markers on clips | 3 | MUST | IMPLEMENTED | Control-row diamond (adds at the playhead, filled on a keyframe and removes it), auto-keyframing of gestures, sliders and fields once a clip has keyframes, diamonds drawn on the timeline clips; on a selected clip, a tap on a diamond jumps the playhead there and opens the keyframe tools (easing, curve, delete, copy, paste), a drag moves it along the clip, snapping to frames, one undo step. Tests written: `EditorKeyframeTest` (Robolectric, runs in CI), `DropPlannerTest.keyframeDiamonds…` |
+| KF-07 | Curve editor | 3 | SHOULD | IMPLEMENTED | "Custom curve" on a selected keyframe replaces the toolbar with the curve editor: the timing curve with two draggable control points (kept in the square), preset chips, ✓ to close; a drag is one undo step. `EditorKeyframeTest.theCurveEditor…` (CI). |
+| KF-08 | Copy and paste keyframes | 3 | SHOULD | IMPLEMENTED | "Copy keyframes" on an animated clip, "Paste keyframes" on another (same offsets from its start; replaces its animation; keyframes past its end are kept, as after a trim). `EditorKeyframeTest` (CI). |
 
 ## 10. Text and subtitles (TXT)
 

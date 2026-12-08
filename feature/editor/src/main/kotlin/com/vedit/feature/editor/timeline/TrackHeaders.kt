@@ -66,7 +66,14 @@ val HEADER_WIDTH = 52.dp
  * among the layers (or among the audio tracks); the drop is one undo step.
  */
 @Composable
-fun TrackHeaders(timeline: Timeline, rows: TrackRows, scrollY: Float, actions: EditorActions, modifier: Modifier = Modifier) {
+fun TrackHeaders(
+    timeline: Timeline,
+    rows: TrackRows,
+    scrollY: Float,
+    actions: EditorActions,
+    modifier: Modifier = Modifier,
+    rowShift: (String) -> Float = { 0f },
+) {
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -90,6 +97,7 @@ fun TrackHeaders(timeline: Timeline, rows: TrackRows, scrollY: Float, actions: E
                         canMoveUp = group.firstOrNull() != track,
                         canMoveDown = group.lastOrNull() != track,
                         dragOffset = if (dragging == track.id) dragDy else 0f,
+                        slide = { rowShift(track.id) },
                         actions = actions,
                         onRename = { renaming = track.id },
                         onDelete = { if (track.clips.isEmpty()) actions.deleteTrack(track.id) else deleting = track.id },
@@ -151,6 +159,7 @@ private fun HeaderRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     dragOffset: Float,
+    slide: () -> Float,
     actions: EditorActions,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -166,7 +175,7 @@ private fun HeaderRow(
     val lifted = dragOffset != 0f
     Box(
         Modifier.fillMaxWidth().height(heightDp.dp).zIndex(if (lifted) 1f else 0f)
-            .graphicsLayer { translationY = dragOffset }
+            .graphicsLayer { translationY = dragOffset + slide() }
             .background(if (lifted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
