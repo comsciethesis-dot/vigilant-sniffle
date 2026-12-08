@@ -1,5 +1,6 @@
 package com.vedit.engine.export
 
+import com.vedit.engine.render.text.TextRenderer
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaExtractor
@@ -99,7 +100,7 @@ class ExporterTest {
 
     private fun export(job: ExportJob, out: File, cancelAfter: Int = Int.MAX_VALUE) {
         var reports = 0
-        Exporter(context.contentResolver, job, out, { reports >= cancelAfter }, { 0 }) { reports++ }.run()
+        Exporter(context.contentResolver, TextRenderer.get(context), job, out, { reports >= cancelAfter }, { 0 }) { reports++ }.run()
     }
 
     @Test fun exportsH264AndAacAtTheProjectSizeAndRate() {

@@ -29,7 +29,13 @@ import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.TexCoords
+import com.vedit.engine.render.plan.TextLayer
+import com.vedit.engine.render.plan.TextPlanner
 import com.vedit.engine.render.plan.VisualLayer
+import com.vedit.engine.render.text.FontUnavailable
+import com.vedit.engine.render.text.TextRenderer
+import com.vedit.engine.render.text.TextSpec
+import com.vedit.engine.render.text.TextTextures
 import java.io.IOException
 
 /** Where a frame is drawn: the preview's window, or the encoder's input surface for export. */
@@ -76,6 +82,8 @@ class Compositor(
     private val resolver: ContentResolver,
     private val callbacks: Handler,
     private val budget: DecodeBudget,
+    /** Lays text out the same way for preview, export and the editor (TXT-12). */
+    private val text: TextRenderer,
 ) {
     private val sdr = LayerProgram.external(Shaders.VIDEO_SDR)
     private val photo = LayerProgram.texture2d(Shaders.PHOTO)
@@ -89,6 +97,7 @@ class Compositor(
     private val failed = HashMap<String, String>()
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
 
+    private val texts = TextTextures(text)
     private val blur = LayerProgram.texture2d(Shaders.BLUR)
     private val buffers = CanvasBuffers()
 
@@ -139,6 +148,14 @@ class Compositor(
                 failed[layer.media.id] = reason
                 decoders.remove(layer.clipId)?.close()
                 problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
+            }
+        }
+        for (layer in TextPlanner.plan(timeline, timeUs)) {
+            try {
+                drawText(layer, p.canvas, scale)
+                drawn++
+            } catch (e: FontUnavailable) {
+                problems += LayerProblem(layer.clipId, "Text", e.message ?: "Its font can't be used.")
             }
         }
         // Copy the canvas into its rectangle on the target (GL's origin is the bottom-left corner).
@@ -210,6 +227,33 @@ class Compositor(
     }
 
     /**
+     * Text (TXT-01..TXT-04, TXT-12): laid out in reference units (see [TextRenderer]), sized on the canvas by
+     * its short side, placed like a picture by its look, and rasterised at the scale it is shown at (preview
+     * scale or export resolution, times its zoom), so it stays sharp. Drawn with the photo program, so
+     * opacity and blend modes work as for pictures.
+     */
+    private fun drawText(layer: TextLayer, canvas: Resolution, scale: Float) {
+        val spec = TextSpec(layer.text, layer.style, TextRenderer.wrapWidth(canvas.width, canvas.height))
+        val block = text.block(spec)
+        val k = TextRenderer.canvasScale(canvas.width, canvas.height)
+        val v = layer.visual
+        val g = VisualGeometry.box(block.width * k, block.height * k, canvas.width, canvas.height, v)
+        val shown = (k * scale * v.scale).toFloat()
+        val tex = texts.get(spec, TextRenderer.rasterScale(shown, block.width, block.height))
+        val texMatrix = TexCoords.multiply(TexCoords.photo(), g.pictureMatrix())
+        val opacity = v.opacity.toFloat()
+        if (v.blend == BlendMode.NORMAL) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            photo.draw(tex.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, Transfer.SDR.shaderValue, false, opacity)
+            GLES30.glDisable(GLES30.GL_BLEND)
+        } else {
+            val backdrop = buffers.beginReadBack()
+            photo.draw(tex.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, Transfer.SDR.shaderValue, false, opacity, v.blend.ordinal, backdrop.texture)
+        }
+    }
+
+    /**
      * Blur background (VID-06): the clip's cropped picture filling the canvas, drawn small, blurred with
      * [CanvasBuffers.BLUR_ITERATIONS] separable Gaussian passes, then stretched over the whole canvas.
      */
@@ -267,6 +311,7 @@ class Compositor(
         decoders.clear()
         prepared = emptySet()
         photos.clear()
+        texts.clear()
     }
 
     fun release() {

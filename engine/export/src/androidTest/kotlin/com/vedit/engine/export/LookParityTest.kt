@@ -1,5 +1,6 @@
 package com.vedit.engine.export
 
+import com.vedit.engine.render.text.TextRenderer
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -127,7 +128,7 @@ class LookParityTest {
             is EncoderDecision.Refuse -> { fail(d.reason); "" }
         }
         val job = ExportJob("p", "Look", t, settings, RenderProject(media, settings.resolution, emptyMap()), AudioSnapshot(t, media, emptySet()), plan, encoder, DecodeBudget.FALLBACK)
-        Exporter(context.contentResolver, job, out, { false }, { 0 }) {}.run()
+        Exporter(context.contentResolver, TextRenderer.get(context), job, out, { false }, { 0 }) {}.run()
     }
 
     private companion object {

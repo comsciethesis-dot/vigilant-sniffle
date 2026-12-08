@@ -1,5 +1,6 @@
 package com.vedit.engine.export
 
+import com.vedit.engine.render.text.TextRenderer
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,7 +61,7 @@ class ExportService : Service() {
         val started = System.currentTimeMillis()
         val state = { phase: ExportState.Phase, p: ExportProgress -> ExportState.Running(job.projectId, request.displayName, phase, p) }
         try {
-            Exporter(contentResolver, job, temp, { cancelled }, { power.currentThermalStatus }) { p ->
+            Exporter(contentResolver, TextRenderer.get(this), job, temp, { cancelled }, { power.currentThermalStatus }) { p ->
                 ExportJobs.update(state(ExportState.Phase.ENCODING, p))
                 notifyProgress(request.displayName, p)
             }.run()

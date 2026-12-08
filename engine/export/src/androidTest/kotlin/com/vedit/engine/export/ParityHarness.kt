@@ -1,5 +1,6 @@
 package com.vedit.engine.export
 
+import com.vedit.engine.render.text.TextRenderer
 import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLES30
@@ -33,7 +34,7 @@ object ParityHarness {
             override val height = h
             override fun makeCurrent() = egl.makeCurrent(surface)
         }
-        val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK)
+        val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK, TextRenderer.get(context))
         c.project = RenderProject(media, canvas, emptyMap())
         try {
             return times.map { t ->
