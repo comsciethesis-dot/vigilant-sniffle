@@ -73,7 +73,7 @@ object TrimEdits {
         } else {
             hi = n - 1
             lo = if (ripple) Long.MIN_VALUE / 4 else -start
-            if (c.kind != ClipKind.IMAGE) lo = maxOf(lo, -fm.framesWithin(c.sourceInUs))
+            fm.maxFramesBefore(c)?.let { lo = maxOf(lo, -it) }
             if (!ripple) others.filter { it.endUs <= c.startUs }.maxOfOrNull { fm.endFrame(it) }?.let { lo = maxOf(lo, it - start) }
         }
         return minOf(lo, 0) to maxOf(hi, 0)
@@ -87,11 +87,11 @@ object TrimEdits {
             // Ripple head trim: the clip keeps its position; its content and length change.
             ripple -> c.copy(
                 endUs = fm.timeOf(end - delta),
-                sourceInUs = if (c.kind == ClipKind.IMAGE) 0 else fm.advanceSource(c.sourceInUs, delta),
+                sourceInUs = fm.advanceSource(c, delta),
             )
             else -> c.copy(
                 startUs = fm.timeOf(start + delta),
-                sourceInUs = if (c.kind == ClipKind.IMAGE) 0 else fm.advanceSource(c.sourceInUs, delta),
+                sourceInUs = fm.advanceSource(c, delta),
             )
         }
     }

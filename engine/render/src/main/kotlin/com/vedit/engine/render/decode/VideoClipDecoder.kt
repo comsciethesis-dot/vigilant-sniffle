@@ -3,7 +3,6 @@ package com.vedit.engine.render.decode
 import android.content.ContentResolver
 import android.graphics.SurfaceTexture
 import android.media.MediaCodec
-import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
@@ -12,6 +11,7 @@ import android.opengl.GLES30
 import android.os.Handler
 import android.os.ParcelFileDescriptor
 import android.view.Surface
+import com.vedit.engine.render.codec.DecoderChoice
 import com.vedit.engine.render.plan.TexCoords
 import java.io.IOException
 
@@ -65,7 +65,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
             fullRange = format.intOrNull(MediaFormat.KEY_COLOR_RANGE) == MediaFormat.COLOR_RANGE_FULL
             // Rotation is applied by the compositor's placement, so the decoder must not apply it too.
             if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
-            val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)
+            val name = DecoderChoice.videoDecoderFor(format)
                 ?: throw IOException("This device has no decoder for ${format.getString(MediaFormat.KEY_MIME)} at ${format.intOrNull(MediaFormat.KEY_WIDTH)}×${format.intOrNull(MediaFormat.KEY_HEIGHT)}.")
             val tex = IntArray(1)
             GLES30.glGenTextures(1, tex, 0)
