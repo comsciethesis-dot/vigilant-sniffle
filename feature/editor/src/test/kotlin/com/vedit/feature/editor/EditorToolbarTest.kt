@@ -8,7 +8,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -70,14 +74,14 @@ class EditorToolbarTest {
     private val fm get() = FrameMath(session.manifest.value.settings.frameRate)
     private val canvas get() = compose.onNode(hasContentDescription("Timeline,", substring = true))
     private val d get() = compose.density.density
-    private val videoRow get() = 60 * d // ruler 32 dp + half of the 56 dp row of "Video 1"
+    private val videoRow get() = 48 * d // ruler 24 dp + half of the 48 dp row of "Video 1"
 
     private fun x(us: Long): Float {
         val width = canvas.fetchSemanticsNode().size.width.toFloat()
         return width / 2 + ((us - vm.view.value.playheadUs) / 1e6 * vm.view.value.dpPerSecond * d).toFloat()
     }
 
-    private fun rulerTap(us: Long) = tapAt(x(us), 16 * d)
+    private fun rulerTap(us: Long) = tapAt(x(us), 12 * d)
     private fun tapVideo(us: Long) = tapAt(x(us), videoRow)
     private fun tapAt(px: Float, py: Float) {
         canvas.performTouchInput { click(Offset(px, py)) }
@@ -97,21 +101,23 @@ class EditorToolbarTest {
         compose.waitForIdle()
     }
 
-    /** A button on the bottom toolbar. */
-    private fun tool(text: String) = press(text)
-
-    /** Opens More, presses the items with these labels (frame steps and modes keep it open), closes it. */
-    private fun more(vararg items: String) {
-        press("More")
-        for (item in items) compose.onNodeWithText(item).performScrollTo().performClick().also { compose.waitForIdle() }
-        if (compose.onAllNodesWithContentDescription("Close More").fetchSemanticsNodes().isNotEmpty()) described("Close More")
+    /** A button on the bottom toolbar (scrolled into view). */
+    private fun tool(text: String) {
+        compose.onNode(hasClickAction() and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText(text)).performScrollTo().performClick()
+        compose.waitForIdle()
     }
 
-    /** The selection summary at the top of More. */
-    private fun assertSummary(text: String) {
-        press("More")
-        compose.onNodeWithText(text).assertExists()
-        described("Close More")
+    /** Back to the toolbar's main level (this also clears a selection). */
+    private fun toMain() {
+        while (compose.onAllNodesWithContentDescription(TOOLBAR_BACK).fetchSemanticsNodes().isNotEmpty()) described(TOOLBAR_BACK)
+    }
+
+    /** Opens a group of the main level, presses its buttons (the bar stays on that level) and goes back. */
+    private fun group(name: String, vararg items: String) {
+        toMain()
+        tool(name)
+        for (item in items) tool(item)
+        described(TOOLBAR_BACK)
     }
 
     private fun trackMenu(track: String, item: String) {
@@ -134,7 +140,7 @@ class EditorToolbarTest {
         val chorus = timeline.markers.single()
 
         // TL-03: add a video track (it goes on top), rename it, move it down, delete it.
-        press("Add track"); described("Add video track")
+        group("Add track", "Video track")
         assertEquals(listOf("Video 2", "Video 1"), videoNames())
         trackMenu("Video 2", "Rename")
         compose.onNode(hasSetTextAction()).performTextReplacement("B-roll")
@@ -147,27 +153,26 @@ class EditorToolbarTest {
 
         // TL-21: add a marker at the playhead and name it; a tap on a marker selects it; delete it.
         rulerTap(3_000_000)
-        more("Add marker at the playhead")
+        toMain(); tool("Markers"); tool("Add marker") // the new marker is selected: the bar shows its tools
         val added = timeline.markers.single { it.id != chorus.id }
         assertTrue(abs(added.timeUs - 3_000_000) <= 34_000 && fm.isBoundary(added.timeUs))
-        assertSummary("Marker at ${fm.timecode(added.timeUs)}")
+        assertEquals(added.id, vm.view.value.selectedMarkerId)
         tool("Name marker")
         compose.onNode(hasSetTextAction()).performTextReplacement("Intro")
         press("Save")
         assertEquals("Intro", timeline.markers.single { it.id == added.id }.label)
         rulerTap(chorus.timeUs)
         assertEquals(chorus.id, vm.view.value.selectedMarkerId)
-        assertSummary("Marker at 0:00:06:00 · Chorus")
         rulerTap(added.timeUs)
         tool("Delete marker")
         assertEquals(listOf(chorus.id), timeline.markers.map { it.id })
 
         // TL-22: in and out points at the playhead, then cleared.
-        rulerTap(2_000_000); more("Set in")
-        rulerTap(4_000_000); more("Set out")
+        rulerTap(2_000_000); group("In/Out", "Set in")
+        rulerTap(4_000_000); group("In/Out", "Set out")
         assertTrue("in ${timeline.inUs}", abs(timeline.inUs!! - 2_000_000) <= 34_000)
         assertEquals(vm.view.value.playheadUs, timeline.outUs)
-        more("Clear in/out")
+        group("In/Out", "Clear in/out")
         assertNull(timeline.inUs)
         assertNull(timeline.outUs)
 
@@ -182,7 +187,7 @@ class EditorToolbarTest {
 
         // TL-12: ripple delete removes the clip and its sound; the photo closes the gap; the song stays.
         tapVideo(1_000_000)
-        more("Ripple delete")
+        tool("Ripple delete")
         assertNull(timeline.clip(original.id))
         assertEquals(2_000_000L to 7_000_000L, clip(photo.id).let { it.startUs to it.endUs })
         assertEquals(song, clip(song.id))
@@ -210,13 +215,14 @@ class EditorToolbarTest {
 
         // TL-20 + TL-25: a ripple trim of the photo pushes the later video and its linked sound (on a
         // track the trim does not touch) by the same two seconds (30 dp: past Robolectric's touch slop).
-        more("Magnetic snapping", "Ripple editing") // snapping off, so the drag lands exactly; ripple on
+        group("Edit options", "Snapping", "Ripple mode") // snapping off, so the drag lands exactly; ripple on
         tapVideo(3_000_000)
         drag(4_500_000, 6_500_000, offset = -4 * d) // the tail handle
         assertEquals(6_500_000L, clip(photo.id).endUs)
         assertEquals(at + 2_000_000, clip(video.id).startUs)
         assertEquals(at + 2_000_000, clip(sound).startUs)
-        more("Ripple editing", "Magnetic snapping") // ripple off, snapping on
+        group("Edit options", "Ripple mode", "Snapping") // ripple off, snapping on (going back to the main level deselects)
+        tapVideo(3_500_000) // select the photo again
 
         // TL-19: with snapping on, a clip dropped 0.08 s before the "Chorus" marker lands on it.
         drag(3_500_000, 3_500_000 + 3_920_000)
@@ -224,10 +230,10 @@ class EditorToolbarTest {
 
         // TL-13 + TL-12: copy, paste at the playhead on the photo's own track, delete the copy.
         tapVideo(7_000_000)
-        more("Copy")
+        tool("Copy")
         assertEquals(EditorMessage("Copied 1 clip. Paste puts it at the playhead.", error = false), vm.message.value)
         rulerTap(13_000_000); rulerTap(19_000_000)
-        more("Paste")
+        tool("Paste")
         val copy = vm.view.value.selection.single()
         assertEquals(clip(photo.id).durationUs, clip(copy).durationUs)
         assertEquals("Video 1", timeline.tracks.single { t -> t.clips.any { it.id == copy } }.name)
@@ -236,14 +242,15 @@ class EditorToolbarTest {
 
         // TL-17 + TL-18: dragging the ruler scrolls the timeline under the fixed playhead (with a fling),
         // and the playhead settles on a frame; the frame buttons step exactly one frame.
+        rulerTap(13_000_000) // room to scroll: the playhead stops at the end of the timeline (20 s)
         val before = vm.view.value.playheadUs
-        canvas.performTouchInput { swipe(Offset(width * 0.75f, 16 * d), Offset(width * 0.75f - 90 * d, 16 * d), 600) }
+        canvas.performTouchInput { swipe(Offset(width * 0.75f, 12 * d), Offset(width * 0.75f - 90 * d, 12 * d), 600) }
         compose.waitForIdle()
         val scrolled = vm.view.value.playheadUs
         assertTrue("playhead $before -> $scrolled", scrolled >= before + 2_900_000 && fm.isBoundary(scrolled))
-        more("Forward one frame")
+        group("Playhead", "Forward one frame")
         assertEquals(fm.timeOf(fm.frameOf(scrolled) + 1), vm.view.value.playheadUs)
-        more("Back one frame", "Back one frame")
+        group("Playhead", "Back one frame", "Back one frame")
         assertEquals(fm.timeOf(fm.frameOf(scrolled) - 1), vm.view.value.playheadUs)
 
         // TL-04: hide and mute are stored on the tracks.

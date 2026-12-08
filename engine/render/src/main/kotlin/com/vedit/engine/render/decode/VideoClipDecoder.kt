@@ -38,6 +38,8 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
     val fullRange: Boolean
     private val stMatrix = FloatArray(16)
     private val info = MediaCodec.BufferInfo()
+    /** The decoder MediaCodecList chose for this file, named in errors. */
+    val codecName: String
 
     private var inputDone = false
     private var outputDone = false
@@ -76,6 +78,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
             surfaceTexture = SurfaceTexture(texture)
             surfaceTexture.setOnFrameAvailableListener({ synchronized(lock) { frameAvailable = true; lock.notifyAll() } }, callbacks)
             surface = Surface(surfaceTexture)
+            codecName = name
             codec = MediaCodec.createByCodecName(name)
             codec.configure(format, surface, null, 0)
             codec.start()
@@ -122,7 +125,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
                 if (info.size > 0 || !eos) held = index to info.presentationTimeUs else codec.releaseOutputBuffer(index, false)
                 if (eos) outputDone = true
             } else if (System.nanoTime() > deadline) {
-                throw IOException("The video decoder stopped producing frames.")
+                throw IOException("The video decoder $codecName stopped producing frames.")
             }
         }
         // Right after a seek, a source whose first frame starts after the request shows that first frame.
@@ -142,7 +145,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
             val end = System.nanoTime() + FRAME_WAIT_NS
             while (!frameAvailable) {
                 val left = (end - System.nanoTime()) / 1_000_000
-                if (left <= 0) throw IOException("A decoded frame did not reach the preview in time.")
+                if (left <= 0) throw IOException("A frame decoded by $codecName did not reach the renderer in time.")
                 lock.wait(left)
             }
         }

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.vedit.engine.audio.mix.Pcm
 import com.vedit.engine.audio.mix.Resampler
+import com.vedit.engine.audio.mix.StereoResampler
 import java.io.IOException
 
 /**
@@ -17,11 +18,18 @@ import java.io.IOException
  * source time [startSourceUs], sample-exact; after the end of the file it returns silence.
  * Nothing is ever loaded whole: the decoder streams a few buffers at a time.
  */
-class AudioClipReader(resolver: ContentResolver, uri: Uri, startSourceUs: Long) : AutoCloseable {
+class AudioClipReader(
+    resolver: ContentResolver,
+    uri: Uri,
+    startSourceUs: Long,
+    /** The preview uses linear interpolation ([Resampler]); export a windowed sinc. */
+    private val resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::Resampler,
+) : AutoCloseable {
     private val pfd: ParcelFileDescriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("The file could not be opened.")
     private val extractor = MediaExtractor()
     private val codec: MediaCodec
-    private var resampler: Resampler? = null
+    private var resampler: StereoResampler? = null
+    private var flushed = false
     private var encoding = Pcm.ENCODING_PCM_16BIT
     private var channels = 0
     private var sampleRate = 0
@@ -65,7 +73,11 @@ class AudioClipReader(resolver: ContentResolver, uri: Uri, startSourceUs: Long) 
             for (i in 0 until got * 2) out[(offset + done) * 2 + i] += temp[i]
             done += got
             if (done >= frames) break
-            if (outputDone) break // the rest stays silent
+            if (outputDone) {
+                // Let the resampler's tail out once; after that the rest stays silent.
+                if (!flushed) { flushed = true; r?.endOfInput(); continue }
+                break
+            }
             decodeSome()
             if (System.nanoTime() > deadline) throw IOException("The audio decoder stopped producing sound.")
         }
@@ -111,7 +123,7 @@ class AudioClipReader(resolver: ContentResolver, uri: Uri, startSourceUs: Long) 
                         firstFrame = skip.coerceAtMost(totalFrames.toLong()).toInt()
                     }
                     if (firstFrame < totalFrames) {
-                        val r = resampler ?: Resampler(sampleRate, channels).also { resampler = it }
+                        val r = resampler ?: resamplerFor(sampleRate, channels).also { resampler = it }
                         val chunk = if (firstFrame == 0) scratch else scratch.copyOfRange(firstFrame * channels, totalFrames * channels)
                         r.push(chunk, totalFrames - firstFrame)
                         skipUntilUs = Long.MIN_VALUE

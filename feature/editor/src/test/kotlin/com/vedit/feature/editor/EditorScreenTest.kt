@@ -70,7 +70,7 @@ class EditorScreenTest {
         val width = timeline.fetchSemanticsNode().size.width.toFloat()
         val d = compose.density.density
         fun x(us: Long): Float = width / 2 + ((us - vm.view.value.playheadUs) / 1e6 * vm.view.value.dpPerSecond * d).toFloat()
-        val videoRow = 60 * d // ruler 32 dp + half of the 56 dp video row
+        val videoRow = 48 * d // ruler 24 dp + half of the 48 dp video row
 
         // TL-16: a tap selects the clip; its linked sound is part of the selection, and the bottom
         // toolbar switches to the clip tools.
@@ -78,10 +78,7 @@ class EditorScreenTest {
         compose.waitForIdle()
         assertEquals(setOf(video.id), vm.view.value.selection)
         compose.onNodeWithText("Unlink").assertExists()
-        compose.onNodeWithText("More").performClick()
-        compose.onNodeWithText("1 selected (+1 linked)").assertExists()
-        compose.onNodeWithContentDescription("Close More").performClick()
-        compose.waitForIdle()
+        assertEquals(setOf(video.id, sound), session.manifest.value.timeline.withLinked(vm.view.value.selection))
 
         // TL-09 + TL-25: dragging the selected clip moves it and its sound by the same frames.
         vm.updateView { it.copy(snapping = false) }
@@ -100,7 +97,7 @@ class EditorScreenTest {
 
         // TL-18: a tap on the ruler moves the playhead there, onto a frame start (2 s from the "Chorus"
         // marker, so the tap doesn't select it).
-        timeline.performTouchInput { click(Offset(x(4_000_000), 16 * d)) }
+        timeline.performTouchInput { click(Offset(x(4_000_000), 12 * d)) }
         compose.waitForIdle()
         val playhead = vm.view.value.playheadUs
         assertTrue("playhead $playhead", abs(playhead - 4_000_000) <= 34_000 && fm.isBoundary(playhead))

@@ -39,12 +39,39 @@ object Pcm {
     }
 }
 
+/** Streaming conversion of decoded PCM (any rate, any channel count) to 48 kHz stereo float. */
+interface StereoResampler {
+    /** Adds [count] interleaved input frames from [input]. */
+    fun push(input: FloatArray, count: Int)
+
+    /** Writes up to [max] 48 kHz stereo frames into [out] from frame [outFrame]. Returns how many. */
+    fun pull(out: FloatArray, outFrame: Int, max: Int): Int
+
+    /** No more input: lets the last input frames come out (a filter's tail). */
+    fun endOfInput() = Unit
+}
+
+/** Folds input frame [i] of [input] ([channels] interleaved) to stereo: mono to both sides, centre at -3 dB. */
+internal inline fun foldToStereo(input: FloatArray, i: Int, channels: Int, write: (Float, Float) -> Unit) {
+    val base = i * channels
+    when (channels) {
+        1 -> write(input[base], input[base])
+        2 -> write(input[base], input[base + 1])
+        else -> {
+            val centre = input[base + 2] * CENTRE_GAIN
+            write((input[base] + centre) / (1 + CENTRE_GAIN), (input[base + 1] + centre) / (1 + CENTRE_GAIN))
+        }
+    }
+}
+
+internal const val CENTRE_GAIN = 0.70710677f
+
 /**
- * Streaming conversion of any rate and channel count to 48 kHz stereo (AUD-01), by linear
- * interpolation. Mono is copied to both sides; three or more channels (front left, front right,
- * centre, …) are folded to stereo with the centre at -3 dB. Full channel mapping is AUD-06 (M4).
+ * The preview's resampler (AUD-01): linear interpolation, cheap enough for real time. Mono is copied
+ * to both sides; three or more channels (front left, front right, centre, …) are folded to stereo with
+ * the centre at -3 dB. Full channel mapping is AUD-06 (M4). Export uses [SincResampler].
  */
-class Resampler(private val inputRate: Int, private val inputChannels: Int) {
+class Resampler(private val inputRate: Int, private val inputChannels: Int) : StereoResampler {
     init {
         require(inputRate > 0 && inputChannels > 0) { "Bad input format: $inputRate Hz, $inputChannels channels" }
     }
@@ -63,31 +90,16 @@ class Resampler(private val inputRate: Int, private val inputChannels: Int) {
             return n
         }
 
-    /** Adds [count] interleaved input frames from [input]. */
-    fun push(input: FloatArray, count: Int) {
+    override fun push(input: FloatArray, count: Int) {
         ensure(frames + count)
-        val c = inputChannels
         for (i in 0 until count) {
-            val base = i * c
-            val l: Float
-            val r: Float
-            when (c) {
-                1 -> { l = input[base]; r = l }
-                2 -> { l = input[base]; r = input[base + 1] }
-                else -> {
-                    val centre = input[base + 2] * CENTRE_GAIN
-                    l = (input[base] + centre) / (1 + CENTRE_GAIN)
-                    r = (input[base + 1] + centre) / (1 + CENTRE_GAIN)
-                }
-            }
-            buffer[(frames + i) * 2] = l
-            buffer[(frames + i) * 2 + 1] = r
+            val o = (frames + i) * 2
+            foldToStereo(input, i, inputChannels) { l, r -> buffer[o] = l; buffer[o + 1] = r }
         }
         frames += count
     }
 
-    /** Writes up to [max] 48 kHz stereo frames into [out] from frame [outFrame]. Returns how many. */
-    fun pull(out: FloatArray, outFrame: Int, max: Int): Int {
+    override fun pull(out: FloatArray, outFrame: Int, max: Int): Int {
         var n = 0
         while (n < max && canRead(pos)) {
             val i = pos.toInt()
@@ -124,9 +136,5 @@ class Resampler(private val inputRate: Int, private val inputChannels: Int) {
     private fun ensure(capacityFrames: Int) {
         if (capacityFrames * 2 <= buffer.size) return
         buffer = buffer.copyOf(maxOf(capacityFrames * 2, buffer.size * 2))
-    }
-
-    private companion object {
-        const val CENTRE_GAIN = 0.70710677f
     }
 }

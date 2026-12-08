@@ -9,7 +9,9 @@ import android.view.Surface
 import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.gl.EglCore
+import com.vedit.engine.render.plan.CanvasPlacement
 import com.vedit.engine.render.plan.DecodeBudget
+import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.KeepUpMeter
 import com.vedit.engine.render.plan.LayerProblem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +56,8 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
     private var window: EGLSurface? = null
     private var windowW = 0
     private var windowH = 0
+    /** Where the canvas goes in the window: fit and centred (PRV-01), recomputed for every frame. */
+    private var canvasRect = PixelRect(0, 0, 0, 0)
     private var lastDrawn: Request? = null
     private val meter = KeepUpMeter()
 
@@ -67,6 +71,7 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
     private val target = object : RenderTarget {
         override val width get() = windowW
         override val height get() = windowH
+        override val viewport get() = canvasRect
         override fun makeCurrent() { egl!!.makeCurrent(window!!) }
     }
 
@@ -86,11 +91,19 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
         }
     }
 
-    fun resize(width: Int, height: Int) = handler.post {
-        windowW = width
-        windowH = height
-        lastDrawn = null
-        drawLatest()
+    /**
+     * The preview area changed size (divider drag, rotation, full screen): redraw the current frame at
+     * once, even while paused, with the canvas re-fitted and centred. The window's buffer can follow the
+     * new size a frame late, so the frame is drawn again shortly after with the size EGL then reports.
+     */
+    fun resize(width: Int, height: Int) {
+        handler.post {
+            windowW = width
+            windowH = height
+            lastDrawn = null
+            drawLatest()
+        }
+        handler.postDelayed({ lastDrawn = null; drawLatest() }, RESIZE_REDRAW_MS)
     }
 
     /** The surface is going away (surfaceDestroyed): returns once GL has stopped using it. */
@@ -122,10 +135,16 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
         val c = compositor ?: return
         val e = egl ?: return
         val w = window ?: return
-        if (req == lastDrawn || windowW <= 0 || windowH <= 0) return
+        if (req == lastDrawn) return
+        // The buffer EGL draws into is the truth; the size from surfaceChanged can lag behind it.
+        val (bw, bh) = e.surfaceSize(w)
+        if (bw > 0 && bh > 0) { windowW = bw; windowH = bh }
+        if (windowW <= 0 || windowH <= 0) return
         try {
             c.project = req.snapshot.project
-            val scale = windowW.toFloat() / req.snapshot.project.canvas.width
+            val canvas = req.snapshot.project.canvas
+            canvasRect = CanvasPlacement.fit(windowW, windowH, canvas.width, canvas.height)
+            val scale = canvasRect.width.toFloat() / canvas.width
             val report = c.renderFrame(req.snapshot.timeline, req.timeUs, target, scale)
             e.swap(w)
             lastDrawn = req
@@ -181,5 +200,6 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
     private companion object {
         const val TAG = "PreviewRenderer"
         const val PREPARE_AHEAD_US = 700_000L
+        const val RESIZE_REDRAW_MS = 48L
     }
 }

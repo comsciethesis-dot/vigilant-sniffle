@@ -1,0 +1,36 @@
+package com.vedit.engine.export
+
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import com.vedit.core.model.FrameRate
+import com.vedit.core.model.Resolution
+import com.vedit.engine.export.plan.EncoderCandidate
+import com.vedit.engine.export.plan.EncoderChoice
+import com.vedit.engine.export.plan.EncoderDecision
+
+/**
+ * The device's H.264 encoders as MediaCodecList reports them at run time (CLAUDE.md "Detect, don't
+ * assume"), turned into an [EncoderDecision] by [EncoderChoice].
+ */
+object EncoderSupport {
+    fun candidates(size: Resolution, rate: FrameRate): List<EncoderCandidate> {
+        val fps = rate.numerator.toDouble() / rate.denominator
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { it.isEncoder && it.supportedTypes.any { t -> t.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) } }
+            .mapNotNull { info ->
+                val video = runCatching { info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities }.getOrNull() ?: return@mapNotNull null
+                val sizeOk = video.isSizeSupported(size.width, size.height)
+                EncoderCandidate(
+                    name = info.name,
+                    hardware = info.isHardwareAccelerated && !info.isSoftwareOnly,
+                    maxWidth = video.supportedWidths.upper,
+                    maxHeight = video.supportedHeights.upper,
+                    sizeSupported = sizeOk,
+                    rateSupported = sizeOk && video.areSizeAndRateSupported(size.width, size.height, fps),
+                )
+            }
+    }
+
+    fun choose(size: Resolution, rate: FrameRate): EncoderDecision =
+        EncoderChoice.choose(candidates(size, rate), size.width, size.height, rate.label)
+}

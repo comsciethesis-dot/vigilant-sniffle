@@ -81,7 +81,8 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
 
             SectionHeader("New projects")
             Group("Aspect ratio") {
-                AspectRatio.PRESETS.forEach { a -> FilterChip(s.defaultAspect == a, { viewModel.setAspect(a) }, { Text(a.label) }) }
+                FilterChip(s.defaultOriginal, { viewModel.setOriginal() }, { Text("Original") })
+                AspectRatio.PRESETS.forEach { a -> FilterChip(!s.defaultOriginal && s.defaultAspect == a, { viewModel.setAspect(a) }, { Text(a.label) }) }
             }
             Group("Resolution") {
                 Resolution.SHORT_SIDE_PRESETS.forEach { r -> FilterChip(s.defaultShortSide == r, { viewModel.setShortSide(r) }, { Text(Resolution.shortSideLabel(r)) }) }
@@ -89,7 +90,10 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
             Group("Frame rate") {
                 FrameRate.PRESETS.forEach { f -> FilterChip(s.defaultFrameRate == f, { viewModel.setFrameRate(f) }, { Text(f.label) }) }
             }
-            Note("New projects will be ${Resolution.forAspect(s.defaultAspect, s.defaultShortSide).label} at ${s.defaultFrameRate.label} fps.")
+            Note(
+                if (s.defaultOriginal) "New projects take the shape of their first video or photo, at ${Resolution.shortSideLabel(s.defaultShortSide)} and ${s.defaultFrameRate.label} fps."
+                else "New projects will be ${Resolution.forAspect(s.defaultAspect, s.defaultShortSide).label} at ${s.defaultFrameRate.label} fps.",
+            )
 
             SectionHeader("Saving and backups")
             Group("Autosave interval") {

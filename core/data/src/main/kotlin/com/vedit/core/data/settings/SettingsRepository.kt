@@ -24,7 +24,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun current(): AppSettings = settings.first()
 
     suspend fun setDefaultAspect(a: AspectRatio) {
-        store.edit { it[ASPECT_W] = a.width; it[ASPECT_H] = a.height }
+        store.edit { it[ASPECT_W] = a.width; it[ASPECT_H] = a.height; it[ORIGINAL] = 0 }
+    }
+    /** Original: new projects take the shape of their first video or photo. */
+    suspend fun setDefaultOriginal() {
+        store.edit { it[ORIGINAL] = 1 }
     }
     suspend fun setDefaultShortSide(s: Int) {
         store.edit { it[SHORT_SIDE] = s }
@@ -56,6 +60,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             ?.takeIf { it in FrameRate.PRESETS } ?: d.defaultFrameRate
         return AppSettings(
             defaultAspect = aspect,
+            defaultOriginal = p[ORIGINAL]?.let { it != 0 } ?: d.defaultOriginal,
             defaultShortSide = p[SHORT_SIDE]?.takeIf { it in Resolution.SHORT_SIDE_PRESETS } ?: d.defaultShortSide,
             defaultFrameRate = fps,
             autosaveIntervalSec = p[AUTOSAVE]?.takeIf { it in AppSettings.AUTOSAVE_INTERVALS_SEC } ?: d.autosaveIntervalSec,
@@ -69,6 +74,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     private companion object {
         val ASPECT_W = intPreferencesKey("default_aspect_w")
         val ASPECT_H = intPreferencesKey("default_aspect_h")
+        val ORIGINAL = intPreferencesKey("default_aspect_original")
         val SHORT_SIDE = intPreferencesKey("default_short_side")
         val FPS_NUM = intPreferencesKey("default_fps_num")
         val FPS_DEN = intPreferencesKey("default_fps_den")

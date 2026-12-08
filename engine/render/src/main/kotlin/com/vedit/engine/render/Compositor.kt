@@ -20,15 +20,23 @@ import com.vedit.engine.render.plan.DecodeLoads
 import com.vedit.engine.render.plan.Fit
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
+import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.Placement
 import com.vedit.engine.render.plan.TexCoords
 import com.vedit.engine.render.plan.VisualLayer
 import java.io.IOException
 
-/** Where a frame is drawn: the preview's window now, the encoder's input surface in Part C. */
+/** Where a frame is drawn: the preview's window, or the encoder's input surface for export. */
 interface RenderTarget {
+    /** Size of the surface's buffer in pixels. */
     val width: Int
     val height: Int
+    /**
+     * Where the canvas goes on the surface (origin top-left). The rest is cleared to black. The preview
+     * fits and centres the canvas in its area ([com.vedit.engine.render.plan.CanvasPlacement]); export
+     * fills the whole encoder surface.
+     */
+    val viewport: PixelRect get() = PixelRect(0, 0, width, height)
     fun makeCurrent()
 }
 
@@ -76,7 +84,7 @@ class Compositor(
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
 
     /**
-     * Draws the timeline at [timeUs] into [target], whose size is the canvas size times [scale].
+     * Draws the timeline at [timeUs] into [target]'s viewport, whose size is the canvas size times [scale].
      * Layers come from [FramePlanner] (bottom to top over black); decoders for clips no longer under
      * the playhead are released.
      */
@@ -88,14 +96,22 @@ class Compositor(
         val videos = layers.filter { it.kind == ClipKind.VIDEO }
         val overBudget = DecodeLoads.of(layers).exceeds(budget)
         if (videos.size > budget.maxDecoders) {
-            // Keep the topmost decoders; lower videos wait for proxies (Milestone 6).
-            val dropped = videos.dropLast(budget.maxDecoders).map { it.clipId }.toSet()
-            layers = layers.filter { it.clipId !in dropped }
+            // Keep the topmost decoders; lower videos wait for proxies (Milestone 6). Never silently:
+            // the dropped clips are reported, and export refuses such a frame.
+            val dropped = videos.dropLast(budget.maxDecoders)
+            dropped.forEach { problems += LayerProblem(it.clipId, it.media.displayName, "more videos overlap here than this device can decode at once (${budget.maxDecoders}).") }
+            val ids = dropped.map { it.clipId }.toSet()
+            layers = layers.filter { it.clipId !in ids }
         }
         target.makeCurrent()
+        // Clear the whole surface (glClear ignores the viewport), then draw the canvas into its rectangle.
         GLES30.glViewport(0, 0, target.width, target.height)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        val vp = target.viewport
+        if (vp.width <= 0 || vp.height <= 0) return FrameReport(timeUs, 0, problems, overBudget, false)
+        // GL's viewport origin is the bottom-left corner.
+        GLES30.glViewport(vp.left, target.height - vp.bottom, vp.width, vp.height)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         var drawn = 0

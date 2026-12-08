@@ -51,6 +51,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.model.FrameMath
+import com.vedit.core.model.TimeFormat
+import com.vedit.engine.export.ExportState
 import com.vedit.core.ui.EmptyState
 import com.vedit.core.ui.ErrorBanner
 import com.vedit.core.ui.ErrorState
@@ -65,9 +67,9 @@ import com.vedit.feature.media.MediaFilter
 import kotlinx.coroutines.delay
 
 /**
- * The editor workspace (UI-05), portrait, top to bottom: a slim top bar, the live preview (the largest
- * element), the control row (also the divider that resizes the preview), the timeline with its fixed
- * centre playhead, and the contextual bottom toolbar. Opened from a project, or from the Editor tab,
+ * The editor workspace (UI-05), portrait, top to bottom: a slim top bar with Export, the live preview
+ * (about half the height, the largest element), the control row (also the divider that resizes the
+ * preview), the timeline with its fixed centre playhead, and the contextual bottom toolbar. Opened from a project, or from the Editor tab,
  * which resumes the last project (UI-06).
  */
 @Composable
@@ -94,8 +96,8 @@ fun EditorScreen(
     }
 }
 
-/** Where the media sheet is open, and with which filter. */
-private enum class Sheet { NONE, MEDIA, AUDIO, MORE }
+/** Which full-screen sheet is open: the media picker (all media or audio only) or export. */
+private enum class Sheet { NONE, MEDIA, AUDIO, EXPORT }
 
 @Composable
 private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> Unit, onOpenProjectWorkspace: (String) -> Unit) {
@@ -109,6 +111,7 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     val clipboard by vm.clipboard.items.collectAsStateWithLifecycle()
     val importProgress by vm.importProgress.collectAsStateWithLifecycle()
     val importReport by vm.importReport.collectAsStateWithLifecycle()
+    val exportState by vm.export.state.collectAsStateWithLifecycle()
     val fm = remember(manifest.settings.frameRate) { FrameMath(manifest.settings.frameRate) }
     var photoDuration by rememberSaveable { mutableStateOf<String?>(null) }
     var markerName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -123,47 +126,58 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         FullScreenPreview(vm, manifest.settings.resolution, playing, onExit = { fullScreen = false })
         return
     }
-    LaunchedEffect(sheet) { if (sheet == Sheet.MEDIA || sheet == Sheet.AUDIO) vm.pause() }
+    LaunchedEffect(sheet) { if (sheet != Sheet.NONE) vm.pause() }
+    // A finished or failed export of this project shows its result.
+    LaunchedEffect(exportState) {
+        val s = exportState
+        if ((s is ExportState.Done && s.projectId == session.id) || (s is ExportState.Failed && s.projectId == session.id)) sheet = Sheet.EXPORT
+    }
 
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.fillMaxSize()) {
-            EditorTopBar(manifest.name, saveState, onBack) { vm.pause(); onOpenProjectWorkspace(session.id) }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val split = maxHeight - CONTROL_ROW_HEIGHT
-                val splitPx = with(density) { split.toPx() }
-                Column(Modifier.fillMaxSize()) {
-                    PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(split * previewFraction))
-                    ControlRow(
-                        playing, view.playheadUs, manifest.timeline.durationUs, fm, history,
-                        onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
-                        onFullScreen = { fullScreen = true },
-                        onDividerDrag = { dy -> if (splitPx > 0) previewFraction = (previewFraction + dy / splitPx).coerceIn(MIN_PREVIEW_FRACTION, MAX_PREVIEW_FRACTION) },
-                    )
-                    Box(Modifier.fillMaxWidth().weight(1f)) {
-                        TimelinePanel(vm, session, Modifier.fillMaxSize())
-                        message?.let { m ->
-                            LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
-                            val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
-                            if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
-                            else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The preview gets about half of the screen's height at first (CapCut-style); the divider
+            // moves it, always leaving the timeline room for at least three tracks.
+            val total = maxHeight
+            val maxPreview = (total - EDITOR_BARS_HEIGHT - MIN_TIMELINE_HEIGHT).coerceAtLeast(MIN_PREVIEW_HEIGHT)
+            val previewHeight = (total * previewFraction).coerceIn(MIN_PREVIEW_HEIGHT, maxPreview)
+            val totalPx = with(density) { total.toPx() }
+            Column(Modifier.fillMaxSize()) {
+                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }) { vm.pause(); onOpenProjectWorkspace(session.id) }
+                PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(previewHeight))
+                ControlRow(
+                    playing, view.playheadUs, manifest.timeline.durationUs, fm,
+                    showFrames = TimeFormat.showFrames(view.stepping, view.dpPerSecond, fm),
+                    canUndo = history.canUndo, canRedo = history.canRedo,
+                    onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
+                    onFullScreen = { fullScreen = true },
+                    onDividerDrag = { dy ->
+                        if (totalPx > 0) {
+                            val maxFraction = maxPreview / total
+                            previewFraction = (previewHeight / total + dy / totalPx).coerceIn(MIN_PREVIEW_HEIGHT / total, maxFraction)
                         }
+                    },
+                )
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    TimelinePanel(vm, session, Modifier.fillMaxSize())
+                    message?.let { m ->
+                        LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
+                        val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
+                        if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+                        else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
                     }
                 }
+                BottomToolbar(
+                    vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(),
+                    ToolbarHandlers(
+                        onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO },
+                        onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
+                    ),
+                )
             }
-            BottomToolbar(
-                vm, view, manifest.timeline,
-                ToolbarHandlers(
-                    onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO }, onMore = { sheet = Sheet.MORE },
-                    onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
-                ),
-            )
         }
         when (sheet) {
             Sheet.NONE -> Unit
-            Sheet.MORE -> MoreSheet(
-                vm, view, manifest.timeline, fm, clipboard.isNotEmpty(),
-                onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it }, onClose = { sheet = Sheet.NONE },
-            )
+            Sheet.EXPORT -> ExportSheet(vm, manifest, onClose = { sheet = Sheet.NONE })
             Sheet.MEDIA, Sheet.AUDIO -> MediaSheet(
                 vm, manifest.media, missing, if (sheet == Sheet.AUDIO) MediaFilter.AUDIO else MediaFilter.ALL,
                 onImport = { importLauncher.launch(IMPORT_TYPES) }, onClose = { sheet = Sheet.NONE },
@@ -239,7 +253,10 @@ private fun EditorWindowMode(fullScreen: Boolean) {
 
 private const val MESSAGE_MS = 6_000L
 private const val MAX_PHOTO_SECONDS = 3600
-/** Share of the space between the top bar and the toolbar that the preview gets at first. */
-const val DEFAULT_PREVIEW_FRACTION = 0.52f
-private const val MIN_PREVIEW_FRACTION = 0.25f
-private const val MAX_PREVIEW_FRACTION = 0.8f
+/** Share of the editor's height that the preview gets at first (owner request, Milestone 2 Part C). */
+const val DEFAULT_PREVIEW_FRACTION = 0.5f
+private val MIN_PREVIEW_HEIGHT = 120.dp
+/** Top bar, control row and bottom toolbar together. */
+private val EDITOR_BARS_HEIGHT = 48.dp + CONTROL_ROW_HEIGHT + BOTTOM_TOOLBAR_HEIGHT
+/** The ruler and three 48 dp track rows stay visible however far the divider is dragged. */
+val MIN_TIMELINE_HEIGHT = 24.dp + 48.dp * 3

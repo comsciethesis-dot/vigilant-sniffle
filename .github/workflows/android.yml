@@ -154,7 +154,7 @@ jobs:
       # CPU and memory (a previous run lost the runner that way), then free the Gradle daemons' memory.
       - name: Build test APKs
         run: |
-          ./gradlew :engine:media:assembleDebugAndroidTest :feature:media:assembleDebugAndroidTest :engine:media:assembleDebug :feature:media:assembleDebug
+          ./gradlew :engine:media:assembleDebugAndroidTest :feature:media:assembleDebugAndroidTest :engine:export:assembleDebugAndroidTest :engine:media:assembleDebug :feature:media:assembleDebug :engine:export:assembleDebug
           ./gradlew --stop
 
       - name: Run instrumented tests
@@ -169,7 +169,7 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest --continue
+          script: ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue
 
       - name: Summarise instrumented tests
         if: always()
