@@ -6,9 +6,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.opengl.GLES30
-import android.os.Handler
-import android.os.HandlerThread
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,10 +28,7 @@ import com.vedit.core.project.ProjectManifest
 import com.vedit.engine.audio.AudioSnapshot
 import com.vedit.engine.export.plan.EncoderDecision
 import com.vedit.engine.export.plan.ExportPlanner
-import com.vedit.engine.render.Compositor
 import com.vedit.engine.render.RenderProject
-import com.vedit.engine.render.RenderTarget
-import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.plan.DecodeBudget
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -46,11 +40,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
-import kotlin.math.log10
 
 /**
  * EXP-01..EXP-04 on a real device or emulator: a 1280×720 / 30 fps project with two videos, a photo and
@@ -215,54 +206,9 @@ class ExporterTest {
         assertArrayEquals(bytes, dest.readBytes())
     }
 
-    /** What the preview path draws at [times], read back from a 1280×720 pbuffer as top-down ARGB bitmaps. */
-    private fun renderWithCompositor(times: List<Long>): List<Bitmap> {
-        val callbacks = HandlerThread("ParityFrames").apply { start() }
-        val egl = EglCore()
-        val surface = egl.createPbufferSurface(1280, 720)
-        val target = object : RenderTarget {
-            override val width = 1280
-            override val height = 720
-            override fun makeCurrent() = egl.makeCurrent(surface)
-        }
-        val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK)
-        c.project = RenderProject(media, settings.resolution, emptyMap())
-        try {
-            return times.map { t ->
-                val report = c.renderFrame(timeline, t, target, 1f)
-                assertTrue("${report.problems}", report.problems.isEmpty())
-                val buf = ByteBuffer.allocateDirect(1280 * 720 * 4).order(ByteOrder.nativeOrder())
-                GLES30.glReadPixels(0, 0, 1280, 720, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
-                val px = IntArray(1280 * 720)
-                for (y in 0 until 720) for (x in 0 until 1280) {
-                    val i = ((719 - y) * 1280 + x) * 4 // GL rows start at the bottom
-                    val r = buf.get(i).toInt() and 0xFF
-                    val g = buf.get(i + 1).toInt() and 0xFF
-                    val b = buf.get(i + 2).toInt() and 0xFF
-                    px[y * 1280 + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-                }
-                Bitmap.createBitmap(px, 1280, 720, Bitmap.Config.ARGB_8888)
-            }
-        } finally {
-            c.release()
-            egl.makeDefaultCurrent(); egl.releaseSurface(surface); egl.release()
-            callbacks.quitSafely()
-        }
-    }
+    private fun renderWithCompositor(times: List<Long>): List<Bitmap> = ParityHarness.render(context, media, settings.resolution, timeline, times)
 
-    private fun psnr(a: Bitmap, b: Bitmap): Double {
-        assertEquals(a.width, b.width)
-        assertEquals(a.height, b.height)
-        var se = 0.0
-        val pa = IntArray(a.width * a.height).also { a.getPixels(it, 0, a.width, 0, 0, a.width, a.height) }
-        val pb = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-        for (i in pa.indices) for (shift in intArrayOf(16, 8, 0)) {
-            val d = ((pa[i] shr shift) and 0xFF) - ((pb[i] shr shift) and 0xFF)
-            se += d * d
-        }
-        val mse = se / (pa.size * 3)
-        return if (mse == 0.0) 99.0 else 10 * log10(255.0 * 255.0 / mse)
-    }
+    private fun psnr(a: Bitmap, b: Bitmap): Double = ParityHarness.psnr(a, b)
 
     private companion object {
         const val TAG = "ExporterTest"

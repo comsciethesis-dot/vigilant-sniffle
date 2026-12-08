@@ -26,6 +26,9 @@ object TimelineValidator {
                 if (c.startUs < previousEnd) add("${c.id} overlaps the previous clip or is out of order on ${track.id}")
                 previousEnd = c.endUs
                 if (c.kind == ClipKind.IMAGE && c.sourceInUs != 0L) add("${c.id} is an image with a source offset")
+                if (c.speedPercent !in Speed.MIN_PERCENT..Speed.MAX_PERCENT) add("${c.id} has speed ${c.speedPercent}%")
+                if (!c.isMoving && c.speedPercent != Speed.NORMAL) add("${c.id} is a still with a speed change")
+                if (c.frozen && c.kind != ClipKind.VIDEO) add("${c.id} is a freeze frame but not a video")
                 if (c.sourceInUs < 0) add("${c.id} starts before its source")
                 val limit = fm.maxFramesFrom(c)
                 if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")

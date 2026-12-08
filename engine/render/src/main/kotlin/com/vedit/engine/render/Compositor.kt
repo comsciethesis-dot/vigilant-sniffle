@@ -12,6 +12,13 @@ import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.decode.PhotoTextures
 import com.vedit.engine.render.decode.Transfer
 import com.vedit.engine.render.decode.VideoClipDecoder
+import com.vedit.core.model.visual.BackgroundKind
+import com.vedit.core.model.visual.BlendMode
+import com.vedit.core.model.visual.ClipVisual
+import com.vedit.core.model.visual.FitMode
+import com.vedit.core.model.visual.LayerGeometry
+import com.vedit.core.model.visual.VisualGeometry
+import com.vedit.engine.render.gl.CanvasBuffers
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.Shaders
@@ -21,7 +28,6 @@ import com.vedit.engine.render.plan.Fit
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
-import com.vedit.engine.render.plan.Placement
 import com.vedit.engine.render.plan.TexCoords
 import com.vedit.engine.render.plan.VisualLayer
 import java.io.IOException
@@ -83,10 +89,15 @@ class Compositor(
     private val failed = HashMap<String, String>()
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
 
+    private val blur = LayerProgram.texture2d(Shaders.BLUR)
+    private val buffers = CanvasBuffers()
+
     /**
      * Draws the timeline at [timeUs] into [target]'s viewport, whose size is the canvas size times [scale].
-     * Layers come from [FramePlanner] (bottom to top over black); decoders for clips no longer under
-     * the playhead are released.
+     * Layers come from [FramePlanner] (bottom to top over black), each placed by its look: crop, fit or
+     * fill, scale, rotation, position, flip, opacity, background and blend mode (VID-02..VID-08). The frame
+     * is composed in an offscreen canvas of the viewport's size and then copied to the target, so blend
+     * modes can read what is below. Decoders for clips no longer under the playhead are released.
      */
     fun renderFrame(timeline: Timeline, timeUs: Long, target: RenderTarget, scale: Float): FrameReport {
         val p = project
@@ -104,35 +115,23 @@ class Compositor(
             layers = layers.filter { it.clipId !in ids }
         }
         target.makeCurrent()
-        // Clear the whole surface (glClear ignores the viewport), then draw the canvas into its rectangle.
+        // Clear the whole surface (glClear ignores the viewport); the canvas is copied into its rectangle.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, target.width, target.height)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         val vp = target.viewport
         if (vp.width <= 0 || vp.height <= 0) return FrameReport(timeUs, 0, problems, overBudget, false)
-        // GL's viewport origin is the bottom-left corner.
-        GLES30.glViewport(vp.left, target.height - vp.bottom, vp.width, vp.height)
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        buffers.prepare(vp.width, vp.height)
+        buffers.current.bind()
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         var drawn = 0
         var toneMapped = false
         for (layer in layers) {
             try {
-                if (layer.kind == ClipKind.VIDEO) {
-                    val d = decoders.getOrPut(layer.clipId) { VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks) }
-                    if (!d.frameAt(layer.sourceUs)) continue
-                    val m = layer.media.metadata
-                    val place = layer.placement ?: Fit.place(m.width ?: p.canvas.width, m.height ?: p.canvas.height, m.rotationDegrees, p.canvas.width, p.canvas.height)
-                    val program = programFor(d.transfer)
-                    if (d.transfer != Transfer.SDR) toneMapped = true
-                    draw(program, d.texture, place, p.canvas, d.texMatrix(place.rotationDegrees), d.transfer.shaderValue, d.fullRange)
-                } else {
-                    val maxW = maxOf(1, (p.canvas.width * scale).toInt()).coerceAtMost(p.canvas.width)
-                    val maxH = maxOf(1, (p.canvas.height * scale).toInt()).coerceAtMost(p.canvas.height)
-                    val tex = photos.get(layer.media.id, Uri.parse(layer.media.uri), maxW, maxH, egl.maxTextureSize)
-                    val place = Fit.place(tex.width, tex.height, 0, p.canvas.width, p.canvas.height)
-                    draw(photo, tex.texture, place, p.canvas, TexCoords.photo(), 0, false)
-                }
+                val source = sourceFor(layer, p, scale) ?: continue
+                if (source.transfer != Transfer.SDR) toneMapped = true
+                drawLayer(layer, source, p.canvas)
                 drawn++
             } catch (e: IOException) {
                 val reason = e.message ?: "It could not be decoded."
@@ -142,10 +141,93 @@ class Compositor(
                 problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
             }
         }
-        GLES30.glDisable(GLES30.GL_BLEND)
+        // Copy the canvas into its rectangle on the target (GL's origin is the bottom-left corner).
+        val c = buffers.current
+        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, c.framebuffer)
+        GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
+        val y0 = target.height - vp.bottom
+        GLES30.glBlitFramebuffer(0, 0, c.width, c.height, vp.left, y0, vp.left + vp.width, y0 + vp.height, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         val keep = layers.map { it.clipId }.toSet() + prepared
         decoders.keys.filter { it !in keep }.forEach { decoders.remove(it)?.close() }
         return FrameReport(timeUs, drawn, problems, overBudget, toneMapped)
+    }
+
+    /** A decoded picture ready to draw: its texture, program and the matrix to its upright picture. */
+    private class LayerSource(
+        val program: LayerProgram,
+        val texture: Int,
+        /** Upright picture coordinates (0..1, y down) to texture coordinates. */
+        val uprightToTexture: FloatArray,
+        val pictureWidth: Int,
+        val pictureHeight: Int,
+        val transfer: Transfer,
+        val fullRange: Boolean,
+    )
+
+    /** Decodes [layer]'s picture for this moment, or null if the decoder has no frame yet. */
+    private fun sourceFor(layer: VisualLayer, p: RenderProject, scale: Float): LayerSource? {
+        if (layer.kind == ClipKind.VIDEO) {
+            val d = decoders.getOrPut(layer.clipId) { VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks) }
+            if (!d.frameAt(layer.sourceUs)) return null
+            val m = layer.media.metadata
+            val rotation = Fit.normalizeRotation(m.rotationDegrees)
+            val (w, h) = VisualGeometry.upright(m.width ?: p.canvas.width, m.height ?: p.canvas.height, rotation)
+            return LayerSource(programFor(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange)
+        }
+        // Photos are decoded upright, at most at the size they can be shown on this canvas.
+        val zoom = maxOf(1.0, layer.visual.scale)
+        val maxW = maxOf(1, (p.canvas.width * scale * zoom).toInt()).coerceAtMost(p.canvas.width * 2)
+        val maxH = maxOf(1, (p.canvas.height * scale * zoom).toInt()).coerceAtMost(p.canvas.height * 2)
+        val tex = photos.get(layer.media.id, Uri.parse(layer.media.uri), maxW, maxH, egl.maxTextureSize)
+        return LayerSource(photo, tex.texture, TexCoords.photo(), tex.width, tex.height, Transfer.SDR, false)
+    }
+
+    /** Background (colour or blur), then the picture with its transform, opacity and blend mode. */
+    private fun drawLayer(layer: VisualLayer, src: LayerSource, canvas: Resolution) {
+        val v = layer.visual
+        when (v.background) {
+            BackgroundKind.COLOR -> {
+                val argb = v.backgroundColor
+                GLES30.glClearColor(((argb shr 16) and 0xFF) / 255f, ((argb shr 8) and 0xFF) / 255f, (argb and 0xFF) / 255f, 1f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            }
+            BackgroundKind.BLUR -> drawBlurredBackground(src, v, canvas)
+            BackgroundKind.NONE -> Unit
+        }
+        val g = VisualGeometry.layer(src.pictureWidth, src.pictureHeight, canvas.width, canvas.height, v)
+        val texMatrix = TexCoords.multiply(src.uprightToTexture, g.pictureMatrix())
+        val opacity = v.opacity.toFloat()
+        if (v.blend == BlendMode.NORMAL) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity)
+            GLES30.glDisable(GLES30.GL_BLEND)
+        } else {
+            val backdrop = buffers.beginReadBack()
+            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity, v.blend.ordinal, backdrop.texture)
+        }
+    }
+
+    /**
+     * Blur background (VID-06): the clip's cropped picture filling the canvas, drawn small, blurred with
+     * [CanvasBuffers.BLUR_ITERATIONS] separable Gaussian passes, then stretched over the whole canvas.
+     */
+    private fun drawBlurredBackground(src: LayerSource, v: ClipVisual, canvas: Resolution) {
+        val (small, other) = buffers.blurBuffers
+        val fill = VisualGeometry.layer(src.pictureWidth, src.pictureHeight, canvas.width, canvas.height, ClipVisual(crop = v.crop, fit = FitMode.FILL))
+        small.bind()
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        src.program.draw(src.texture, fill.ndcMatrix(canvas.width, canvas.height), TexCoords.multiply(src.uprightToTexture, fill.pictureMatrix()), src.transfer.shaderValue, src.fullRange)
+        repeat(CanvasBuffers.BLUR_ITERATIONS) {
+            other.bind()
+            blur.draw(small.texture, FULL_QUAD, FBO_TEX, stepX = 1f / small.width, stepY = 0f)
+            small.bind()
+            blur.draw(other.texture, FULL_QUAD, FBO_TEX, stepX = 0f, stepY = 1f / small.height)
+        }
+        buffers.current.bind()
+        blur.draw(small.texture, FULL_QUAD, FBO_TEX)
     }
 
     private var prepared: Set<String> = emptySet()
@@ -189,6 +271,8 @@ class Compositor(
 
     fun release() {
         releaseCaches()
+        buffers.release()
+        blur.release()
         sdr.release()
         photo.release()
         hdrYuv?.release()
@@ -209,15 +293,11 @@ class Compositor(
         return hdrRgb ?: LayerProgram.external(Shaders.VIDEO_HDR_RGB).also { hdrRgb = it }
     }
 
-    private fun draw(program: LayerProgram, texture: Int, place: Placement, canvas: Resolution, texMatrix: FloatArray, transfer: Int, fullRange: Boolean) {
-        val l = (place.left / canvas.width * 2 - 1).toFloat()
-        val r = (place.right / canvas.width * 2 - 1).toFloat()
-        val t = (1 - place.top / canvas.height * 2).toFloat()
-        val b = (1 - place.bottom / canvas.height * 2).toFloat()
-        program.draw(texture, l, t, r, b, texMatrix, transfer, fullRange)
-    }
-
     private companion object {
         const val TAG = "Compositor"
+        /** Quad (u, v) to the whole viewport. */
+        val FULL_QUAD: FloatArray = LayerGeometry.affine(2.0, 0.0, 0.0, -2.0, -1.0, 1.0)
+        /** Quad (u, v) to an offscreen buffer's texture coordinates (its row 0 is the bottom). */
+        val FBO_TEX: FloatArray = LayerGeometry.affine(1.0, 0.0, 0.0, -1.0, 0.0, 1.0)
     }
 }

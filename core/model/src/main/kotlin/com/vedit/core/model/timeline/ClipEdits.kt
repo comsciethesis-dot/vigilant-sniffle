@@ -97,7 +97,7 @@ object ClipEdits {
             val right = c.copy(
                 id = gen.clip(),
                 startUs = at,
-                sourceInUs = if (c.kind == ClipKind.IMAGE) 0 else fm.advanceSource(c.sourceInUs, leftFrames),
+                sourceInUs = fm.advanceSource(c, leftFrames),
                 linkId = c.linkId?.let { newLinks.getOrPut(it) { gen.link() } },
             )
             replaced[c.id] = left to right

@@ -90,6 +90,41 @@ object ClipPlacement {
         return applied(result, added)
     }
 
+    /** Size of a new overlay relative to its fitted size (VID-07, CapCut-style). */
+    const val OVERLAY_SCALE = 0.5
+
+    /**
+     * Overlay / picture-in-picture (VID-07): adds a video or photo at [atUs] on the nearest video track
+     * above the main (bottom) track that is unlocked and free there, or on a new top track, scaled to
+     * [OVERLAY_SCALE] and centred. A video's sound goes on a free audio track, linked as usual.
+     */
+    fun addOverlay(t: Timeline, fm: FrameMath, source: MediaSource, atUs: Long, imageDurationUs: Long = DEFAULT_IMAGE_DURATION_US): EditResult {
+        if (source.type == MediaType.AUDIO) return rejected("Overlays are videos or photos. Use Add audio for sound.")
+        // With no video track yet, an empty main track is made first, so the overlay still goes above it.
+        val withMain = if (t.tracksOf(TrackKind.VIDEO).isNotEmpty()) t else t.ids().let { g -> g.commit(t.withNewTrack(TrackKind.VIDEO, g).first) }
+        // Place on an empty scratch timeline first, to get the clips and their lengths.
+        val placed = when (val r = addMedia(withMain.copy(tracks = emptyList()), fm, source, atUs, imageDurationUs)) {
+            is EditResult.Applied -> r.timeline
+            is EditResult.Rejected -> return r
+        }
+        val gen = IdGen(maxOf(withMain.nextId, placed.nextId))
+        var result = withMain
+        val ids = mutableSetOf<String>()
+        for ((_, c) in placed.allClips()) {
+            val clip = if (c.kind.trackKind == TrackKind.VIDEO) c.copy(visual = c.visual.copy(scale = OVERLAY_SCALE)) else c
+            ids += clip.id
+            result = if (clip.kind.trackKind == TrackKind.VIDEO) {
+                val above = result.tracksOf(TrackKind.VIDEO).asReversed().drop(1) // bottom-up, without the main track
+                val target = above.firstOrNull { !it.locked && it.overlapping(clip.startUs, clip.endUs) == null }
+                if (target != null) result.replaceTracks(mapOf(target.id to target.copy(clips = target.clips + clip).sorted()))
+                else result.withNewTrack(TrackKind.VIDEO, gen).let { (tl, tr) -> tl.replaceTracks(mapOf(tr.id to tr.copy(clips = listOf(clip)))) }
+            } else {
+                placeOnFreeTrack(result, clip, gen)
+            }
+        }
+        return applied(gen.commit(result), ids)
+    }
+
     /** Copies [clipIds] and their linked clips, in timeline order. */
     fun copy(t: Timeline, clipIds: Collection<String>): List<ClipboardClip> {
         val ids = t.withLinked(clipIds)

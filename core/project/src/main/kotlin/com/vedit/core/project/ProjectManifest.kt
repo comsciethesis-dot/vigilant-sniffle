@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * `project.json`, the single source of truth for a project.
- * v1 held project settings and media references; v2 (PRJ-13) adds the [timeline].
+ * v1 held project settings and media references; v2 (PRJ-13) adds the [timeline]; v3 (M3 Part A) adds
+ * each clip's speed, freeze flag and look (transform, crop, opacity, fit, background, blend).
  */
 @Serializable
 data class ProjectManifest(

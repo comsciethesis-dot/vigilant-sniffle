@@ -11,37 +11,73 @@ package com.vedit.engine.render.gl
  * BT.709 primaries in linear light and clipped, and the BT.709 OETF encodes the result.
  */
 internal object Shaders {
+    /**
+     * Places a layer's quad: [uPosMatrix] takes the quad's (u, v) unit coordinates (x right, y down over
+     * the picture) to normalized device coordinates, so position, scale and rotation are one matrix
+     * ([com.vedit.core.model.visual.LayerGeometry.ndcMatrix]); [uTexMatrix] takes them to texture
+     * coordinates, with flip, crop and the file's rotation folded in.
+     */
     const val VERTEX = """#version 300 es
 in vec2 aPos;
-uniform vec4 uRect;
+uniform mat4 uPosMatrix;
 uniform mat4 uTexMatrix;
 out vec2 vTex;
 void main() {
-    gl_Position = vec4(mix(uRect.x, uRect.z, aPos.x), mix(uRect.y, uRect.w, aPos.y), 0.0, 1.0);
+    gl_Position = uPosMatrix * vec4(aPos, 0.0, 1.0);
     vTex = (uTexMatrix * vec4(aPos, 0.0, 1.0)).xy;
 }
 """
 
+    /**
+     * Opacity (VID-05) and blend modes (VID-08), shared by every layer shader. Normal: premultiplied
+     * output, composited by GL blending (ONE, ONE_MINUS_SRC_ALPHA). Other modes: the canvas so far is
+     * bound as [uDst] (a copy, since a texture can't be read while drawn into); the shader reads the
+     * backdrop under this pixel and writes `mix(backdrop, B(backdrop, source), alpha)` with blending off.
+     * The formulas are the separable W3C modes, the same as BlendMath in :core:model.
+     */
+    private const val FINISH = """
+uniform float uOpacity;
+uniform int uBlend; // 0 normal, 1 multiply, 2 screen, 3 overlay, 4 lighten, 5 darken
+uniform sampler2D uDst;
+vec3 blendFn(vec3 cb, vec3 cs) {
+    if (uBlend == 1) return cb * cs;
+    if (uBlend == 2) return cb + cs - cb * cs;
+    if (uBlend == 3) return mix(2.0 * cb * cs, 1.0 - 2.0 * (1.0 - cb) * (1.0 - cs), step(0.5000001, cb));
+    if (uBlend == 4) return max(cb, cs);
+    if (uBlend == 5) return min(cb, cs);
+    return cs;
+}
+vec4 finish(vec4 src) {
+    float a = src.a * uOpacity;
+    if (uBlend == 0) return src * uOpacity;
+    vec3 cs = src.a > 0.0 ? src.rgb / src.a : vec3(0.0);
+    vec3 cb = texelFetch(uDst, ivec2(gl_FragCoord.xy), 0).rgb;
+    return vec4(mix(cb, blendFn(cb, cs), a), 1.0);
+}
+"""
+
     /** SDR video from a SurfaceTexture: the driver converts YUV to RGB with the stream's own matrix. */
-    const val VIDEO_SDR = """#version 300 es
+    val VIDEO_SDR = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
-precision mediump float;
+precision highp float;
 uniform samplerExternalOES uTex;
 in vec2 vTex;
 out vec4 outColor;
+$FINISH
 void main() {
-    outColor = vec4(texture(uTex, vTex).rgb, 1.0);
+    outColor = finish(vec4(texture(uTex, vTex).rgb, 1.0));
 }
 """
 
     /** Photos: premultiplied RGBA bitmaps uploaded as 2D textures. */
-    const val PHOTO = """#version 300 es
-precision mediump float;
+    val PHOTO = """#version 300 es
+precision highp float;
 uniform sampler2D uTex;
 in vec2 vTex;
 out vec4 outColor;
+$FINISH
 void main() {
-    outColor = texture(uTex, vTex);
+    outColor = finish(texture(uTex, vTex));
 }
 """
 
@@ -111,12 +147,13 @@ uniform int uFullRange;
 in vec2 vTex;
 out vec4 outColor;
 $TONE_MAP
+$FINISH
 void main() {
     vec3 yuv = texture(uTex, vTex).xyz;
     float y = uFullRange == 1 ? yuv.x : (yuv.x - 0.0627) * 1.1678;
     vec2 c = uFullRange == 1 ? yuv.yz - 0.5 : (yuv.yz - 0.5) * 1.1417;
     vec3 rgb = vec3(y + 1.4746 * c.y, y - 0.16455 * c.x - 0.57135 * c.y, y + 1.8814 * c.x);
-    outColor = vec4(toneMap(clamp(rgb, 0.0, 1.0)), 1.0);
+    outColor = finish(vec4(toneMap(clamp(rgb, 0.0, 1.0)), 1.0));
 }
 """
 
@@ -128,8 +165,24 @@ uniform samplerExternalOES uTex;
 in vec2 vTex;
 out vec4 outColor;
 $TONE_MAP
+$FINISH
 void main() {
-    outColor = vec4(toneMap(texture(uTex, vTex).rgb), 1.0);
+    outColor = finish(vec4(toneMap(texture(uTex, vTex).rgb), 1.0));
+}
+"""
+
+    /** 9-tap Gaussian along [uStep] with linear sampling (background blur, VID-06). */
+    const val BLUR = """#version 300 es
+precision mediump float;
+uniform sampler2D uTex;
+uniform vec2 uStep;
+in vec2 vTex;
+out vec4 outColor;
+void main() {
+    vec4 s = texture(uTex, vTex) * 0.2270270270;
+    s += (texture(uTex, vTex + uStep * 1.3846153846) + texture(uTex, vTex - uStep * 1.3846153846)) * 0.3162162162;
+    s += (texture(uTex, vTex + uStep * 3.2307692308) + texture(uTex, vTex - uStep * 3.2307692308)) * 0.0702702703;
+    outColor = s;
 }
 """
 }

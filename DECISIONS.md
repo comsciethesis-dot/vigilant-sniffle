@@ -175,3 +175,36 @@ A file that can't be opened (renamed, moved, deleted or access lost) is reported
 
 ### 2026-12-08 — Version code 5
 The Milestone 2 Part D build is `versionCode 5`, `versionName 0.2.0-m2d`, with the same signing key. The manifest schema is unchanged (v2).
+
+### 2026-12-08 — Manifest schema v3: clip look and speed
+Each clip gains `speedPercent` (25–400, 100 for photos and freeze frames), `keepPitch` (default true), `frozen` and `visual`. `visual` holds x and y as the centre offset in canvas fractions, scale, rotation (clockwise degrees), flipH, flipV, crop (fractions of the upright picture), opacity, fit (FIT/FILL), background (NONE/COLOR/BLUR), backgroundColor (ARGB) and blend. Migration `v2ToV3` writes the defaults explicitly into every clip and refuses a v2 file that already has `visual`. Fixture test: `ManifestV3Test` with `fixtures/manifest-v2.json`. Projects saved by 0.3.0 can't be opened by 0.2.x, which refuses newer schemas with a message.
+
+### 2026-12-08 — Speed: timeline length, sync and ripple
+A speed change scales the clip's timeline length: new frames = round(old frames × old % ÷ new %), limited by the source that's left. Source time at timeline offset d is `sourceIn + floor(d × % ÷ 100)`, so video and linked sound use the same mapping and stay in sync; linked clips get the same speed. Later clips on the changed tracks ripple by the length difference, so nothing overlaps and nothing is left behind (`SpeedEdits.setSpeed`).
+
+### 2026-12-08 — Keep pitch: WSOLA time-stretch
+With Keep pitch on, the sound is time-stretched by WSOLA (waveform-similarity overlap-add) on the 48 kHz stereo mix input: Hann window of 1920 samples (40 ms), synthesis hop 960, a ±480-sample search for the best cross-correlation with the natural continuation. Pitch is unchanged; length follows the clip. With Keep pitch off, the sound is resampled by linear interpolation (varispeed), so pitch follows speed like tape. The same `SpeedStage` serves preview and export. No library: none in the dependencies offers this offline under a compatible licence and size. `SpeedStageTest` checks lengths at 0.25x–4x and that a 440 Hz tone keeps its frequency.
+
+### 2026-12-08 — Freeze frame
+Freeze splits the video clip at the playhead and inserts a 3-second "frozen" video clip that shows source time `clip.sourceTimeAt(playhead)` for its whole length. Later clips on that track and on linked tracks ripple by 3 s. The still is a normal clip: it can be trimmed, moved, deleted and given a look; it has no speed and no sound.
+
+### 2026-12-08 — Compositing: offscreen canvas and blend modes
+`Compositor.renderFrame` now draws all layers into an offscreen RGBA8 canvas at the target's size, then blits it to the target. Normal blending uses fixed-function GL with premultiplied alpha. Multiply, Screen, Overlay, Lighten and Darken use the W3C separable formulas in the fragment shader. The canvas is copied to a second buffer before the layer is drawn and read as the backdrop with `texelFetch`. Opacity mixes the blended result with the backdrop. `BlendMath` is the CPU reference, and an instrumented test compares the two.
+
+### 2026-12-08 — Canvas background: colour or blur
+Background is per clip and fills the whole canvas under that clip only. Colour: a clear to the chosen colour. Blur: the clip's own picture, filled to the canvas, drawn at 1/8 size, then 3 iterations of a 9-tap separable Gaussian, then stretched over the canvas with linear filtering. Same code for preview and export.
+
+### 2026-12-08 — Overlay placement
+Overlay puts each picked video or photo at the playhead on the nearest video track above the main track that is free for the clip's length and unlocked, otherwise on a new track at the top. If there is no video track, an empty main track is made first. Scale 50%, centred, the overlay selected. Several picks go one after another. Overlay sound is a linked clip on an audio track like any video's.
+
+### 2026-12-08 — Emulator decoding prefers software
+On an emulator (detected from Build.HARDWARE, PRODUCT and FINGERPRINT: goldfish, ranchu, sdk_gphone, emulator, generic), the video decoder is the first software-only one for the type, for example `c2.android.avc.decoder`. The host-backed goldfish decoder gave no frames to a SurfaceTexture under swiftshader. Real devices keep the platform's first choice (hardware). `EmulatorCheckTest`.
+
+### 2026-12-08 — Auto-crop thresholds
+Auto-crop samples 7 frames spread over the clip's source range (MediaMetadataRetriever, 360 px wide; photos once), converts them to BT.709 luma, and scans in from each edge. A row or column is a bar if, on every frame, its mean luma is ≤ 24 and at most 2% of its pixels are above 40. Bars thinner than 1% of the side are ignored. An all-dark frame gives no crop. The result is one undoable crop edit.
+
+### 2026-12-08 — Gestures and snapping on the preview
+The selected clip's box is drawn with the same `LayerGeometry` the compositor uses. A gesture accumulates the raw transform and snaps a copy: the centre or bounding edges to the canvas edges and centre lines within 8 dp, rotation to multiples of 90° within 4°. A light vibration (TextHandleMove) fires when a snap first catches. The look is shown live through a preview-only override and recorded as one undo step when the last finger lifts. While the Crop level is open, the preview shows the whole picture with the crop frame on it.
+
+### 2026-12-08 — Version code 6
+The Milestone 3 Part A build is `versionCode 6`, `versionName 0.3.0-m3a`, with the same signing key. Manifest schema v3 (migration from v2 above).

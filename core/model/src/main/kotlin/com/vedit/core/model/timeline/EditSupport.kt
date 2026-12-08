@@ -72,13 +72,29 @@ internal fun FrameMath.placeAt(c: Clip, startFrame: Long): Clip {
 internal fun FrameMath.shift(c: Clip, deltaFrames: Long): Clip =
     if (deltaFrames == 0L) c else c.copy(startUs = timeOf(frameOf(c.startUs) + deltaFrames), endUs = timeOf(frameOf(c.endUs) + deltaFrames))
 
-/** Source offset after skipping [frames] frames (negative: going back), keeping the source bound valid. */
-internal fun FrameMath.advanceSource(sourceInUs: Long, frames: Long): Long =
-    if (frames >= 0) sourceInUs + minSpanUs(frames) else sourceInUs - maxSpanUs(-frames)
+/**
+ * [c]'s source offset after skipping [frames] frames of timeline (negative: going back), at the clip's
+ * speed, keeping the source bound valid. Photos stay at 0 and freeze frames keep their still.
+ */
+internal fun FrameMath.advanceSource(c: Clip, frames: Long, sourceInUs: Long = c.sourceInUs): Long = when {
+    c.kind == ClipKind.IMAGE -> 0
+    c.frozen -> sourceInUs
+    frames >= 0 -> sourceInUs + Speed.sourceSpan(minSpanUs(frames), c.speedPercent)
+    else -> sourceInUs - Speed.sourceSpanCeil(maxSpanUs(-frames), c.speedPercent)
+}
 
-/** Most frames a clip starting at [sourceInUs] may last without reading past its source; null for no limit. */
-internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs): Long? =
-    c.sourceDurationUs?.let { framesWithin(it - sourceInUs) }
+/**
+ * Most frames a clip starting at [sourceInUs] may last without reading past its source at its speed;
+ * null for no limit (photos, freeze frames, or no known source length).
+ */
+internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs, speedPercent: Int = c.speedPercent): Long? {
+    if (!c.isMoving) return null
+    return c.sourceDurationUs?.let { framesWithin(Speed.timelineWithin(it - sourceInUs, speedPercent)) }
+}
+
+/** Most frames a head trim may move [c]'s start earlier before it reads before its source; null for no limit. */
+internal fun FrameMath.maxFramesBefore(c: Clip): Long? =
+    if (!c.isMoving) null else framesWithin(Speed.timelineWithin(c.sourceInUs, c.speedPercent))
 
 /** Video tracks are searched from the bottom (main track) upwards, audio tracks from the top down. */
 internal fun Timeline.placementOrder(kind: TrackKind): List<Track> =

@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -92,6 +94,15 @@ class NewProjectFlowTest {
         compose.waitForIdle()
     }
 
+    /**
+     * Presses New project once the list has loaded. Pressing it while "Loading projects…" is shown races
+     * the empty state appearing under the finger ("Failed to inject touch input" on CI).
+     */
+    private fun newProject() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("No projects yet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("New project").onFirst().performClick()
+    }
+
     @After fun tearDown() {
         try { offMain { manager.close() } } finally {
             appScope.cancel()
@@ -101,7 +112,7 @@ class NewProjectFlowTest {
     }
 
     @Test fun newProjectOpensThePhotoPickerStraightAway() {
-        compose.onNodeWithText("New project").performClick()
+        newProject()
         compose.waitForIdle()
         val launch = registry.launches.single()
         assertTrue("the system photo picker, not a setup dialog: ${launch.contract}", launch.contract is PickVideosAndPhotos)
@@ -110,7 +121,7 @@ class NewProjectFlowTest {
     }
 
     @Test fun cancellingThePickerCreatesNothing() {
-        compose.onNodeWithText("New project").performClick()
+        newProject()
         compose.waitForIdle()
         compose.runOnIdle { registry.dispatchResult(registry.launches.single().requestCode, emptyList<Uri>()) }
         compose.waitForIdle()
@@ -122,7 +133,7 @@ class NewProjectFlowTest {
         val second = describe("b-second.mp4", MediaType.VIDEO, 1080, 1920, 29.97, 5_000_000)
         val photo = describe("a-photo.jpg", MediaType.IMAGE, 3000, 4000, null, null)
         val first = describe("c-first.mp4", MediaType.VIDEO, 1080, 1920, 29.97, 4_000_000)
-        compose.onNodeWithText("New project").performClick()
+        newProject()
         compose.waitForIdle()
         // The order the picker returns is the order on the timeline (not alphabetical).
         compose.runOnIdle { registry.dispatchResult(registry.launches.single().requestCode, listOf(first, second, photo)) }

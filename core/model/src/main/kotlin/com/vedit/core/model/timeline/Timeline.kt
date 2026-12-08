@@ -1,5 +1,6 @@
 package com.vedit.core.model.timeline
 
+import com.vedit.core.model.visual.ClipVisual
 import kotlinx.serialization.Serializable
 
 /** Video tracks hold video and image clips; audio tracks hold audio clips. */
@@ -15,10 +16,12 @@ enum class ClipKind(val trackKind: TrackKind) {
 
 /**
  * A clip on the timeline (TL-01). Times are microseconds; [startUs] and [endUs] are always project
- * frame boundaries. The clip shows the source from [sourceInUs] onwards, at normal speed.
+ * frame boundaries. The clip shows the source from [sourceInUs] onwards at [speedPercent] (VID-09): one
+ * second of timeline shows `speedPercent / 100` seconds of source. Integer maths only.
  *
- * Source bound: `sourceInUs + FrameMath.maxSpanUs(frames) <= sourceDurationUs`, so a clip never reads
- * past the end of its source wherever it is placed. Still images have no source length.
+ * Source bound: `sourceInUs + ceil(FrameMath.maxSpanUs(frames) × speed) <= sourceDurationUs`, so a clip
+ * never reads past the end of its source wherever it is placed. Still images and freeze frames
+ * ([frozen], VID-10) have no source length to respect.
  */
 @Serializable
 data class Clip(
@@ -34,14 +37,51 @@ data class Clip(
     val sourceDurationUs: Long? = null,
     /** Clips that share a link id move, trim, split and delete together (TL-25). */
     val linkId: String? = null,
+    /** Speed in percent of normal (VID-09): 25..400. Always 100 for photos and freeze frames. Schema v3. */
+    val speedPercent: Int = 100,
+    /** With a speed change, the sound keeps its pitch (time-stretched) instead of rising or falling. Schema v3. */
+    val keepPitch: Boolean = true,
+    /** A freeze frame (VID-10): a video clip that shows the source frame at [sourceInUs] for its whole length. Schema v3. */
+    val frozen: Boolean = false,
+    /** Position, scale, rotation, crop, flip, opacity, fit, background and blend (VID-02..VID-08). Schema v3. */
+    val visual: ClipVisual = ClipVisual.DEFAULT,
 ) {
     val durationUs: Long get() = endUs - startUs
+
+    /** True if the clip reads its source as time passes (not a photo or freeze frame). */
+    val isMoving: Boolean get() = kind != ClipKind.IMAGE && !frozen
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs
 
-    /** Source time shown at timeline time [timeUs]. */
-    fun sourceTimeAt(timeUs: Long): Long = if (kind == ClipKind.IMAGE) 0 else sourceInUs + (timeUs - startUs)
+    /** Source time shown at timeline time [timeUs]: `sourceIn + (t − start) × speed`, rounded down. */
+    fun sourceTimeAt(timeUs: Long): Long = when {
+        kind == ClipKind.IMAGE -> 0
+        frozen -> sourceInUs
+        else -> sourceInUs + Speed.sourceSpan(timeUs - startUs, speedPercent)
+    }
+}
+
+/** Speed maths (VID-09): source time for timeline time and back, integer and exact. */
+object Speed {
+    const val MIN_PERCENT = 25
+    const val MAX_PERCENT = 400
+    const val NORMAL = 100
+
+    /** Source microseconds shown in [timelineUs] of timeline at [percent], rounded down. */
+    fun sourceSpan(timelineUs: Long, percent: Int): Long = Math.floorDiv(Math.multiplyExact(timelineUs, percent.toLong()), 100L)
+
+    /** Source microseconds needed to show [timelineUs] of timeline, rounded up. */
+    fun sourceSpanCeil(timelineUs: Long, percent: Int): Long = -Math.floorDiv(-Math.multiplyExact(timelineUs, percent.toLong()), 100L)
+
+    /** The longest timeline span whose source need ([sourceSpanCeil]) fits in [sourceUs]. */
+    fun timelineWithin(sourceUs: Long, percent: Int): Long = Math.floorDiv(Math.multiplyExact(sourceUs, 100L), percent.toLong())
+
+    fun label(percent: Int): String {
+        val whole = percent / 100
+        val frac = percent % 100
+        return if (frac == 0) "${whole}x" else "$whole.${frac.toString().padStart(2, '0').trimEnd('0')}x"
+    }
 }
 
 /** One timeline track. [clips] are sorted by start and never overlap. */

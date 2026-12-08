@@ -1,0 +1,198 @@
+package com.vedit.feature.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Crop169
+import androidx.compose.material.icons.outlined.Crop54
+import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.CropPortrait
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.Filter
+import androidx.compose.material.icons.outlined.FindReplace
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.Flip
+import androidx.compose.material.icons.outlined.FormatColorReset
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.Speed
+import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.visual.BackgroundKind
+import com.vedit.core.model.visual.BlendMode
+import com.vedit.core.model.visual.FitMode
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** Background colours offered in the Canvas level (VID-06), ARGB. */
+val BACKGROUND_COLOURS: List<Pair<String, Long>> = listOf(
+    "Black" to 0xFF000000, "White" to 0xFFFFFFFF, "Grey" to 0xFF808080, "Red" to 0xFFD32F2F,
+    "Blue" to 0xFF1976D2, "Green" to 0xFF388E3C, "Yellow" to 0xFFFBC02D, "Purple" to 0xFF7B1FA2,
+)
+
+/** The look and speed tools on the clip level (M3 Part A); each group opens its sub-level in place. */
+@Composable
+internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Timeline, h: ToolbarHandlers) {
+    val v = vm.visual
+    val visual = v.selectedVisual()
+    fun open(level: ClipLevel) = v.open(level)
+    if (visual != null) {
+        Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        Tool(Icons.Outlined.Crop, "Crop") { open(ClipLevel.CROP) }
+        Tool(Icons.Outlined.Flip, "Flip") { open(ClipLevel.FLIP) }
+        Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
+        Tool(Icons.Outlined.Wallpaper, "Canvas") { open(ClipLevel.CANVAS) }
+    }
+    if (v.selectedMoving() != null) Tool(Icons.Outlined.Speed, "Speed") { open(ClipLevel.SPEED) }
+    if (view.selection.any { timeline.clip(it)?.let { c -> c.kind == ClipKind.VIDEO && !c.frozen } == true }) Tool(Icons.Outlined.PauseCircle, "Freeze", onClick = v::freeze)
+    if (visual != null) {
+        Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
+        Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
+    }
+}
+
+/** The controls of one clip sub-level. */
+@Composable
+internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLevel) {
+    val v = vm.visual
+    val clip = v.selectedVisual()
+    when (level) {
+        ClipLevel.TRANSFORM -> if (clip != null) {
+            val look = v.lookOf(clip.id) ?: clip.visual
+            NumberField("X %", look.x * 100) { v.setTransform(x = it / 100) }
+            NumberField("Y %", look.y * 100) { v.setTransform(y = it / 100) }
+            NumberField("Scale %", look.scale * 100) { v.setTransform(scale = it / 100) }
+            NumberField("Rotate °", look.rotation) { v.setTransform(rotation = it) }
+            Tool(Icons.Outlined.Rotate90DegreesCw, "Rotate 90°", onClick = v::rotate90)
+            Tool(Icons.Outlined.RestartAlt, "Reset", onClick = v::resetTransform)
+        }
+        ClipLevel.CROP -> if (clip != null) {
+            for (aspect in CropAspect.entries) {
+                val icon = when (aspect) {
+                    CropAspect.FREE -> Icons.Outlined.CropFree
+                    CropAspect.P9_16 -> Icons.Outlined.CropPortrait
+                    CropAspect.L16_9 -> Icons.Outlined.Crop169
+                    CropAspect.S1_1 -> Icons.Outlined.CropSquare
+                    CropAspect.P4_5 -> Icons.Outlined.Crop54
+                }
+                Tool(icon, aspect.label, selected = view.cropAspect == aspect) { v.chooseCropAspect(aspect) }
+            }
+            Tool(Icons.Outlined.AutoFixHigh, "Auto-crop", onClick = v::autoCrop)
+            Tool(Icons.Outlined.RestartAlt, "Reset crop", onClick = v::resetCrop)
+        }
+        ClipLevel.FLIP -> if (clip != null) {
+            Toggle(Icons.Outlined.Flip, "Horizontal", clip.visual.flipH, v::flipHorizontal)
+            Toggle(Icons.Outlined.Flip, "Vertical", clip.visual.flipV, v::flipVertical)
+        }
+        ClipLevel.OPACITY -> if (clip != null) {
+            LiveSlider("Opacity", clip.visual.opacity.toFloat(), 0f..1f, steps = 99, format = { "${(it * 100).roundToInt()}%" },
+                onChange = { v.preview(clip.id, (v.lookOf(clip.id) ?: clip.visual).copy(opacity = it.toDouble())) },
+                onDone = { v.commitLive() })
+        }
+        ClipLevel.CANVAS -> if (clip != null) {
+            Tool(Icons.Outlined.FitScreen, "Fit", selected = clip.visual.fit == FitMode.FIT) { v.setFit(FitMode.FIT) }
+            Tool(Icons.Outlined.Fullscreen, "Fill", selected = clip.visual.fit == FitMode.FILL) { v.setFit(FitMode.FILL) }
+            Tool(Icons.Outlined.FormatColorReset, "None", selected = clip.visual.background == BackgroundKind.NONE) { v.setBackground(BackgroundKind.NONE) }
+            Tool(Icons.Outlined.BlurOn, "Blur", selected = clip.visual.background == BackgroundKind.BLUR) { v.setBackground(BackgroundKind.BLUR) }
+            for ((name, argb) in BACKGROUND_COLOURS) {
+                val selected = clip.visual.background == BackgroundKind.COLOR && clip.visual.backgroundColor == argb
+                Swatch(name, Color(argb.toInt()), selected) { v.setBackground(BackgroundKind.COLOR, argb) }
+            }
+        }
+        ClipLevel.SPEED -> v.selectedMoving()?.let { moving ->
+            LiveSlider("Speed", moving.speedPercent.toFloat(), Speed.MIN_PERCENT.toFloat()..Speed.MAX_PERCENT.toFloat(),
+                steps = (Speed.MAX_PERCENT - Speed.MIN_PERCENT) / 5 - 1, format = { Speed.label(snap5(it)) },
+                onChange = {}, onDone = { v.setSpeed(snap5(it)) })
+            Toggle(Icons.Outlined.Speed, "Keep pitch", moving.keepPitch) { v.setKeepPitch(!moving.keepPitch) }
+        }
+        ClipLevel.BLEND -> if (clip != null) {
+            for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
+        }
+    }
+}
+
+private fun snap5(f: Float): Int = ((f / 5f).roundToInt() * 5).coerceIn(Speed.MIN_PERCENT, Speed.MAX_PERCENT)
+
+/** A slider that shows its value while dragging and reports the end once (one undo step). */
+@Composable
+private fun LiveSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, format: (Float) -> String, onChange: (Float) -> Unit, onDone: (Float) -> Unit) {
+    var current by remember { mutableFloatStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { if (!dragging) current = value }
+    Row(Modifier.width(320.dp).height(BOTTOM_TOOLBAR_HEIGHT).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(format(current), Modifier.width(52.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        Slider(
+            value = current, onValueChange = { dragging = true; current = it; onChange(it) },
+            onValueChangeFinished = { dragging = false; onDone(current) },
+            valueRange = range, steps = steps,
+            modifier = Modifier.width(250.dp).semantics { contentDescription = label },
+        )
+    }
+}
+
+/** A number typed in place; applied with the keyboard's Done (one undo step). */
+@Composable
+private fun NumberField(label: String, value: Double, onCommit: (Double) -> Unit) {
+    val shown = String.format(Locale.ROOT, "%.1f", value)
+    var text by remember(shown) { mutableStateOf(shown) }
+    OutlinedTextField(
+        value = text, onValueChange = { text = it }, singleLine = true,
+        label = { Text(label, fontSize = 10.sp) },
+        textStyle = TextStyle(fontSize = 13.sp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { text.replace(',', '.').toDoubleOrNull()?.let(onCommit) }),
+        modifier = Modifier.width(92.dp).padding(horizontal = 2.dp).semantics { contentDescription = label },
+    )
+}
+
+@Composable
+private fun Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(TOOL_BUTTON_WIDTH, BOTTOM_TOOLBAR_HEIGHT).clickable(onClickLabel = name, onClick = onClick).semantics { contentDescription = "Colour $name" }, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(color)
+                .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape),
+        )
+    }
+}

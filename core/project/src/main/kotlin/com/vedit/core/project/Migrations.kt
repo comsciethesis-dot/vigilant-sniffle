@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 object Migrations {
     val ALL: List<Migration> = listOf(
         Migration(1, ::v1ToV2),
+        Migration(2, ::v2ToV3),
     )
 
     /** PRJ-13: v1 → v2 adds an empty timeline. Everything else is kept exactly as it was. */
@@ -29,4 +30,37 @@ object Migrations {
         )
         return JsonObject(v1 + ("schemaVersion" to JsonPrimitive(2)) + ("timeline" to emptyTimeline))
     }
+
+    /**
+     * M3 Part A: v2 → v3 gives every clip its speed (VID-09), freeze flag (VID-10) and look (VID-02..VID-08),
+     * written out explicitly as the values v2 meant: normal speed, keep pitch, not frozen, and the picture
+     * fitted and centred at full size and opacity, uncropped, unflipped, no background, normal blend.
+     */
+    fun v2ToV3(v2: JsonObject): JsonObject {
+        val timeline = v2["timeline"] as? JsonObject ?: error("a format 2 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require(!c.containsKey("visual")) { "a format 2 clip already has a look" }
+                JsonObject(c + mapOf(
+                    "speedPercent" to JsonPrimitive(100),
+                    "keepPitch" to JsonPrimitive(true),
+                    "frozen" to JsonPrimitive(false),
+                    "visual" to DEFAULT_VISUAL_V3,
+                ))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v2 + ("schemaVersion" to JsonPrimitive(3)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
+
+    /** The default look as format 3 writes it; spelled out so the step never follows later class changes. */
+    private val DEFAULT_VISUAL_V3 = JsonObject(mapOf(
+        "x" to JsonPrimitive(0.0), "y" to JsonPrimitive(0.0), "scale" to JsonPrimitive(1.0), "rotation" to JsonPrimitive(0.0),
+        "flipH" to JsonPrimitive(false), "flipV" to JsonPrimitive(false),
+        "crop" to JsonObject(mapOf("left" to JsonPrimitive(0.0), "top" to JsonPrimitive(0.0), "right" to JsonPrimitive(1.0), "bottom" to JsonPrimitive(1.0))),
+        "opacity" to JsonPrimitive(1.0), "fit" to JsonPrimitive("FIT"), "background" to JsonPrimitive("NONE"),
+        "backgroundColor" to JsonPrimitive(0xFF000000), "blend" to JsonPrimitive("NORMAL"),
+    ))
 }
