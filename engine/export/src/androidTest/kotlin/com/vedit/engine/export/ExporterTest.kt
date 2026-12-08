@@ -142,6 +142,42 @@ class ExporterTest {
         }
     }
 
+    /**
+     * EXP-01 audio alignment (Part B fix): a WAV that is silent until 0.5 s and then starts a tone at full
+     * level is exported at time 0 under a 2 s video. The exported sound is decoded the way a player does
+     * (MediaExtractor + the platform AAC decoder, honouring the stored timestamps). Its first sample is
+     * at time zero (within one frame), the tone starts at 0.5 s (within one frame), and the sound ends
+     * with the video (within one frame).
+     */
+    @Test fun soundStartsAtTimeZeroAndEndsWithTheVideo() {
+        val wav = File(dir, "onset.wav").also { ExportFixtures.wavWithOnset(it, 48_000, 2_000, 500) }
+        val m = media + ("on" to item("on", wav, MediaType.AUDIO, 2_000_000, null, null))
+        val t = Timeline(listOf(
+            Track("t1", TrackKind.VIDEO, "Video 1", listOf(Clip("c1", "v1", ClipKind.VIDEO, 0, 2_000_000, 0, 2_000_000))),
+            Track("t2", TrackKind.AUDIO, "Audio 1", listOf(Clip("c2", "on", ClipKind.AUDIO, 0, 2_000_000, 0, 2_000_000))),
+        ))
+        val out = File(dir, "onset.mp4")
+        export(job(t, m), out)
+        val frame = fm.timeOf(1)
+        val ex = MediaExtractor().apply { setDataSource(out.path) }
+        val formats = (0 until ex.trackCount).map { ex.getTrackFormat(it) }
+        val audioIndex = formats.indexOfFirst { it.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
+        val video = formats.single { it.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_AVC }
+        val audio = formats[audioIndex]
+        val videoUs = video.getLong(MediaFormat.KEY_DURATION)
+        val audioUs = audio.getLong(MediaFormat.KEY_DURATION)
+        Log.i(TAG, "Onset export durations: video $videoUs µs, audio $audioUs µs")
+        assertTrue("audio $audioUs vs video $videoUs", abs(audioUs - videoUs) <= frame)
+        ex.selectTrack(audioIndex)
+        val firstPts = ex.sampleTime
+        Log.i(TAG, "First audio sample at $firstPts µs")
+        assertTrue("first audio sample at $firstPts µs", firstPts in 0..frame)
+        val onsetUs = DecodedSound.onsetUs(ex, audio, threshold = 0.4f)
+        ex.release()
+        Log.i(TAG, "Tone starts at $onsetUs µs in the export (500000 in the source)")
+        assertTrue("tone starts at $onsetUs µs", abs(onsetUs - 500_000) <= frame)
+    }
+
     /** Export matches the preview: the same frames drawn by renderFrame into a pbuffer, PSNR ≥ 30 dB. */
     @Test fun exportedFramesMatchThePreviewRenderer() {
         val out = File(dir, "parity.mp4")

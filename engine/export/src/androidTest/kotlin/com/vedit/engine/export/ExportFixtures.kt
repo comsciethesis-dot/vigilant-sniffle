@@ -95,6 +95,26 @@ object ExportFixtures {
         file.writeBytes(buf.array())
     }
 
+    /**
+     * PCM WAV, 16-bit stereo at [sampleRate] Hz, [durationMs] long: silence, then from [onsetMs] a 1 kHz
+     * tone at 0.8 that starts at full level, so its start can be found after AAC encoding.
+     */
+    fun wavWithOnset(file: File, sampleRate: Int, durationMs: Int, onsetMs: Int) {
+        val frames = sampleRate.toLong() * durationMs / 1000
+        val onset = sampleRate.toLong() * onsetMs / 1000
+        val dataBytes = (frames * 4).toInt()
+        val buf = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+        buf.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(sampleRate)
+            .putInt(sampleRate * 4).putShort(4).putShort(16)
+        buf.put("data".toByteArray()).putInt(dataBytes)
+        for (i in 0 until frames) {
+            val s = if (i < onset) 0 else (Math.sin(2 * Math.PI * 1000 * (i - onset) / sampleRate + Math.PI / 2) * 26000).toInt()
+            buf.putShort(s.toShort()).putShort(s.toShort())
+        }
+        file.writeBytes(buf.array())
+    }
+
     /** A PNG with four coloured quadrants and a white disc. */
     fun photo(file: File, width: Int, height: Int) {
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

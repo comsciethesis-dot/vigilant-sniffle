@@ -52,6 +52,22 @@ internal class MuxerSink(file: File) : AutoCloseable {
         if (video) lastVideoUs = info.presentationTimeUs else lastAudioUs = info.presentationTimeUs
     }
 
+    /**
+     * Sets where a track ends: MediaMuxer takes an empty end-of-stream sample at [ptsUs] as the end of the
+     * last sample, so the track lasts exactly to [ptsUs] instead of a guessed last-sample length.
+     */
+    fun endTrack(video: Boolean, ptsUs: Long) {
+        if (!started) return
+        val last = if (video) lastVideoUs else lastAudioUs
+        if (ptsUs <= last) return
+        val info = MediaCodec.BufferInfo().apply { set(0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM) }
+        try {
+            muxer.writeSampleData(if (video) videoTrack else audioTrack, ByteBuffer.allocateDirect(1), info)
+        } catch (e: Exception) {
+            com.vedit.core.model.VLog.w("MuxerSink", "The muxer refused the end marker of the ${if (video) "video" else "audio"} track: ${e.message}")
+        }
+    }
+
     private fun startIfReady() {
         if (started || videoTrack < 0 || audioTrack < 0) return
         muxer.start()

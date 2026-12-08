@@ -146,7 +146,7 @@ class Exporter(
                 }
             }
             if (isCancelled()) throw CancellationException("Export cancelled")
-            video.finish()
+            video.finish(fm.timeOf(plan.frameCount))
             audio.finish(totalSamples)
             sink.finish()
             VLog.i(TAG, "Exported ${plan.frameCount} frames, ${totalSamples} samples to ${output.name} (${output.length()} bytes)")
