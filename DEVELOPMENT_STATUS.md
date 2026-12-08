@@ -19,10 +19,10 @@ _Last updated: 2026-12-08, end of Milestone 3 Part C (keyframes, drag-and-drop).
 
 ## Instrumented tests
 
-Run 48082926328 (workflow_dispatch, commit 25a60ba: the crash fix and the new parity test; the later commits change the editor UI only, not rendering or export): **job success**, the three connected tasks BUILD SUCCESSFUL, the device crash buffer empty. The log doesn't print test counts.
-- `ExporterTest`: durations video 5,000,000 µs, audio 5,000,000 µs; first audio sample at 0 µs; tone at 499,999 µs (500,000 in the source); preview vs export PSNR 45.03, 45.22, 47.06 dB; a deleted source fails with its reason.
-- `LookParityTest`: every blend mode GPU = CPU.
-- `TextParityTest`: text PSNR 40.70–40.75 dB; glow/underline/case 46.05 dB at 3 times; text on top vs under the overlay 20.01 dB apart (they differ, as they should); emoji drawn in colour.
+Run 48112306664 (workflow_dispatch, commit 971b866): **both jobs success**, the connected tasks BUILD SUCCESSFUL.
+- `KeyframeParityTest` (new): an overlay photo (3 keyframes, ease in-out, position, scale, scale X, rotation, opacity) and a text clip (fade 0 → 100%, growing, moving, turning, ease out); export vs renderFrame PSNR 37.74 dB (frame 15, between), 39.95 (frame 30, on a keyframe), 38.21 (35, between), 37.37 (40, on a keyframe), 36.80 (50, between). Frames 15 and 50 differ (11.08 dB), so the clips really move.
+- `ExporterTest`: preview vs export PSNR 45.03, 45.22, 47.06 dB; a deleted source fails with its reason.
+- `LookParityTest`: overlay PSNR 46.99–47.41 dB. `TextParityTest`: text PSNR from 40.70 dB.
 
 ## Test notes
 
