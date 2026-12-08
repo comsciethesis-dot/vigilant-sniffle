@@ -149,7 +149,7 @@ class EditorKeyframeTest {
         tool("Custom curve")
         compose.onNodeWithTag(CURVE_EDITOR_TAG).assertExists()
         assertEquals("opening the editor keeps the motion", BezierCurve.LINEAR, video().keyframes.first().curve)
-        compose.onNode(hasClickAction() and hasText("Smooth")).performClick()
+        compose.onNode(hasClickAction() and hasText("Smooth")).performScrollTo().performClick()
         compose.waitForIdle()
         val first = video().keyframes.first()
         assertEquals(Easing.CUSTOM, first.easing)

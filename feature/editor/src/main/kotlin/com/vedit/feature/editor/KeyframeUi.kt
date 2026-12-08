@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -160,7 +162,8 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                     drawCircle(colors.tertiary, 9.dp.toPx(), pt(curve.x2, curve.y2))
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Scrolls: five chips are taller than the panel.
+            Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for ((label, preset) in CURVE_PRESETS) {
                     FilterChip(selected = curve == preset, onClick = { k.setEasing(Easing.CUSTOM, preset) }, label = { Text(label) })
                 }
