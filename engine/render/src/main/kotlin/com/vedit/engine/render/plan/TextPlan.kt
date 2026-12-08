@@ -30,7 +30,8 @@ object TextPlanner {
             if (clip.kind == ClipKind.SUBTITLE) {
                 TextLayer(clip.id, track.id, clip.kind, text, track.textStyle ?: TextStyle.SUBTITLE_DEFAULT, ClipVisual(y = track.subtitleY))
             } else {
-                TextLayer(clip.id, track.id, clip.kind, text, clip.textStyle ?: TextStyle(), clip.visual)
+                // Text clips animate like pictures (TXT-05): the look at this moment, keyframes evaluated.
+                TextLayer(clip.id, track.id, clip.kind, text, clip.textStyle ?: TextStyle(), clip.visualAt(timeUs))
             }
         }
         .toList()

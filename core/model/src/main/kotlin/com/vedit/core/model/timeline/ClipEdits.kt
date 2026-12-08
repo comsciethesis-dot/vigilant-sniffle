@@ -1,6 +1,7 @@
 package com.vedit.core.model.timeline
 
 import com.vedit.core.model.FrameMath
+import com.vedit.core.model.keyframe.Keyframes
 
 /**
  * Clip edits: move (TL-09), split (TL-10), delete and ripple delete (TL-12), link and unlink (TL-25).
@@ -98,13 +99,16 @@ object ClipEdits {
         val replaced = HashMap<String, Pair<Clip, Clip>>()
         for ((_, c) in inside) {
             val leftFrames = fm.frameOf(at) - fm.startFrame(c)
-            val left = c.copy(endUs = at)
-            val right = c.copy(
+            // Each half keeps the keyframes in its range plus one at the cut, so the motion carries on (KF-06).
+            val (leftKeys, rightKeys) = Keyframes.cut(c.keyframes, at - c.startUs)
+            val left = c.copy(endUs = at, keyframes = leftKeys)
+            val right = fm.canonicalKeyframes(c.copy(
                 id = gen.clip(),
                 startUs = at,
                 sourceInUs = fm.advanceSource(c, leftFrames),
                 linkId = c.linkId?.let { newLinks.getOrPut(it) { gen.link() } },
-            )
+                keyframes = rightKeys,
+            ))
             replaced[c.id] = left to right
         }
         val tracks = t.tracks.map { tr ->

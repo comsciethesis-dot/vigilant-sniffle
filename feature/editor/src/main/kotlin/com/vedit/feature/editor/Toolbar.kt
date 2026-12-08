@@ -119,10 +119,13 @@ sealed interface ToolbarMode {
     data class Level(val level: ToolLevel) : ToolbarMode
     data object Clips : ToolbarMode
     data object Marker : ToolbarMode
+    /** A keyframe diamond is selected (KF-06): its easing and tools. */
+    data object Keyframe : ToolbarMode
 }
 
 fun toolbarMode(view: EditorView): ToolbarMode = when {
     view.selectedMarkerId != null -> ToolbarMode.Marker
+    view.selectedKeyframe != null && view.selection.isNotEmpty() -> ToolbarMode.Keyframe
     view.selection.isNotEmpty() -> ToolbarMode.Clips
     else -> ToolbarMode.Level(view.toolLevel)
 }
@@ -172,6 +175,8 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
             // In a clip sub-level the arrow returns to the clip tools; from the clip tools it deselects.
             ToolbarMode.Clips -> if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
             ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            // From a keyframe the arrow returns to its clip's tools.
+            ToolbarMode.Keyframe -> ({ vm.keyframes.deselect() })
         }
         if (back != null) {
             BackArrow(back)
@@ -243,6 +248,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
                     Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
+                    KeyframeClipTools(vm)
                     if (!text) VisualClipTools(vm, view, timeline, h)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
@@ -255,6 +261,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.DeleteSweep, "Ripple delete", onClick = a::rippleDelete)
                     if (!linked && view.selection.size >= 2) Tool(Icons.Outlined.Link, "Link", onClick = a::toggleLink)
                 }
+                ToolbarMode.Keyframe -> KeyframeTools(vm)
                 ToolbarMode.Marker -> {
                     val id = view.selectedMarkerId!!
                     Tool(Icons.Outlined.Edit, "Name marker") { h.onRenameMarker(id) }

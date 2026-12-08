@@ -62,15 +62,32 @@ internal fun FrameMath.startFrame(c: Clip): Long = frameOf(c.startUs)
 internal fun FrameMath.endFrame(c: Clip): Long = frameOf(c.endUs)
 internal fun FrameMath.frames(c: Clip): Long = frameOf(c.endUs) - frameOf(c.startUs)
 
-/** The clip moved to start at frame [startFrame], keeping its length in frames. */
+/** The clip moved to start at frame [startFrame], keeping its length in frames and its animation. */
 internal fun FrameMath.placeAt(c: Clip, startFrame: Long): Clip {
     val n = frames(c)
-    return c.copy(startUs = timeOf(startFrame), endUs = timeOf(startFrame + n))
+    return canonicalKeyframes(c.copy(startUs = timeOf(startFrame), endUs = timeOf(startFrame + n)))
 }
 
-/** The clip shifted by [deltaFrames] frames. */
+/** The clip shifted by [deltaFrames] frames, keeping its animation. */
 internal fun FrameMath.shift(c: Clip, deltaFrames: Long): Clip =
-    if (deltaFrames == 0L) c else c.copy(startUs = timeOf(frameOf(c.startUs) + deltaFrames), endUs = timeOf(frameOf(c.endUs) + deltaFrames))
+    if (deltaFrames == 0L) c else canonicalKeyframes(c.copy(startUs = timeOf(frameOf(c.startUs) + deltaFrames), endUs = timeOf(frameOf(c.endUs) + deltaFrames)))
+
+/**
+ * [c] with each keyframe offset put on the frame grid counted from the clip's start: frame `k` of the clip is
+ * at `timeOf(startFrame + k) − startUs`. Moving a clip changes that by up to 1 µs, so every edit that moves a
+ * clip calls this, and keyframes always land exactly on the frame times the preview and export draw.
+ * Two keyframes on one frame keep the first.
+ */
+internal fun FrameMath.canonicalKeyframes(c: Clip): Clip {
+    if (c.keyframes.isEmpty()) return c
+    val kfs = c.keyframes.map { it.copy(offsetUs = timeOf(nearestFrame(c.startUs + it.offsetUs)) - c.startUs) }
+        .distinctBy { it.offsetUs }.sortedBy { it.offsetUs }
+    return if (kfs == c.keyframes) c else c.copy(keyframes = kfs)
+}
+
+/** [c]'s keyframes moved [deltaUs] earlier in the clip (its content starts later, as after a head trim), on the frame grid. */
+internal fun FrameMath.keyframesShifted(c: Clip, deltaUs: Long): Clip =
+    if (c.keyframes.isEmpty() || deltaUs == 0L) c else canonicalKeyframes(c.copy(keyframes = c.keyframes.map { it.copy(offsetUs = it.offsetUs - deltaUs) }))
 
 /**
  * [c]'s source offset after skipping [frames] frames of timeline (negative: going back), at the clip's

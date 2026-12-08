@@ -16,7 +16,36 @@ object Migrations {
         Migration(2, ::v2ToV3),
         Migration(3, ::v3ToV4),
         Migration(4, ::v4ToV5),
+        Migration(5, ::v5ToV6),
     )
+
+    /**
+     * M3 Part C: v5 → v6 adds keyframes (KF-01) and the scale X/Y stretch (KF-03). Every clip gets an empty
+     * `keyframes` list and every clip look gets `scaleX` and `scaleY` of 1, which is what v5 drew. A v5 file
+     * that already has any of these fields is refused.
+     */
+    fun v5ToV6(v5: JsonObject): JsonObject {
+        val timeline = v5["timeline"] as? JsonObject ?: error("a format 5 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("keyframes" !in c) { "a format 5 clip already has keyframes" }
+                val visual = c["visual"] as? JsonObject ?: error("a clip has no look")
+                require("scaleX" !in visual && "scaleY" !in visual) { "a format 5 clip look already has scale X/Y" }
+                // Keys in the order the v6 encoder writes them: scaleX and scaleY right after scale.
+                val look = LinkedHashMap<String, kotlinx.serialization.json.JsonElement>()
+                for ((k, v) in visual) {
+                    look[k] = v
+                    if (k == "scale") { look["scaleX"] = JsonPrimitive(1.0); look["scaleY"] = JsonPrimitive(1.0) }
+                }
+                require("scaleX" in look) { "a clip look has no scale" }
+                JsonObject(c + ("visual" to JsonObject(look)) + ("keyframes" to JsonArray(emptyList())))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v5 + ("schemaVersion" to JsonPrimitive(6)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /** PRJ-13: v1 → v2 adds an empty timeline. Everything else is kept exactly as it was. */
     fun v1ToV2(v1: JsonObject): JsonObject {

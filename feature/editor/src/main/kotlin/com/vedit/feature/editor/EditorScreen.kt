@@ -205,6 +205,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         playing, view.playheadUs, manifest.timeline.durationUs, fm,
                         showFrames = TimeFormat.showFrames(view.stepping, view.dpPerSecond, fm),
                         canUndo = history.canUndo, canRedo = history.canRedo,
+                        keyframe = vm.keyframes.animatableClip()?.let { KeyframeButton(vm.keyframes.onKeyframe(it)) },
+                        onKeyframe = vm.keyframes::toggleAtPlayhead,
                         onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
                         onFullScreen = { fullScreen = true },
                         onDividerDrag = { dy ->
@@ -218,7 +220,9 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
-                    BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
+                    // The curve editor (KF-07) opens in place of the toolbar, like every other tool.
+                    if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
+                    else BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
                 }
             }
             if (textClip != null) Box(Modifier.fillMaxSize()) { Banners(vm, busy, message) }

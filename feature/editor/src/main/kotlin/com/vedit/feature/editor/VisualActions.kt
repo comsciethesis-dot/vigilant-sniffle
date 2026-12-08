@@ -4,7 +4,9 @@ import com.vedit.core.model.MediaItem
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.ClipPlacement
+import com.vedit.core.model.FrameMath
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.KeyframeEdits
 import com.vedit.core.model.timeline.LayerEdits
 import com.vedit.core.model.timeline.LayerMove
 import com.vedit.core.model.timeline.MediaSource
@@ -47,9 +49,12 @@ sealed interface ImportTarget {
     data class Replace(val clipId: String) : ImportTarget
 }
 
+/** A gesture's or slider's look of [clipId] at the playhead [atUs], shown before it is committed. */
+data class LiveVisual(val clipId: String, val look: ClipVisual, val atUs: Long)
+
 /** The timeline the preview draws: with a gesture's look not yet committed, and uncropped while cropping. */
 object LiveLook {
-    fun apply(m: ProjectManifest, live: Pair<String, ClipVisual>?, croppingClipId: String?, style: LiveStyle? = null, text: Pair<String, String>? = null): ProjectManifest {
+    fun apply(m: ProjectManifest, live: LiveVisual?, croppingClipId: String?, style: LiveStyle? = null, text: Pair<String, String>? = null): ProjectManifest {
         if (live == null && croppingClipId == null && style == null && text == null) return m
         var t = m.timeline
         if (text != null && text.second.isNotBlank()) t = (TextEdits.setText(t, text.first, text.second) as? EditResult.Applied)?.timeline ?: t
@@ -60,10 +65,9 @@ object LiveLook {
             }
             t = (r as? EditResult.Applied)?.timeline ?: t
         }
-        if (live != null) t = (VisualEdits.replaceVisual(t, live.first, live.second) as? EditResult.Applied)?.timeline ?: t
-        if (croppingClipId != null && t.clip(croppingClipId)?.kind?.trackKind == TrackKind.VIDEO) {
-            t = (VisualEdits.setVisual(t, listOf(croppingClipId)) { it.copy(crop = CropRect.FULL) } as? EditResult.Applied)?.timeline ?: t
-        }
+        // The live look goes in exactly as the commit will put it: into the keyframe at the playhead if animated.
+        if (live != null) t = (KeyframeEdits.setVisualAt(t, FrameMath(m.settings.frameRate), listOf(live.clipId), live.atUs) { live.look } as? EditResult.Applied)?.timeline ?: t
+        if (croppingClipId != null && t.clip(croppingClipId)?.kind?.trackKind == TrackKind.VIDEO) t = VisualEdits.uncropped(t, croppingClipId)
         return m.copy(timeline = t)
     }
 }
@@ -89,24 +93,28 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
 
     // ---- Live changes (gestures, sliders) ---------------------------------------------------------
 
-    fun preview(clipId: String, look: ClipVisual) { vm.live.value = clipId to look.clamped() }
+    fun preview(clipId: String, look: ClipVisual) { vm.live.value = LiveVisual(clipId, look.clamped(), view.playheadUs) }
 
-    /** The finger lifted: the live look becomes one undoable edit. */
+    /**
+     * The finger lifted: the live look becomes one undoable edit. On an animated clip it goes into the keyframe
+     * at the playhead, which is added if needed (auto-keyframing, KF-06).
+     */
     fun commitLive() {
-        val (id, look) = vm.live.value ?: return
-        val before = timeline?.clip(id)?.visual
-        if (before != look) vm.edit { t, _ -> VisualEdits.replaceVisual(t, id, look) }
+        val live = vm.live.value ?: return
+        val before = timeline?.clip(live.clipId)?.visualAt(live.atUs)
+        if (before != live.look) vm.edit { t, fm -> KeyframeEdits.setVisualAt(t, fm, listOf(live.clipId), live.atUs) { live.look } }
         vm.live.value = null
     }
 
     fun cancelLive() { vm.live.value = null }
 
-    /** The look of [clipId] as the preview shows it now. */
-    fun lookOf(clipId: String): ClipVisual? = vm.live.value?.takeIf { it.first == clipId }?.second ?: timeline?.clip(clipId)?.visual
+    /** The look of [clipId] as the preview shows it now: a gesture's, or its look at the playhead (keyframes evaluated). */
+    fun lookOf(clipId: String): ClipVisual? = vm.live.value?.takeIf { it.clipId == clipId }?.look ?: timeline?.clip(clipId)?.visualAt(view.playheadUs)
 
     // ---- Buttons ------------------------------------------------------------------------------------
 
-    private fun change(transform: (ClipVisual) -> ClipVisual) = vm.edit { t, _ -> VisualEdits.setVisual(t, view.selection, transform) }
+    /** A look change of the selection at the playhead: on animated clips it adds or updates the keyframe there (KF-06). */
+    private fun change(transform: (ClipVisual) -> ClipVisual) = vm.edit { t, fm -> KeyframeEdits.setVisualAt(t, fm, view.selection, view.playheadUs, transform) }
 
     /** Layer order (M3 Part B2): one undoable move of the selected picture or text clip. */
     fun layer(move: LayerMove) {
@@ -114,10 +122,10 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
         vm.edit { t, _ -> LayerEdits.move(t, clip.id, move) }
     }
 
-    fun rotate90() = vm.edit { t, _ -> VisualEdits.rotate90(t, view.selection) }
-    fun resetTransform() = vm.edit { t, _ -> VisualEdits.resetTransform(t, view.selection) }
-    fun setTransform(x: Double? = null, y: Double? = null, scale: Double? = null, rotation: Double? = null) =
-        change { it.copy(x = x ?: it.x, y = y ?: it.y, scale = scale ?: it.scale, rotation = rotation ?: it.rotation) }
+    fun rotate90() = change { it.copy(rotation = ClipVisual.normalizedRotation(Math.floor(it.rotation / 90.0 + 1e-9) * 90.0 + 90.0)) }
+    fun resetTransform() = change { it.copy(x = 0.0, y = 0.0, scale = 1.0, scaleX = 1.0, scaleY = 1.0, rotation = 0.0) }
+    fun setTransform(x: Double? = null, y: Double? = null, scale: Double? = null, rotation: Double? = null, scaleX: Double? = null, scaleY: Double? = null) =
+        change { it.copy(x = x ?: it.x, y = y ?: it.y, scale = scale ?: it.scale, rotation = rotation ?: it.rotation, scaleX = scaleX ?: it.scaleX, scaleY = scaleY ?: it.scaleY) }
     fun flipHorizontal() = change { it.copy(flipH = !it.flipH) }
     fun flipVertical() = change { it.copy(flipV = !it.flipV) }
     fun setFit(fit: FitMode) = change { it.copy(fit = fit) }
@@ -129,8 +137,8 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
         vm.updateView { it.copy(cropAspect = aspect) }
         val clip = selectedVisual() ?: return
         val (w, h) = pictureSize(clip) ?: return
-        val crop = VisualGeometry.presetCrop(w, h, aspect.w, aspect.h, clip.visual.crop)
-        vm.edit { t, _ -> VisualEdits.setVisual(t, listOf(clip.id)) { it.copy(crop = crop) } }
+        val crop = VisualGeometry.presetCrop(w, h, aspect.w, aspect.h, (lookOf(clip.id) ?: clip.visual).crop)
+        vm.edit { t, fm -> KeyframeEdits.setVisualAt(t, fm, listOf(clip.id), view.playheadUs) { it.copy(crop = crop) } }
     }
 
     fun resetCrop() {
@@ -154,7 +162,7 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
             vm.busy.value = null
             if (found == null) return@launch vm.showInfo("No black bars found in \"${item.displayName}\".")
             vm.updateView { it.copy(cropAspect = CropAspect.FREE) }
-            if (vm.edit { t, _ -> VisualEdits.setVisual(t, listOf(clip.id)) { it.copy(crop = found) } }) {
+            if (vm.edit { t, fm -> KeyframeEdits.setVisualAt(t, fm, listOf(clip.id), view.playheadUs) { it.copy(crop = found) } }) {
                 vm.showInfo("Cropped the black bars. Undo puts them back.")
             }
         }

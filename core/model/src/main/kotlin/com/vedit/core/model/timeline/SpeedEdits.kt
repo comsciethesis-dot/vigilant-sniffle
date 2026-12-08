@@ -37,7 +37,7 @@ object SpeedEdits {
         val shifts = HashMap<String, Long>()
         for ((track, c) in members) {
             val base = changed[track.id] ?: track
-            val updated = c.copy(endUs = fm.timeOf(fm.startFrame(c) + newFrames), speedPercent = percent, keepPitch = keepPitch)
+            val updated = scaleKeyframes(fm, c, c.speedPercent, percent).copy(endUs = fm.timeOf(fm.startFrame(c) + newFrames), speedPercent = percent, keepPitch = keepPitch)
             changed[track.id] = base.copy(clips = base.clips.map { if (it.id == c.id) updated else it }).sorted()
             track.clips.filter { it.id !in group && it.startUs >= c.endUs }.forEach { shifts[it.id] = delta }
         }
@@ -90,13 +90,29 @@ object SpeedEdits {
         // 3. The still fills the gap.
         val gen = current.ids()
         val startFrame = fm.frameOf(at)
+        // A still has no animation: it holds the look the clip had at that frame.
         val still = clip.copy(
             id = gen.clip(), startUs = at, endUs = fm.timeOf(startFrame + frames), sourceInUs = stillSource,
-            linkId = null, frozen = true, speedPercent = Speed.NORMAL,
+            linkId = null, frozen = true, speedPercent = Speed.NORMAL, visual = clip.visualAt(at), keyframes = emptyList(),
         )
         val target = current.track(track.id)!!
         if (target.overlapping(still.startUs, still.endUs) != null) return rejected("There is no room for the freeze frame on \"${track.name}\".")
         val result = current.replaceTracks(mapOf(target.id to target.copy(clips = target.clips + still).sorted()))
         return applied(gen.commit(result), setOf(still.id))
+    }
+
+    /**
+     * Keyframes follow the content through a speed change (KF-06): a keyframe `k` frames into the clip moves to
+     * `k × old / new` frames (to the nearest frame), so the animation keeps its place in the picture.
+     */
+    private fun scaleKeyframes(fm: FrameMath, c: Clip, oldPercent: Int, newPercent: Int): Clip {
+        if (c.keyframes.isEmpty() || oldPercent == newPercent) return c
+        val s = fm.startFrame(c)
+        val scaled = c.keyframes.map { kf ->
+            val k = fm.nearestFrame(c.startUs + kf.offsetUs) - s
+            val nk = Math.floorDiv(2 * k * oldPercent + newPercent, 2L * newPercent)
+            kf.copy(offsetUs = fm.timeOf(s + nk) - c.startUs)
+        }
+        return fm.canonicalKeyframes(c.copy(keyframes = scaled))
     }
 }

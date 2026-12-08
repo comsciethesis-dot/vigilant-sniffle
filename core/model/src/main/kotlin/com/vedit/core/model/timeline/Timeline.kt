@@ -1,5 +1,8 @@
 package com.vedit.core.model.timeline
 
+import com.vedit.core.model.keyframe.KeyValues
+import com.vedit.core.model.keyframe.Keyframe
+import com.vedit.core.model.keyframe.Keyframes
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.visual.ClipVisual
 import kotlinx.serialization.Serializable
@@ -63,6 +66,11 @@ data class Clip(
     val text: String? = null,
     /** A text clip's look (TXT-03, TXT-04); null for media clips and subtitle cues (their track has one). Schema v4. */
     val textStyle: TextStyle? = null,
+    /**
+     * Animation of [visual]'s position, scale, scale X/Y, rotation, opacity and crop (KF-01, KF-03), sorted by
+     * offset from [startUs], one per frame at most. Empty: the clip keeps [visual]. Schema v6.
+     */
+    val keyframes: List<Keyframe> = emptyList(),
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -71,6 +79,16 @@ data class Clip(
 
     /** Text clips and subtitle cues: no media file. */
     val isText: Boolean get() = kind.trackKind.isText
+
+    /**
+     * The clip's look at timeline time [timeUs] (KF-01): [visual] with the animated values at that time, or
+     * [visual] itself when the clip has no keyframes. The preview and the export both draw this.
+     */
+    fun visualAt(timeUs: Long): ClipVisual =
+        if (keyframes.isEmpty()) visual else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.applyTo(visual)
+
+    /** The animated values at [timeUs] ([visualAt] without the rest of the look). */
+    fun valuesAt(timeUs: Long): KeyValues = KeyValues.of(visualAt(timeUs))
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs

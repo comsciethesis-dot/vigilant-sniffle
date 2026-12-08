@@ -86,3 +86,23 @@ fun bigTimeline(clips: Int, fm: FrameMath = FrameMath(sampleSettings.frameRate))
     t = (MarkerEdits.setIn(t, fm, 2_000_000) as EditResult.Applied).timeline
     return (MarkerEdits.setOut(t, fm, at) as EditResult.Applied).timeline
 }
+
+/**
+ * [root] (a v6 manifest) without what v6 added: each clip's `keyframes` and its look's `scaleX` and `scaleY`,
+ * with `schemaVersion` 5, so tests of earlier steps can compare with what the format 5 encoder wrote.
+ */
+fun stripV6(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(root.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c ->
+            val clip = obj(c) - "keyframes"
+            val visual = clip["visual"]?.let { kotlinx.serialization.json.JsonObject(obj(it) - "scaleX" - "scaleY") }
+            kotlinx.serialization.json.JsonObject(if (visual != null) clip + ("visual" to visual) else clip)
+        }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(5)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}

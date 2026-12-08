@@ -1,6 +1,7 @@
 package com.vedit.core.model.timeline
 
 import com.vedit.core.model.visual.ClipVisual
+import com.vedit.core.model.visual.CropRect
 
 /**
  * Edits of how visual clips are drawn (VID-02..VID-08): transform, crop, flip, opacity, fit, background
@@ -26,6 +27,11 @@ object VisualEdits {
     /** Position, scale and rotation back to the defaults; crop, flip, opacity and the rest stay. */
     fun resetTransform(t: Timeline, clipIds: Collection<String>): EditResult =
         setVisual(t, clipIds) { it.copy(x = 0.0, y = 0.0, scale = 1.0, rotation = 0.0) }
+
+    /** [clipId] shown uncropped, in its look and in every keyframe (the preview while the Crop level is open). */
+    fun uncropped(t: Timeline, clipId: String): Timeline = ClipEdits.mapClips(t, setOf(clipId)) { c ->
+        c.copy(visual = c.visual.copy(crop = CropRect.FULL), keyframes = c.keyframes.map { it.copy(values = it.values.copy(crop = CropRect.FULL)) })
+    }
 
     /** The video, photo and text clips among [clipIds] (linked sound and subtitle cues are left out: cues are placed by their track). */
     fun visualIds(t: Timeline, clipIds: Collection<String>): Set<String> =

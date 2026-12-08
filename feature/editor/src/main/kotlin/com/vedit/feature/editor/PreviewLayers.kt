@@ -42,7 +42,7 @@ internal class PreviewLayers(private val vm: EditorViewModel) {
     /** The look the preview shows for [clip] now: a gesture's, a cue's track height, or its own. */
     fun lookOf(t: Timeline, clip: Clip): ClipVisual =
         if (clip.kind == ClipKind.SUBTITLE) ClipVisual(y = t.trackOf(clip.id)?.subtitleY ?: 0.0)
-        else vm.visual.lookOf(clip.id) ?: clip.visual
+        else vm.visual.lookOf(clip.id) ?: clip.visualAt(vm.view.value.playheadUs)
 
     /** Every clip drawn at [timeUs], bottom to top, as the compositor stacks them (text above pictures). */
     fun at(t: Timeline, timeUs: Long, canvas: Resolution): List<HitLayer> = t.tracks.asReversed().asSequence()

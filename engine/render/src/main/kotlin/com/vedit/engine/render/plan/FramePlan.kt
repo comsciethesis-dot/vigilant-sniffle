@@ -140,9 +140,11 @@ object FramePlanner {
         } else {
             null
         }
+        // The look at this moment, keyframes evaluated (KF-01): the one place pictures get their animation.
+        val look = clip.visualAt(timeUs)
         val geometry = if (width != null && height != null && width > 0 && height > 0) {
             val (uw, uh) = VisualGeometry.upright(width, height, m.rotationDegrees)
-            VisualGeometry.layer(uw, uh, canvas.width, canvas.height, clip.visual)
+            VisualGeometry.layer(uw, uh, canvas.width, canvas.height, look)
         } else {
             null
         }
@@ -156,7 +158,7 @@ object FramePlanner {
             clipEndUs = clip.endUs,
             placement = placement,
             opaque = item.type == MediaType.VIDEO || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS,
-            visual = clip.visual,
+            visual = look,
             geometry = geometry,
         )
     }

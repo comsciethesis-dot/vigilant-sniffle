@@ -108,6 +108,8 @@ fun ControlRow(
     showFrames: Boolean,
     canUndo: Boolean,
     canRedo: Boolean,
+    keyframe: KeyframeButton?,
+    onKeyframe: () -> Unit,
     onPlay: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -131,6 +133,14 @@ fun ControlRow(
                 Modifier.weight(1f).semantics { contentDescription = "Time ${fm.timecode(playheadUs)} of ${fm.timecode(durationUs)}" },
                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), maxLines = 1,
             )
+            // The keyframe diamond (KF-06), shown while a video, photo or text clip is selected.
+            if (keyframe != null) IconButton(onClick = onKeyframe) {
+                Icon(
+                    if (keyframe.onKeyframe) KeyframeIcons.On else KeyframeIcons.Add,
+                    contentDescription = if (keyframe.onKeyframe) "Remove keyframe" else "Add keyframe",
+                    tint = if (keyframe.onKeyframe) KEYFRAME_COLOR else MaterialTheme.colorScheme.onSurface,
+                )
+            }
             IconButton(onClick = onUndo, enabled = canUndo) { Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo") }
             IconButton(onClick = onRedo, enabled = canRedo) { Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo") }
             IconButton(onClick = onFullScreen) { Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen") }
@@ -139,3 +149,9 @@ fun ControlRow(
 }
 
 val CONTROL_ROW_HEIGHT: Dp = 48.dp
+
+/** The control row's keyframe button: [onKeyframe] when the playhead is on a keyframe of the selected clip. */
+data class KeyframeButton(val onKeyframe: Boolean)
+
+/** Keyframe diamonds: the button when on a keyframe, and the diamonds on the timeline. */
+val KEYFRAME_COLOR = androidx.compose.ui.graphics.Color(0xFFFFC107)
