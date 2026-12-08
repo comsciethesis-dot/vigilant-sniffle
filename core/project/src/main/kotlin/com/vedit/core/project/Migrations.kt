@@ -15,6 +15,7 @@ object Migrations {
         Migration(1, ::v1ToV2),
         Migration(2, ::v2ToV3),
         Migration(3, ::v3ToV4),
+        Migration(4, ::v4ToV5),
     )
 
     /** PRJ-13: v1 → v2 adds an empty timeline. Everything else is kept exactly as it was. */
@@ -78,6 +79,49 @@ object Migrations {
         }
         return JsonObject(v3 + ("schemaVersion" to JsonPrimitive(4)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))) + ("fonts" to JsonArray(emptyList())))
     }
+
+    /**
+     * M3 Part B2: v4 → v5 adds to every text style (a text clip's own, a subtitle track's) the text opacity,
+     * underline, letter case, glow, shadow opacity and angle, and the box padding, written out as the values
+     * v4 drew: opaque letters, no underline, as typed, no glow, padding 0.3. A v4 shadow was offset by
+     * `shadowOffset` both right and down with the colour's own alpha; v5 has a distance and an angle, so the
+     * same shadow is distance `shadowOffset × √2` at 45° with opacity 1. A v4 file that already has the new
+     * fields is refused.
+     */
+    fun v4ToV5(v4: JsonObject): JsonObject {
+        val timeline = v4["timeline"] as? JsonObject ?: error("a format 4 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                JsonObject(c + ("textStyle" to styleV5(c["textStyle"])))
+            }
+            JsonObject(t + mapOf("clips" to JsonArray(clips), "textStyle" to styleV5(t["textStyle"])))
+        }
+        return JsonObject(v4 + ("schemaVersion" to JsonPrimitive(5)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
+
+    private fun styleV5(style: kotlinx.serialization.json.JsonElement?): kotlinx.serialization.json.JsonElement {
+        if (style == null || style is JsonNull) return JsonNull
+        val s = style as? JsonObject ?: error("a text style is not an object")
+        require(V5_STYLE_FIELDS.none { it in s }) { "a format 4 text style already has format 5 fields" }
+        val offset = (s["shadowOffset"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: error("a text style has no shadow offset")
+        return JsonObject(s + mapOf(
+            "shadowOffset" to JsonPrimitive(offset * kotlin.math.sqrt(2.0)),
+            "textOpacity" to JsonPrimitive(1.0),
+            "underline" to JsonPrimitive(false),
+            "textCase" to JsonPrimitive("AS_TYPED"),
+            "shadowOpacity" to JsonPrimitive(1.0),
+            "shadowAngle" to JsonPrimitive(45.0),
+            "boxPadding" to JsonPrimitive(0.3),
+            "glow" to JsonPrimitive(false),
+            "glowColor" to JsonPrimitive(0xFFFFEB3B),
+            "glowIntensity" to JsonPrimitive(0.7),
+            "glowSize" to JsonPrimitive(0.2),
+        ))
+    }
+
+    private val V5_STYLE_FIELDS = listOf("textOpacity", "underline", "textCase", "shadowOpacity", "shadowAngle", "boxPadding", "glow", "glowColor", "glowIntensity", "glowSize")
 
     /** The default look as format 3 writes it; spelled out so the step never follows later class changes. */
     private val DEFAULT_VISUAL_V3 = JsonObject(mapOf(

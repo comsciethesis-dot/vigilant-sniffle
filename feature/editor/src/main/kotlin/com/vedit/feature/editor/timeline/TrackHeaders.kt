@@ -2,6 +2,14 @@ package com.vedit.feature.editor.timeline
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,28 +59,47 @@ import kotlin.math.roundToInt
 
 val HEADER_WIDTH = 52.dp
 
-/** Compact track headers (TL-03, TL-04): an icon per track showing its state; a tap opens its options. */
+/**
+ * Compact track headers (TL-03, TL-04): an icon per track showing its state; a tap opens its options.
+ * Video, text and subtitle tracks are the picture's layers, top track in front: each shows its layer
+ * number (1 = front) so the order is clear (M3 Part B2). Long-press and drag a header to move its track
+ * among the layers (or among the audio tracks); the drop is one undo step.
+ */
 @Composable
 fun TrackHeaders(timeline: Timeline, rows: TrackRows, scrollY: Float, actions: EditorActions, modifier: Modifier = Modifier) {
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragDy by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
     Column(modifier.width(HEADER_WIDTH).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Box(Modifier.fillMaxWidth().height(RULER_HEIGHT), contentAlignment = Alignment.CenterStart) {
-            Text("Tracks", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Layers", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             Column(Modifier.offset { IntOffset(0, -scrollY.roundToInt()) }) {
-                val kinds = timeline.tracks.groupBy { it.kind }
-                for (track in timeline.tracks) {
-                    val sameKind = kinds[track.kind].orEmpty()
+                val layers = timeline.tracks.filter { it.kind.isVisual }
+                val heights = timeline.tracks.map { with(density) { rowHeight(it).dp.toPx() } }
+                for ((index, track) in timeline.tracks.withIndex()) {
+                    val group = timeline.tracks.filter { it.kind.isVisual == track.kind.isVisual }
+                    val layer = layers.indexOf(track).takeIf { it >= 0 }?.let { it + 1 }
                     HeaderRow(
                         track,
-                        heightDp = if (track.kind == TrackKind.VIDEO) VIDEO_ROW_HEIGHT.value else AUDIO_ROW_HEIGHT.value,
-                        canMoveUp = sameKind.firstOrNull() != track,
-                        canMoveDown = sameKind.lastOrNull() != track,
+                        heightDp = rowHeight(track),
+                        layer = layer, layerCount = layers.size,
+                        canMoveUp = group.firstOrNull() != track,
+                        canMoveDown = group.lastOrNull() != track,
+                        dragOffset = if (dragging == track.id) dragDy else 0f,
                         actions = actions,
                         onRename = { renaming = track.id },
                         onDelete = { if (track.clips.isEmpty()) actions.deleteTrack(track.id) else deleting = track.id },
+                        onDragStart = { dragging = track.id; dragDy = 0f },
+                        onDrag = { dragDy += it },
+                        onDragEnd = {
+                            val target = dropPlace(timeline.tracks, heights, index, dragDy)
+                            dragging = null; dragDy = 0f
+                            if (target != group.indexOf(track)) actions.moveTrackTo(track.id, target)
+                        },
                     )
                 }
                 if (timeline.tracks.isEmpty()) {
@@ -96,27 +123,68 @@ fun TrackHeaders(timeline: Timeline, rows: TrackRows, scrollY: Float, actions: E
     }
 }
 
+private fun rowHeight(track: Track): Float = if (track.kind == TrackKind.VIDEO) VIDEO_ROW_HEIGHT.value else AUDIO_ROW_HEIGHT.value
+
+/**
+ * Where a header dragged by [dy] px from row [from] lands, as a place within its group: the group's row
+ * under the dragged row's centre, or the group's first or last place past either end.
+ */
+internal fun dropPlace(tracks: List<Track>, heights: List<Float>, from: Int, dy: Float): Int {
+    val track = tracks[from]
+    val tops = heights.runningFold(0f) { a, h -> a + h }
+    val centre = tops[from] + heights[from] / 2 + dy
+    val group = tracks.indices.filter { tracks[it].kind.isVisual == track.kind.isVisual }
+    val over = group.firstOrNull { centre >= tops[it] && centre < tops[it + 1] }
+    return when {
+        over != null -> group.indexOf(over)
+        centre < tops[group.first()] -> 0
+        else -> group.lastIndex
+    }
+}
+
 @Composable
 private fun HeaderRow(
     track: Track,
     heightDp: Float,
+    layer: Int?,
+    layerCount: Int,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
+    dragOffset: Float,
     actions: EditorActions,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     // Video, text and subtitle tracks can be hidden; audio tracks muted.
     val video = track.kind.isVisual
     val off = if (video) track.hidden else track.muted
     val state = listOfNotNull("locked".takeIf { track.locked }, (if (video) "hidden" else "muted").takeIf { off }).joinToString()
-    Box(Modifier.fillMaxWidth().height(heightDp.dp), contentAlignment = Alignment.Center) {
+    val lifted = dragOffset != 0f
+    Box(
+        Modifier.fillMaxWidth().height(heightDp.dp).zIndex(if (lifted) 1f else 0f)
+            .graphicsLayer { translationY = dragOffset }
+            .background(if (lifted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
-            Modifier.fillMaxSize().clickable(onClickLabel = "Track options") { menu = true }
+            Modifier.fillMaxSize()
+                .pointerInput(track.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { onDragStart() },
+                        onDrag = { change, amount -> change.consume(); onDrag(amount.y) },
+                        onDragEnd = onDragEnd, onDragCancel = onDragEnd,
+                    )
+                }
+                .clickable(onClickLabel = "Track options") { menu = true }
                 .semantics(mergeDescendants = true) {
                     contentDescription = "${track.name} options"
-                    if (state.isNotEmpty()) stateDescription = state
+                    val where = layer?.let { "layer $it of $layerCount" + if (it == 1) ", in front" else "" }
+                    val all = listOfNotNull(where, state.ifEmpty { null }).joinToString()
+                    if (all.isNotEmpty()) stateDescription = all
                 },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
@@ -135,6 +203,13 @@ private fun HeaderRow(
                 )
                 if (track.locked) Icon(Icons.Outlined.Lock, contentDescription = null, Modifier.size(11.dp).align(Alignment.BottomEnd).offset(4.dp, 2.dp),
                     tint = MaterialTheme.colorScheme.tertiary)
+                if (layer != null) {
+                    Text(
+                        "$layer", Modifier.align(Alignment.TopStart).offset((-12).dp, (-4).dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
+                        fontSize = 9.sp, lineHeight = 10.sp, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
             Text(track.name, Modifier.padding(horizontal = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

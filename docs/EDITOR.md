@@ -61,6 +61,7 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 
 - Each track is a small icon at the left of its row: a film for video, a note for audio, an eye with a line through it when hidden, a crossed-out speaker when muted, and a small padlock when locked.
 - Tap the icon for **Rename**, **Lock** / **Unlock**, **Hide** / **Show** (video) or **Mute** / **Unmute** (audio), **Move up**, **Move down** and **Delete track**. Deleting a track with clips asks first; Undo brings it back.
+- Video, text and subtitle tracks are the picture's **layers**: the top track is in front. Their icons show the layer number (1 = front). **Long-press and drag** an icon up or down to move the track among the layers (audio tracks move among audio tracks). One undo step.
 - **Lock** blocks every edit to the track's clips. Trying one shows the reason.
 - **Hide** takes a video track out of the preview: the track below shows instead.
 - **Mute** silences an audio track during playback.
@@ -92,7 +93,7 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 ## Export
 
 **Export** in the top bar opens the export sheet:
-- **File name**: the project name plus the date; edit it freely.
+- **File name**: the project name, plus the date and time if the name has no date already; edit it freely.
 - **Resolution**: 720p, 1080p, 2K or 4K at the project's shape; options the phone's encoder can't make are greyed out with the reason. Above your largest clip it says exporting larger won't add detail.
 - **Frame rate**: 24, 25, 30, 50 or 60 (plus the project's own rate). A different rate shows the nearest project frame for each output frame.
 - **Quality**: Auto (matches your clips' bitrate), Smaller, Standard or High. The estimated size updates as you change things.
@@ -112,7 +113,7 @@ If a file used in the project is renamed, moved or deleted (or its access is los
 
 **Tap** a clip on the preview to select it: the topmost one under your finger, text included. Tap empty canvas to deselect. With one video, photo or text clip selected and the playhead on it, the preview shows its box.
 
-- **Drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate. Pinch and twist pivot around the point between your fingers.
+- With a clip selected, gestures work **anywhere on the preview**, not only on the clip: **drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate. Pinch and twist pivot around the point between your fingers. A tap without moving selects what is under your finger instead.
 - Pink guide lines appear and the phone ticks when the clip's centre or edges reach the canvas edges or centre lines, or the rotation reaches 0°, 90°, 180° or 270°.
 - Each gesture is one undo step.
 
@@ -131,31 +132,42 @@ Select a video or photo clip. Each of these opens its own row in the toolbar. **
 | **Freeze** (videos) | Splits at the playhead and inserts a 3-second still of that frame |
 | **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
 | **Replace** | Opens the photo picker; the new video or photo takes the clip's place, length, speed and look |
+| **Layer** (also for text) | **Bring forward**, **Send backward** (one layer), **Bring to front**, **Send to back**. The clip moves to the track above or below, or onto a new track when that one is busy; clips never overlap |
 
 **Edit options › Safe area** shows action-safe (93%) and title-safe (90%) frames and a centre cross over the canvas. Guides are never exported.
 
 Everything above is drawn by the same renderer for the preview and the export.
 
-## Text and subtitles (Milestone 3 Part B)
+## Text and subtitles (Milestone 3 Part B, sheet in Part B2)
 
-**Text** (main toolbar) adds "Text" at the playhead for 3 seconds, centred, on a Text track above the video, and opens the text field with the keyboard. Type, then **Done**. Each change is one undo step.
+**Text** (main toolbar) adds "Text" at the playhead for 3 seconds, centred, on a Text track above the video, and opens the **text sheet** with the keyboard.
 
-With a text clip selected:
+### The text sheet
 
-| Tool | Row |
-|---|---|
-| **Edit text** | The text field again |
-| **Font** | The built-in fonts, each shown in itself, and fonts you imported. **Import font** picks a TTF or OTF file; it is copied into the app, so the project keeps working if the file is moved |
-| **Style** | **Colour**, **Size**, **Bold**, **Italic**, **Stroke** (width and colour), **Shadow** (on/off, blur, colour), **Box** (on/off, colour, opacity, corner radius). Each opens its own row; **←** returns to Style |
-| **Alignment** | **Left**, **Centre**, **Right**; letter spacing and line spacing sliders |
-| **Presets** | Ready-made looks; they keep the size and alignment |
-| **Transform**, **Opacity**, **Blend** | As for pictures. Drag, pinch and twist work on the preview too |
+The sheet replaces the timeline and toolbar; the preview stays above it with the whole canvas, so the text stays in view.
+
+- **Text field** at the top. The ⤢ button opens it full screen for long text; ✓ (or Back) finishes. Typing shows on the preview at once and is one undo step.
+- **Handle**: drag it up for nearly the full height, down to just the field. It opens at half height.
+- **Fonts**: search, chips **All**, **Imported**, **Sans**, **Serif**, **Handwriting**, **Display**, and a grid where each font's name is written in that font. **Import font** (first tile) picks a TTF or OTF file; it is copied into the app, so the project keeps working if the file is moved.
+- **Styles**: a row of quick "Aa" looks (**None** resets), then sub-tabs, each with its controls one under another:
+  - **Text**: colour (palette, or **Custom** with hue, saturation, brightness), size, opacity
+  - **Stroke**: colour, width
+  - **Glow**: on/off, colour, intensity, size
+  - **Background**: on/off, colour, opacity, corner radius, padding
+  - **Shadow**: on/off, colour, opacity, blur, distance, angle
+  - **Spacing**: letter spacing, line spacing, alignment left / centre / right
+  - **Bold italic**: **B**, **I**, **U** (underline)
+  - **Case**: As typed, UPPER, lower, Title (the text you typed is kept)
+  Sliders preview live; letting go is one undo step.
+- **Presets**: built-in looks (they keep the size and alignment), **Save current style** (kept in the app for all projects), and your saved styles with a ✕ to delete.
+
+With a text clip selected the toolbar has **Edit text**, **Font**, **Style**, **Presets** (each opens the sheet at that tab), then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
 
 Trim and move text clips on the timeline like any clip. Emoji work.
 
 **Subtitles** (main toolbar) opens: **Import SRT**, **Add cue**, and **Export** for each subtitle track.
 
 - Import reads UTF-8 SRT files (with or without BOM, Windows or Unix line ends, multi-line cues). If any entry is malformed, nothing is imported and each problem is listed with its line number. Overlapping cues go onto a second track, never dropped or moved.
-- Select a cue to get **Edit text**, **Font**, **Track style**, **Alignment**, **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
+- Select a cue to get **Edit text**, **Font**, **Track style**, **Presets** (the text sheet), **Timing** (start and end in seconds, or to the playhead), **Position** (height on the canvas), **Add cue** and **Export SRT**. Style, font, alignment and position apply to the whole track.
 
 Text is drawn by the same renderer for the preview and the export, at the export's own resolution, so it stays sharp.

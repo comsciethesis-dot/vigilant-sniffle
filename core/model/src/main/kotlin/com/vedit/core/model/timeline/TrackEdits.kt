@@ -25,19 +25,40 @@ object TrackEdits {
         return applied(t.replaceTracks(mapOf(trackId to track.copy(name = clean))))
     }
 
-    /** Moves a track one place up or down among tracks of the same kind. */
+    /**
+     * Moves a track one place up or down. Video, text and subtitle tracks move among each other (their
+     * order is the layer order, M3 Part B2); audio tracks among audio tracks.
+     */
     fun move(t: Timeline, trackId: String, up: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
         val index = t.tracks.indexOf(track)
         val neighbourIndex = if (up) index - 1 else index + 1
         val neighbour = t.tracks.getOrNull(neighbourIndex)
-        if (neighbour == null || neighbour.kind != track.kind) {
-            val kind = trackPrefix(track.kind).lowercase()
-            return rejected(if (up) "\"${track.name}\" is already the top $kind track." else "\"${track.name}\" is already the bottom $kind track.")
+        if (neighbour == null || neighbour.kind.isVisual != track.kind.isVisual) {
+            val what = if (track.kind.isVisual) "layer (video, photo or text track)" else "audio track"
+            return rejected(if (up) "\"${track.name}\" is already the top $what." else "\"${track.name}\" is already the bottom $what.")
         }
         val list = t.tracks.toMutableList()
         list[index] = neighbour
         list[neighbourIndex] = track
+        return applied(t.copy(tracks = list))
+    }
+
+    /**
+     * Moves a track to place [groupIndex] within its group (video, text and subtitle tracks, which are the
+     * layers, or audio tracks), as dragging its header does: one edit, so one undo step. A place past
+     * either end of the group is clamped to it, so a drag never crosses into the other group.
+     */
+    fun moveTo(t: Timeline, trackId: String, groupIndex: Int): EditResult {
+        val track = t.track(trackId) ?: return rejected("That track no longer exists.")
+        val group = t.tracks.filter { it.kind.isVisual == track.kind.isVisual }
+        val target = groupIndex.coerceIn(0, group.lastIndex)
+        if (group.indexOf(track) == target) return rejected("\"${track.name}\" is already there.")
+        val reordered = (group - track).toMutableList().apply { add(target, track) }
+        // The groups keep their places: layers above, audio below.
+        val first = t.tracks.indexOfFirst { it.kind.isVisual == track.kind.isVisual }
+        val list = t.tracks.toMutableList()
+        for (i in reordered.indices) list[first + i] = reordered[i]
         return applied(t.copy(tracks = list))
     }
 

@@ -29,6 +29,8 @@ import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.TexCoords
+import com.vedit.engine.render.plan.DrawItem
+import com.vedit.engine.render.plan.DrawOrder
 import com.vedit.engine.render.plan.TextLayer
 import com.vedit.engine.render.plan.TextPlanner
 import com.vedit.engine.render.plan.VisualLayer
@@ -136,26 +138,31 @@ class Compositor(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         var drawn = 0
         var toneMapped = false
-        for (layer in layers) {
-            try {
-                val source = sourceFor(layer, p, scale) ?: continue
-                if (source.transfer != Transfer.SDR) toneMapped = true
-                drawLayer(layer, source, p.canvas)
-                drawn++
-            } catch (e: IOException) {
-                val reason = e.message ?: "It could not be decoded."
-                VLog.w(TAG, "Layer ${layer.clipId} (${layer.media.displayName}) failed: $reason")
-                failed[layer.media.id] = reason
-                decoders.remove(layer.clipId)?.close()
-                problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
-            }
-        }
-        for (layer in TextPlanner.plan(timeline, timeUs)) {
-            try {
-                drawText(layer, p.canvas, scale)
-                drawn++
-            } catch (e: FontUnavailable) {
-                problems += LayerProblem(layer.clipId, "Text", e.message ?: "Its font can't be used.")
+        // Pictures and text are stacked by track order (M3 Part B2): a text track can be under an overlay.
+        val texts = TextPlanner.plan(timeline, timeUs)
+        for (item in DrawOrder.of(timeline, layers, texts, p.canvas.width, p.canvas.height)) {
+            when (item) {
+                is DrawItem.Picture -> {
+                    val layer = item.layer
+                    try {
+                        val source = sourceFor(layer, p, scale) ?: continue
+                        if (source.transfer != Transfer.SDR) toneMapped = true
+                        drawLayer(layer, source, p.canvas)
+                        drawn++
+                    } catch (e: IOException) {
+                        val reason = e.message ?: "It could not be decoded."
+                        VLog.w(TAG, "Layer ${layer.clipId} (${layer.media.displayName}) failed: $reason")
+                        failed[layer.media.id] = reason
+                        decoders.remove(layer.clipId)?.close()
+                        problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
+                    }
+                }
+                is DrawItem.Words -> try {
+                    drawText(item.layer, p.canvas, scale)
+                    drawn++
+                } catch (e: FontUnavailable) {
+                    problems += LayerProblem(item.clipId, "Text", e.message ?: "Its font can't be used.")
+                }
             }
         }
         // Copy the canvas into its rectangle on the target (GL's origin is the bottom-left corner).

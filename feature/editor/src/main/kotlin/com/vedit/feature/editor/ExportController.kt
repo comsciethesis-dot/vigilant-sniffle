@@ -200,10 +200,22 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm")
         private val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 
-        /** Default name: the project name plus the date and time (EXP-04), without ".mp4". */
+        /**
+         * A date in a name: 2026-12-08, 2026.12.08, 2026_12_08, 08-12-2026, 8/12/2026 or 20261208.
+         * Auto-named projects ("Project 2026-12-08 21.29") already carry one.
+         */
+        private val DATE = Regex("""(?<!\d)(?:(?:19|20)\d{2}[-._/]\d{1,2}[-._/]\d{1,2}|\d{1,2}[-._/]\d{1,2}[-._/](?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)""")
+
+        /** True if [name] already contains a date ([DATE]). */
+        fun containsDate(name: String): Boolean = DATE.containsMatchIn(name)
+
+        /**
+         * Default name (EXP-04), without ".mp4": the project name, plus the date and time only when the
+         * name doesn't already contain a date (owner request, M3 Part B2: no "… 2026-12-08 21.29 2026-12-08 21.29").
+         */
         fun defaultBaseName(projectName: String, now: LocalDateTime): String {
             val safe = projectName.replace(UNSAFE, "_").trim().ifEmpty { "VEDIT export" }
-            return "$safe ${now.format(STAMP)}"
+            return if (containsDate(safe)) safe else "$safe ${now.format(STAMP)}"
         }
 
         /** [base] made safe for a file name, with ".mp4". */

@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -158,6 +159,23 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         if ((s is ExportState.Done && s.projectId == session.id) || (s is ExportState.Failed && s.projectId == session.id)) sheet = Sheet.EXPORT
     }
 
+    // M3 Part B2: editing text opens the text sheet under the preview in place of the timeline and toolbar.
+    val textClip = if (view.clipLevel == ClipLevel.TEXT_EDIT) vm.text.selected() else null
+    val draft = remember(textClip?.id) { mutableStateOf(textClip?.text.orEmpty()) }
+    var sheetStop by rememberSaveable { mutableStateOf(SheetStop.HALF) }
+    var sheetDrag by remember { mutableStateOf<Dp?>(null) }
+    var textFullScreen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(textClip?.id) { sheetStop = SheetStop.HALF; sheetDrag = null; if (textClip == null) textFullScreen = false }
+    val handlers = ToolbarHandlers(
+        onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO },
+        onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
+        onOverlay = { vm.pause(); pickOverlay.launch(PickVideosAndPhotos.REQUEST) },
+        onReplace = { id -> vm.pause(); replacing = id; pickReplacement.launch(PickVideosAndPhotos.REQUEST) },
+        onImportFont = { vm.pause(); pickFont.launch(FONT_TYPES) },
+        onImportSrt = { vm.pause(); pickSrt.launch(SRT_TYPES) },
+        onExportSrt = { id, name -> vm.pause(); exportingSrt = id; saveSrt.launch("$name.srt") },
+    )
+
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The preview gets about half of the screen's height at first (CapCut-style); the divider
@@ -170,44 +188,42 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                 EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }) {
                     vm.pause(); onOpenProjectWorkspace(session.id)
                 }
-                PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(previewHeight))
-                ControlRow(
-                    playing, view.playheadUs, manifest.timeline.durationUs, fm,
-                    showFrames = TimeFormat.showFrames(view.stepping, view.dpPerSecond, fm),
-                    canUndo = history.canUndo, canRedo = history.canRedo,
-                    onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
-                    onFullScreen = { fullScreen = true },
-                    onDividerDrag = { dy ->
-                        if (totalPx > 0) {
-                            val maxFraction = maxPreview / total
-                            previewFraction = (previewHeight / total + dy / totalPx).coerceIn(MIN_PREVIEW_HEIGHT / total, maxFraction)
-                        }
-                    },
-                )
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    TimelinePanel(vm, session, Modifier.fillMaxSize())
-                    busy?.let { BusyBanner(it, Modifier.align(Alignment.TopCenter).padding(8.dp)) }
-                    message?.let { m ->
-                        LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
-                        val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
-                        if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
-                        else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+                if (textClip != null) {
+                    val heights = SheetHeights(total, TOP_BAR_HEIGHT, MIN_PREVIEW_HEIGHT)
+                    val height = (sheetDrag ?: heights.of(sheetStop)).coerceIn(heights.collapsed, heights.full)
+                    PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().weight(1f))
+                    TextSheet(
+                        vm, view, textClip, draft, heights, height,
+                        onDrag = { d -> sheetDrag = (height + d).coerceIn(heights.collapsed, heights.full) },
+                        onSettle = { sheetStop = heights.nearest(height); sheetDrag = null },
+                        onStop = { sheetStop = it; sheetDrag = null },
+                        onFullScreen = { textFullScreen = true }, onImportFont = handlers.onImportFont,
+                    )
+                } else {
+                    PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(previewHeight))
+                    ControlRow(
+                        playing, view.playheadUs, manifest.timeline.durationUs, fm,
+                        showFrames = TimeFormat.showFrames(view.stepping, view.dpPerSecond, fm),
+                        canUndo = history.canUndo, canRedo = history.canRedo,
+                        onPlay = vm::togglePlay, onUndo = vm::undo, onRedo = vm::redo,
+                        onFullScreen = { fullScreen = true },
+                        onDividerDrag = { dy ->
+                            if (totalPx > 0) {
+                                val maxFraction = maxPreview / total
+                                previewFraction = (previewHeight / total + dy / totalPx).coerceIn(MIN_PREVIEW_HEIGHT / total, maxFraction)
+                            }
+                        },
+                    )
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        TimelinePanel(vm, session, Modifier.fillMaxSize())
+                        Banners(vm, busy, message)
                     }
+                    BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
                 }
-                BottomToolbar(
-                    vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(),
-                    ToolbarHandlers(
-                        onAddMedia = { sheet = Sheet.MEDIA }, onAddAudio = { sheet = Sheet.AUDIO },
-                        onPhotoDuration = { photoDuration = it }, onRenameMarker = { markerName = it },
-                        onOverlay = { vm.pause(); pickOverlay.launch(PickVideosAndPhotos.REQUEST) },
-                        onReplace = { id -> vm.pause(); replacing = id; pickReplacement.launch(PickVideosAndPhotos.REQUEST) },
-                        onImportFont = { vm.pause(); pickFont.launch(FONT_TYPES) },
-                        onImportSrt = { vm.pause(); pickSrt.launch(SRT_TYPES) },
-                        onExportSrt = { id, name -> vm.pause(); exportingSrt = id; saveSrt.launch("$name.srt") },
-                    ),
-                )
             }
+            if (textClip != null) Box(Modifier.fillMaxSize()) { Banners(vm, busy, message) }
         }
+        if (textClip != null && textFullScreen) TextFullScreen(vm, textClip, draft, onClose = { textFullScreen = false })
         when (sheet) {
             Sheet.NONE -> Unit
             Sheet.EXPORT -> ExportSheet(vm, manifest, onClose = { sheet = Sheet.NONE })
@@ -303,10 +319,23 @@ const val DEFAULT_PREVIEW_FRACTION = 0.5f
 private val FONT_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream")
 private val SRT_TYPES = arrayOf("application/x-subrip", "text/plain", "text/*", "application/octet-stream")
 private val MIN_PREVIEW_HEIGHT = 120.dp
+private val TOP_BAR_HEIGHT = 48.dp
 /** Top bar, control row and bottom toolbar together. */
 private val EDITOR_BARS_HEIGHT = 48.dp + CONTROL_ROW_HEIGHT + BOTTOM_TOOLBAR_HEIGHT
 /** The ruler and three 48 dp track rows stay visible however far the divider is dragged. */
 val MIN_TIMELINE_HEIGHT = 24.dp + 48.dp * 3
+
+/** The busy note at the top and the message at the bottom of [BoxScope]'s area. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.Banners(vm: EditorViewModel, busy: String?, message: EditorMessage?) {
+    busy?.let { BusyBanner(it, Modifier.align(Alignment.TopCenter).padding(8.dp)) }
+    message?.let { m ->
+        LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
+        val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)
+        if (m.error) ErrorBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+        else InfoBanner(m.text, vm::dismissMessage, placement, actionLabel = "OK")
+    }
+}
 
 /** A long job in the editor (auto-crop): what it is doing, with a spinner. */
 @Composable

@@ -109,8 +109,8 @@ internal fun trackPrefix(kind: TrackKind): String = when (kind) {
 }
 
 /**
- * Adds a new empty track of [kind]: text and subtitle tracks go on top of everything, video tracks on
- * top of the video tracks (under any text), audio tracks at the bottom.
+ * Adds a new empty track of [kind]: text and subtitle tracks go on top of everything, video tracks just
+ * above the topmost video track (under text above it), audio tracks at the bottom.
  */
 internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen, name: String? = null): Pair<Timeline, Track> {
     val prefix = trackPrefix(kind)
@@ -120,7 +120,8 @@ internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen, name: String? = 
     val track = Track(gen.track(), kind, name ?: "$prefix $n", textStyle = if (kind == TrackKind.SUBTITLE) com.vedit.core.model.text.TextStyle.SUBTITLE_DEFAULT else null)
     val list = when (kind) {
         TrackKind.TEXT, TrackKind.SUBTITLE -> listOf(track) + tracks
-        TrackKind.VIDEO -> tracks.indexOfFirst { !it.kind.isText }.let { i -> if (i < 0) tracks + track else tracks.take(i) + track + tracks.drop(i) }
+        TrackKind.VIDEO -> (tracks.indexOfFirst { it.kind == TrackKind.VIDEO }.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.AUDIO })
+            .let { i -> if (i < 0) tracks + track else tracks.take(i) + track + tracks.drop(i) }
         TrackKind.AUDIO -> tracks + track
     }
     return copy(tracks = list) to track

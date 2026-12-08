@@ -13,7 +13,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.FlipToFront
+import androidx.compose.material.icons.outlined.VerticalAlignBottom
+import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Crop169
@@ -58,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.LayerMove
 import com.vedit.core.model.timeline.Speed
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.visual.BackgroundKind
@@ -88,6 +94,7 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (v.selectedMoving() != null) Tool(Icons.Outlined.Speed, "Speed") { open(ClipLevel.SPEED) }
     if (view.selection.any { timeline.clip(it)?.let { c -> c.kind == ClipKind.VIDEO && !c.frozen } == true }) Tool(Icons.Outlined.PauseCircle, "Freeze", onClick = v::freeze)
     if (visual != null) {
+        Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
     }
@@ -150,7 +157,22 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
         ClipLevel.BLEND -> if (clip != null) {
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
         }
+        ClipLevel.LAYER -> if (clip != null) LayerTools(vm)
         else -> Unit // text levels: TextLevelTools
+    }
+}
+
+/** The Layer sub-level (M3 Part B2), for video, photo and text clips. */
+@Composable
+internal fun LayerTools(vm: EditorViewModel) {
+    for (move in LayerMove.entries) {
+        val icon = when (move) {
+            LayerMove.FORWARD -> Icons.Outlined.ArrowUpward
+            LayerMove.BACKWARD -> Icons.Outlined.ArrowDownward
+            LayerMove.TO_FRONT -> Icons.Outlined.VerticalAlignTop
+            LayerMove.TO_BACK -> Icons.Outlined.VerticalAlignBottom
+        }
+        Tool(icon, move.label) { vm.visual.layer(move) }
     }
 }
 

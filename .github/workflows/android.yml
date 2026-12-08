@@ -77,11 +77,19 @@ jobs:
             app/build/reports/manifest-policy/
           if-no-files-found: ignore
 
+      # INF-07: the exact file that will be published is checked here (signature and certificate, badging,
+      # no android:testOnly, zip integrity, 4-byte and 16 KB alignment). If any check fails, the job stops
+      # and nothing is published to debug-latest.
+      - name: APK release gate (apksigner, aapt2, zipalign, testOnly)
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk vedit-studio-debug.apk
+          .github/scripts/check_apk.sh vedit-studio-debug.apk
+          cat apk-check.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish APK to the debug-latest pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk vedit-studio-debug.apk
           sha=$(sha256sum vedit-studio-debug.apk | cut -d' ' -f1)
           {
             echo "Debug build of VEDIT Studio from \`${GITHUB_REF_NAME}\` at commit ${GITHUB_SHA::7}, built $(date -u '+%Y-%m-%d %H:%M UTC') by run ${GITHUB_RUN_ID}."
@@ -95,6 +103,8 @@ jobs:
             cat unit-summary.md
             echo
             echo "**Manifest policy:** $(cat app/build/reports/manifest-policy/debug.txt)"
+            echo
+            cat apk-check.md
             echo
             if [ "${{ github.event_name }}" = workflow_dispatch ]; then
               echo "**Instrumented tests:** running…"
@@ -110,6 +120,12 @@ jobs:
             gh release create debug-latest --prerelease --title "Debug build (latest)" --notes-file notes.md
           fi
           gh release upload debug-latest vedit-studio-debug.apk --clobber
+          # Read the published asset back and make sure it is byte for byte the file that passed the gate.
+          id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/debug-latest" --jq '.assets[] | select(.name=="vedit-studio-debug.apk") | .id')
+          gh api -H "Accept: application/octet-stream" "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" > published.apk
+          pub=$(sha256sum published.apk | cut -d' ' -f1)
+          echo "Published asset: $(stat -c %s published.apk) bytes, SHA-256 $pub"
+          if [ "$pub" != "$sha" ]; then echo "::error::The published APK is not the file that passed the gate"; exit 1; fi
 
   instrumented:
     name: Instrumented tests (emulator, API 36)

@@ -29,18 +29,18 @@ class ManifestV4Test {
         val v3Json = ManifestCodec.json.parseToJsonElement(v3Fixture()).jsonObject
         assertEquals(3, (v3Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v3Fixture())
-        assertEquals(4, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertEquals(emptyList<ProjectFont>(), m.fonts)
         m.timeline.allClips().forEach { (_, c) -> assertNull(c.text); assertNull(c.textStyle) }
         m.timeline.tracks.forEach { assertNull(it.textStyle); assertEquals(Track.DEFAULT_SUBTITLE_Y, it.subtitleY, 0.0) }
         // The v3 look on the first video is kept.
         assertEquals(BlendMode.SCREEN, m.timeline.allClips().first { it.second.kind.name == "VIDEO" }.second.visual.blend)
         assertEquals(emptyList<String>(), TimelineValidator.problems(m.timeline, FrameMath(m.settings.frameRate)))
-        // Removing the v4 fields from the re-encoded JSON gives the v3 JSON back.
-        val v4Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
-        assertEquals(v3Json, stripV4(v4Json) + ("schemaVersion" to JsonPrimitive(3)))
-        // The migration writes exactly what the v4 encoder writes.
-        assertEquals(v4Json, Migrations.v3ToV4(v3Json))
+        // Removing the v4 fields from the re-encoded JSON gives the v3 JSON back (v5 adds nothing without text).
+        val current = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
+        assertEquals(v3Json, stripV4(current) + ("schemaVersion" to JsonPrimitive(3)))
+        // The migration (and the v4 → v5 step after it) writes exactly what the current encoder writes.
+        assertEquals(current, Migrations.v4ToV5(Migrations.v3ToV4(v3Json)))
     }
 
     @Test fun stepIsOneVersionAndRefusesAV3FileWithText() {
@@ -62,7 +62,7 @@ class ManifestV4Test {
         val fonts = listOf(ProjectFont("u-00112233aabbccdd", "My Font", "00112233aabbccdd" + "0".repeat(48), "otf"))
         val withText = m.copy(timeline = t, fonts = fonts)
         val back = codec.decode(codec.encode(withText))
-        assertEquals(withText.copy(schemaVersion = 4), back)
+        assertEquals(withText.copy(schemaVersion = ManifestCodec.CURRENT_SCHEMA_VERSION), back)
         assertEquals(emptyList<String>(), TimelineValidator.problems(back.timeline, fm))
     }
 

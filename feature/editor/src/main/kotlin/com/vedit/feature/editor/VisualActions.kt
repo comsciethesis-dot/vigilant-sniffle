@@ -5,6 +5,8 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.ClipPlacement
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.LayerEdits
+import com.vedit.core.model.timeline.LayerMove
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.ReplaceEdits
 import com.vedit.core.model.timeline.SpeedEdits
@@ -25,9 +27,10 @@ import kotlinx.coroutines.launch
 /** Sub-levels of the clip tools (UI-05), each opened in place with the back arrow. */
 enum class ClipLevel(val parent: ClipLevel? = null) {
     TRANSFORM, CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
-    /** Text (TXT-01..TXT-06): the input field, and Font, Style (with its own sub-levels), Alignment, Presets. */
-    TEXT_EDIT, FONT, STYLE, ALIGN, PRESETS,
-    COLOR(STYLE), SIZE(STYLE), STROKE(STYLE), SHADOW(STYLE), BOX(STYLE),
+    /** Layer order (M3 Part B2): Bring forward, Send backward, Bring to front, Send to back. */
+    LAYER,
+    /** Text (TXT-01..TXT-06): the text sheet, with its field and the Fonts, Styles and Presets tabs (M3 Part B2). */
+    TEXT_EDIT,
     /** Subtitle cues (TXT-08, TXT-09): timing, and the track's position on the canvas. */
     TIMING, POSITION,
 }
@@ -46,9 +49,10 @@ sealed interface ImportTarget {
 
 /** The timeline the preview draws: with a gesture's look not yet committed, and uncropped while cropping. */
 object LiveLook {
-    fun apply(m: ProjectManifest, live: Pair<String, ClipVisual>?, croppingClipId: String?, style: LiveStyle? = null): ProjectManifest {
-        if (live == null && croppingClipId == null && style == null) return m
+    fun apply(m: ProjectManifest, live: Pair<String, ClipVisual>?, croppingClipId: String?, style: LiveStyle? = null, text: Pair<String, String>? = null): ProjectManifest {
+        if (live == null && croppingClipId == null && style == null && text == null) return m
         var t = m.timeline
+        if (text != null && text.second.isNotBlank()) t = (TextEdits.setText(t, text.first, text.second) as? EditResult.Applied)?.timeline ?: t
         if (style != null) {
             val r = when (val target = style.target) {
                 is StyleTarget.Clips -> TextEdits.setStyle(t, target.ids) { style.style }
@@ -103,6 +107,12 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
     // ---- Buttons ------------------------------------------------------------------------------------
 
     private fun change(transform: (ClipVisual) -> ClipVisual) = vm.edit { t, _ -> VisualEdits.setVisual(t, view.selection, transform) }
+
+    /** Layer order (M3 Part B2): one undoable move of the selected picture or text clip. */
+    fun layer(move: LayerMove) {
+        val clip = selectedVisual() ?: return
+        vm.edit { t, _ -> LayerEdits.move(t, clip.id, move) }
+    }
 
     fun rotate90() = vm.edit { t, _ -> VisualEdits.rotate90(t, view.selection) }
     fun resetTransform() = vm.edit { t, _ -> VisualEdits.resetTransform(t, view.selection) }

@@ -5,7 +5,7 @@ import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.visual.ClipVisual
 
-/** A text clip or subtitle cue to draw at a moment (TXT-01, TXT-08), above every picture. */
+/** A text clip or subtitle cue to draw at a moment (TXT-01, TXT-08), stacked by its track ([DrawOrder]). */
 data class TextLayer(
     val clipId: String,
     val trackId: String,
@@ -19,8 +19,7 @@ data class TextLayer(
 
 /**
  * The text under the playhead (pure, shared by preview and export): one per visible text or subtitle
- * track, bottom to top. Text tracks are always above video tracks (TimelineValidator), so text is drawn
- * after every picture.
+ * track, bottom to top. [DrawOrder] interleaves it with the pictures by track order.
  */
 object TextPlanner {
     fun plan(t: Timeline, timeUs: Long): List<TextLayer> = t.tracks.asSequence()

@@ -5,10 +5,9 @@ import com.vedit.core.model.FrameMath
 /** Checks of the timeline's invariants. Used by tests after every edit, and when a project is opened. */
 object TimelineValidator {
     fun problems(t: Timeline, fm: FrameMath): List<String> = buildList {
+        // Visual tracks (video, text, subtitles) stack in any order (M3 Part B2); audio tracks come after them all.
         val firstAudio = t.tracks.indexOfFirst { it.kind == TrackKind.AUDIO }
-        if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind == TrackKind.VIDEO }) add("a video track is below an audio track")
-        val firstMedia = t.tracks.indexOfFirst { !it.kind.isText }
-        if (firstMedia >= 0 && t.tracks.drop(firstMedia).any { it.kind.isText }) add("a text or subtitle track is below a video or audio track")
+        if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind.isVisual }) add("a video, text or subtitle track is below an audio track")
         val trackIds = t.tracks.map { it.id }
         if (trackIds.size != trackIds.toSet().size) add("duplicate track ids")
         val clipIds = t.allClips().map { it.second.id }.toList()

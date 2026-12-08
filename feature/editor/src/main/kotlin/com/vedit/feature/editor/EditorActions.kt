@@ -115,6 +115,8 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
 
     fun renameTrack(trackId: String, name: String) = vm.edit { t, _ -> TrackEdits.rename(t, trackId, name) }
     fun moveTrack(trackId: String, up: Boolean) = vm.edit { t, _ -> TrackEdits.move(t, trackId, up) }
+    /** A track header dropped at place [groupIndex] among the layers (or among the audio tracks). */
+    fun moveTrackTo(trackId: String, groupIndex: Int) = vm.edit { t, _ -> TrackEdits.moveTo(t, trackId, groupIndex) }
     fun setLocked(trackId: String, locked: Boolean) = vm.edit { t, _ -> TrackEdits.setLocked(t, trackId, locked) }
     fun setHidden(trackId: String, hidden: Boolean) = vm.edit { t, _ -> TrackEdits.setHidden(t, trackId, hidden) }
     fun setMuted(trackId: String, muted: Boolean) = vm.edit { t, _ -> TrackEdits.setMuted(t, trackId, muted) }

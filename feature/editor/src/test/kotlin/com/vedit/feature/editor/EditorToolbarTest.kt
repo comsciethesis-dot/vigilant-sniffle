@@ -3,6 +3,7 @@ package com.vedit.feature.editor
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -258,7 +259,10 @@ class EditorToolbarTest {
         trackMenu("Audio 1", "Mute")
         assertTrue(timeline.tracks.single { it.name == "Video 1" }.hidden)
         assertTrue(timeline.tracks.single { it.name == "Audio 1" }.muted)
-        compose.onNodeWithContentDescription("Video 1 options").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "hidden"))
+        // Layers show their place (1 = front) before their state (M3 Part B2).
+        compose.onNodeWithContentDescription("Video 1 options").assert(SemanticsMatcher("a hidden layer") { n ->
+            n.config.getOrNull(SemanticsProperties.StateDescription).orEmpty().let { it.startsWith("layer ") && it.endsWith(", hidden") }
+        })
         compose.onNodeWithContentDescription("Audio 1 options").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "muted"))
         compose.capture("3-toolbar-edits")
     }

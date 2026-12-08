@@ -238,3 +238,30 @@ The offline-file notice is a compact banner at the top of the preview with a Rel
 
 ### 2026-12-08 — Version code 7
 The Milestone 3 Part B build is `versionCode 7`, `versionName 0.3.0-m3b`, with the same signing key. Manifest schema v4.
+
+### 2026-12-08 — Dex stored compressed; APK release gate (0.3.0-m3b-fix1)
+The GT 50 Pro refused 0.3.0-m3b (81.36 MB) with "package appears to be invalid", while 0.3.0-m3a (79.94 MB, same key) had installed. Locally rebuilt m3a and m3b APKs pass apksigner (v2, same certificate), aapt2 and `zipalign -c -P 16 4`; their manifests differ only in the version; the only content added is 14 font and licence files in `assets/fonts`; the published m3b file is byte-identical to a local build. No defect was found, so the cause is **not confirmed**. Most of the size is unshrunk dex (79 MB, 42 MB of it the Material icons library) stored uncompressed. With the owner's choice, dex is now stored compressed (`packaging.dex.useLegacyPackaging = true`): the APK is about 28 MB, with no code change. Native libraries stay uncompressed and 16 KB aligned. CI now refuses to publish an APK that fails the gate (INF-09). R8 shrinking of the debug build was not chosen, because reflection-only classes could be removed without any test here noticing.
+
+### 2026-12-08 — Version code 8
+`versionCode 8`, `versionName 0.3.0-m3b-fix1`, same signing key and schema v4. Code is unchanged from 0.3.0-m3b.
+
+### 2026-12-08 — Layer order follows the track order across all visual tracks (M3 Part B2)
+Owner request: text can go under an overlay. Video, text and subtitle tracks now form one stack, top track in front; the old rule "text tracks above video tracks" is gone, and the only ordering rule left is that no visual track sits below an audio track. The compositor merges pictures and text by track index (`DrawOrder`, shared by preview and export); text under a picture that hides everything below is not drawn, like pictures. A Layer move (Bring forward, Send backward, Bring to front, Send to back) takes a clip onto the adjacent track if it is the same kind, unlocked and free for the clip's length; otherwise the clip's track moves (if the clip is alone on it) or a new track of the clip's kind is inserted beyond the one passed. Clips never overlap and a move is one undo step. Subtitle cues keep their track (their track moves by its header). Headers show the layer number (1 = front) and reorder by long-press drag (`TrackEdits.moveTo`, one undo step).
+
+### 2026-12-08 — Manifest schema v5: shadow as distance and angle
+v5 adds text opacity, underline, case, shadow opacity and angle, box padding, and glow (on, colour, intensity, size). The v4 shadow offset was the same distance right and down; v5 stores a distance along an angle, so `v4ToV5` multiplies the offset by √2 and sets the angle to 45°, which draws the same shadow. v4 drew the shadow colour's own alpha, so migrated styles get shadow opacity 1.0 (new styles default to a black shadow at 70%). Box padding 0.3 was v4's fixed value. The shadow is now drawn as a translated, blurred copy of the letters (`BlurMaskFilter`) instead of `setShadowLayer`, so its opacity applies separately; glow is a blurred, widened copy under the letters. Fixture `manifest-v4.json` (written by the m3b code) and `ManifestV5Test`.
+
+### 2026-12-08 — Text editing in a sheet, not the toolbar (M3 Part B2)
+Owner request (CapCut-style). Editing text opens a sheet under the preview in place of the timeline and toolbar: the field with a full-screen button and a check mark, a drag handle with three resting heights (just the field; half the editor, the default; everything but the top bar and 120 dp of preview), and the tabs Fonts, Styles and Presets. The preview takes the space above, so the whole canvas and the text stay in view. Typing is shown live and recorded as one undo step by the check mark, Back, or leaving the sheet; blank text is not applied. Sliders preview live and record one step on release. The old Font, Style (Colour, Size, Stroke, Shadow, Box), Alignment and Presets toolbar levels are removed. This is an exception to "no pop-up sheets for tool actions" that the owner asked for; it is part of the screen, not a modal.
+
+### 2026-12-08 — Saved text styles
+"Save current style" stores the look (the whole `TextStyle`) in app storage as `text-presets.json`, outside every project, so the owner's styles are offered in all projects; written atomically (temp file, sync, rename). The store reads leniently (unknown fields ignored, missing ones default), unlike manifests, because a saved style is a convenience, not project data; an unreadable file is renamed `.bad` rather than overwritten. Saved styles are named "My style N" and can be deleted from their tile.
+
+### 2026-12-08 — Gestures anywhere on the preview
+With one visual clip selected (and visible at the playhead), a drag, pinch or twist anywhere on the preview transforms that clip, pivoting around the fingers' midpoint; a tap that doesn't pass the touch slop selects the clip under it or deselects on empty canvas. Without a movable selection, a drag starting on a clip selects and moves that clip as before. One undo step per gesture.
+
+### 2026-12-08 — Export file name date
+The default export name is the project name, plus " yyyy-MM-dd HH.mm" only when the name has no date in it (yyyy-mm-dd, yyyy.mm.dd, yyyy_mm_dd, d-m-yyyy, d/m/yyyy or yyyymmdd, years 19xx/20xx), so auto-named projects ("Project 2026-12-08 21.29") don't get the date twice.
+
+### 2026-12-08 — Version code 9
+`versionCode 9`, `versionName 0.3.0-m3b2`, same signing key. Manifest schema v5 (migration from v4 above).
