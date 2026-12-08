@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.vedit.studio"
-        versionCode = 7
-        versionName = "0.3.0-m3b"
+        versionCode = 8
+        versionName = "0.3.0-m3b-fix1"
     }
 
     // One committed, project-specific debug keystore for every build (local and CI), so updates
@@ -28,6 +28,9 @@ android {
         debug { signingConfig = signingConfigs.getByName("debug") }
         release { signingConfig = signingConfigs.getByName("debug") }
     }
+    // Dex files are stored compressed (owner decision 2026-12-08, DECISIONS.md). Stored uncompressed,
+    // the unshrunk debug dex made the APK 81 MB; the GT 50 Pro refused that build as invalid (cause unconfirmed).
+    packaging { dex { useLegacyPackaging = true } }
     buildFeatures {
         compose = true
         buildConfig = true

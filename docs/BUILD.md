@@ -46,8 +46,13 @@ If KSP fails with "Number of loaded files in snapshots differs", run `./gradlew 
    3. Run `assembleDebug testDebugUnitTest :core:model:test :core:project:test`.
    4. Check the APK with `aapt2 dump permissions` (fails if `INTERNET` appears).
    5. Upload test reports.
-   6. Move the `debug-latest` tag to the commit.
-   7. Publish `vedit-studio-debug.apk` to the `debug-latest` pre-release, with the unit-test totals in the release notes.
+   6. **APK release gate** (`.github/scripts/check_apk.sh`): on the exact file to be published, check zip integrity, `apksigner verify --verbose --print-certs` (v2 or v3, one signer, the project certificate `c64d5d27…ad7f`), `aapt2 dump badging` (package, minSdk 35), the manifest has no `android:testOnly`, and `zipalign -c -P 16 -v 4`. If any check fails, the job stops and nothing is published.
+   7. Move the `debug-latest` tag to the commit.
+   8. Publish `vedit-studio-debug.apk` to the `debug-latest` pre-release, with the unit-test totals and the gate results in the release notes, then download the published asset and fail if its SHA-256 differs from the checked file.
+
+To run the gate locally: `ANDROID_HOME=<sdk> .github/scripts/check_apk.sh app/build/outputs/apk/debug/app-debug.apk`.
+
+The APK stores dex files compressed (`packaging.dex.useLegacyPackaging = true`), which keeps the debug APK near 28 MB instead of 81 MB.
 2. **Instrumented job**: runs **only when the workflow is started by hand** (Actions → Android CI → Run workflow). It runs after the build job, on an API 36 x86_64 emulator (KVM), and writes its totals into the same release notes. It frees runner disk first, because the emulator needs about 7 GB.
 
 Results: the repository's **Actions** tab, or the notes of the `debug-latest` release.

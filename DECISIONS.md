@@ -238,3 +238,9 @@ The offline-file notice is a compact banner at the top of the preview with a Rel
 
 ### 2026-12-08 — Version code 7
 The Milestone 3 Part B build is `versionCode 7`, `versionName 0.3.0-m3b`, with the same signing key. Manifest schema v4.
+
+### 2026-12-08 — Dex stored compressed; APK release gate (0.3.0-m3b-fix1)
+The GT 50 Pro refused 0.3.0-m3b (81.36 MB) with "package appears to be invalid", while 0.3.0-m3a (79.94 MB, same key) had installed. Locally rebuilt m3a and m3b APKs pass apksigner (v2, same certificate), aapt2 and `zipalign -c -P 16 4`; their manifests differ only in the version; the only content added is 14 font and licence files in `assets/fonts`; the published m3b file is byte-identical to a local build. No defect was found, so the cause is **not confirmed**. Most of the size is unshrunk dex (79 MB, 42 MB of it the Material icons library) stored uncompressed. With the owner's choice, dex is now stored compressed (`packaging.dex.useLegacyPackaging = true`): the APK is about 28 MB, with no code change. Native libraries stay uncompressed and 16 KB aligned. CI now refuses to publish an APK that fails the gate (INF-09). R8 shrinking of the debug build was not chosen, because reflection-only classes could be removed without any test here noticing.
+
+### 2026-12-08 — Version code 8
+`versionCode 8`, `versionName 0.3.0-m3b-fix1`, same signing key and schema v4. Code is unchanged from 0.3.0-m3b.

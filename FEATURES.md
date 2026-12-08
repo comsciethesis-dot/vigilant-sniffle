@@ -40,6 +40,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | INF-06 | `allowBackup=false` and data-extraction rules excluding cloud backup | 1 | MUST | TESTED | ManifestPolicyTest checks allowBackup and the rules |
 | INF-07 | DEVELOPMENT_STATUS.md, DECISIONS.md, DEPENDENCIES.md created and maintained | 1 | MUST | IMPLEMENTED |  |
 | INF-08 | Local log file and in-app log export (never uploaded) | 1 | SHOULD | IMPLEMENTED | Lets the owner send logs back. `files/logs/vedit.log`, rotates at 1 MB; Settings → Diagnostics |
+| INF-09 | CI release gate: debug-latest gets only an APK that passes apksigner verify (project certificate), aapt2 dump badging, no `android:testOnly`, zip CRC check and `zipalign -c -P 16 4` | 3 | MUST | IMPLEMENTED | Added 2026-12-08 after the phone refused 0.3.0-m3b. `.github/scripts/check_apk.sh`; the published asset is read back and its SHA-256 compared. Locally: passes the m3b and fix1 APKs, fails a corrupted copy and a testOnly build |
 
 ## 2. App shell and UI (UI)
 
