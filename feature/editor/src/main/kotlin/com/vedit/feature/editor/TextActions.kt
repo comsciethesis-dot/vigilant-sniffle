@@ -68,12 +68,39 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
 
     /** TXT-01: "Text" at the playhead, 3 s, centred, on a text track above the video; opens the text field. */
     fun addText() {
-        if (vm.edit { t, fm -> TextEdits.addText(t, fm, view.playheadUs) }) vm.updateView { it.copy(clipLevel = ClipLevel.TEXT_EDIT) }
+        if (vm.edit { t, fm -> TextEdits.addText(t, fm, view.playheadUs) }) openSheet(keyboard = true)
     }
 
     fun setText(text: String) {
         val clip = selected() ?: return
         if (text != clip.text) vm.edit { t, _ -> TextEdits.setText(t, clip.id, text) }
+    }
+
+    /** Opens the text sheet (M3 Part B2) at [tab] (or the last one), with the keyboard up if [keyboard]. */
+    fun openSheet(tab: TextTab? = null, keyboard: Boolean = false) =
+        vm.updateView { it.copy(clipLevel = ClipLevel.TEXT_EDIT, textTab = tab ?: it.textTab, textKeyboard = keyboard) }
+
+    /** Closes the text sheet; the typed text becomes one undo step. */
+    fun closeSheet() {
+        commitText()
+        vm.updateView { it.copy(clipLevel = null, textKeyboard = false) }
+    }
+
+    fun openTab(tab: TextTab) = vm.updateView { it.copy(textTab = tab) }
+
+    fun openStyleTab(tab: StyleTab) = vm.updateView { it.copy(styleTab = tab) }
+
+    /** Typing: the preview shows [text] on [clipId] at once; [commitText] records it. */
+    fun previewText(clipId: String, text: String) {
+        vm.liveText.value = clipId to text
+    }
+
+    /** The typed text as one undo step. Blank text is not applied: the clip keeps its last text. */
+    fun commitText() {
+        val (id, text) = vm.liveText.value ?: return
+        val clip = timeline?.clip(id)
+        if (clip != null && text.isNotBlank() && text != clip.text) vm.edit { t, _ -> TextEdits.setText(t, id, text) }
+        vm.liveText.value = null
     }
 
     /** One undoable style change for the selection. */
@@ -102,11 +129,38 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
 
     fun applyPreset(preset: TextStyle) = changeStyle { TextPresets.apply(it, preset) }
 
+    /** The owner's saved looks (Presets tab, "Save current style"). */
+    val presets: TextPresetStore by lazy { TextPresetStore(java.io.File(vm.context.filesDir, TextPresetStore.FILE_NAME)) }
+
+    /** Saves the selection's current look as a preset named "My style N". */
+    fun saveCurrentStyle() {
+        val style = style() ?: return
+        vm.launch {
+            val name = withContext(Dispatchers.IO) { presets.add(style) }
+            if (name != null) vm.showInfo("Saved the style as \"$name\".") else vm.showMessage("The style could not be saved: the app's storage could not be written.")
+        }
+    }
+
+    fun deletePreset(name: String) {
+        vm.launch {
+            val ok = withContext(Dispatchers.IO) { presets.delete(name) }
+            if (!ok) vm.showMessage("\"$name\" could not be deleted: the app's storage could not be written.")
+        }
+    }
+
+    fun loadPresets() {
+        vm.launch { withContext(Dispatchers.IO) { presets.load() } }
+    }
+
     // ---- Fonts (TXT-02) -----------------------------------------------------------------------------
 
     /** Fonts to choose from: the bundled ones, then fonts imported on this phone. */
-    fun fontChoices(): List<Pair<String, String>> =
-        BundledFonts.ALL.map { it.id to it.name } + renderer.fonts.imported().map { it.id to it.name }
+    fun fontChoices(): List<Pair<String, String>> = fontEntries().map { it.id to it.name }
+
+    /** The Fonts tab's fonts with their groups: bundled first, then the imported ones. */
+    fun fontEntries(): List<FontEntry> =
+        BundledFonts.ALL.map { FontEntry(it.id, it.name, it.category, imported = false) } +
+            renderer.fonts.imported().map { FontEntry(it.id, it.name, null, imported = true) }
 
     fun chooseFont(id: String) {
         recordFont(id)
@@ -158,7 +212,7 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
     fun addCue() {
         val track = selected()?.takeIf { it.kind == ClipKind.SUBTITLE }?.let { trackOf(it) } ?: subtitleTracks().firstOrNull()
         vm.edit { t, fm -> TextEdits.addCue(t, fm, track?.id, view.playheadUs, "Subtitle") }
-            .also { if (it) vm.updateView { v -> v.copy(clipLevel = ClipLevel.TEXT_EDIT) } }
+            .also { if (it) openSheet(keyboard = true) }
     }
 
     fun setTiming(startUs: Long, endUs: Long) {

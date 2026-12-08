@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vedit.core.model.text.BundledFonts
+import com.vedit.core.model.text.TextCase
 import com.vedit.core.model.text.TextStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -119,5 +120,58 @@ class TextLayoutTest {
         assertTrue(s >= 0.9f)
         assertEquals(s, TextRenderer.rasterScale(0.92f, 500f, 100f), 0f)
         assertEquals(TextRenderer.MAX_SIDE / 2000f, TextRenderer.rasterScale(8f, 2000f, 100f), 1e-6f)
+    }
+
+    // ---- M3 Part B2: glow, underline, case -------------------------------------------------------------
+
+    private fun alphaSum(b: Bitmap): Long {
+        val px = IntArray(b.width * b.height)
+        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        return px.sumOf { (it ushr 24).toLong() }
+    }
+
+    @Test fun caseIsAppliedBeforeLayoutAndIsDeterministic() {
+        val upper = TextSpec("hello world", TextStyle(size = 90.0, textCase = TextCase.UPPER), wrap)
+        val typed = TextSpec("HELLO WORLD", TextStyle(size = 90.0), wrap)
+        val a = renderer().block(upper)
+        val b = renderer().block(typed)
+        assertEquals("UPPER lays out exactly like typed capitals", a.width, b.width, 0f)
+        assertEquals(a.height, b.height, 0f)
+        assertEquals(a.lineEnds, b.lineEnds)
+        assertTrue(renderer().render(upper, 0.5f).sameAs(renderer().render(typed, 0.5f)))
+        val title = renderer().block(TextSpec("hello world", TextStyle(size = 90.0, textCase = TextCase.TITLE), wrap))
+        assertEquals(renderer().block(TextSpec("Hello World", TextStyle(size = 90.0), wrap)).width, title.width, 0f)
+        assertNotEquals(a.width, renderer().block(TextSpec("hello world", TextStyle(size = 90.0, textCase = TextCase.LOWER), wrap)).width)
+    }
+
+    @Test fun underlineKeepsTheLayoutAndDrawsALineTheSameWayEveryTime() {
+        val plain = TextSpec("Underlined", TextStyle(size = 90.0), wrap)
+        val under = plain.copy(style = plain.style.copy(underline = true))
+        val a = renderer().block(plain)
+        val b = renderer().block(under)
+        assertEquals("the underline doesn't change the box", a.width, b.width, 0f)
+        assertEquals(a.height, b.height, 0f)
+        val one = renderer().render(under, 0.5f)
+        val two = renderer().render(under, 0.5f)
+        assertTrue("deterministic", one.sameAs(two))
+        assertTrue("a line is drawn", alphaSum(one) > alphaSum(renderer().render(plain, 0.5f)))
+    }
+
+    @Test fun glowWidensTheBoxByItsBlurAndIsDeterministic() {
+        val plain = TextSpec("Glow", TextStyle(size = 90.0), wrap)
+        val glow = plain.copy(style = plain.style.copy(glow = true, glowSize = 0.3, glowIntensity = 0.8, glowColor = 0xFFFF4FD8))
+        val a = renderer().block(plain)
+        val b = renderer().block(glow)
+        // The margin on each side grows from 2 to the glow's blur radius plus its spread, rounded up, plus 2.
+        val glowMargin = kotlin.math.ceil(0.3 * 90 * (1 + TextBlock.GLOW_SPREAD)).toFloat() + 2f
+        assertEquals(a.width - 2 * 2f + 2 * glowMargin, b.width, 0.01f)
+        assertEquals(a.lineEnds, b.lineEnds)
+        val one = renderer().render(glow, 0.5f)
+        val two = renderer().render(glow, 0.5f)
+        assertTrue("deterministic", one.sameAs(two))
+        assertTrue("the glow adds light around the letters", alphaSum(one) > alphaSum(renderer().render(plain, 0.5f)) * 3 / 2)
+        // Off or at zero strength, the glow adds nothing.
+        assertEquals(a.width, renderer().block(plain.copy(style = glow.style.copy(glow = false))).width, 0f)
+        assertEquals(a.width, renderer().block(plain.copy(style = glow.style.copy(glowIntensity = 0.0))).width, 0f)
     }
 }

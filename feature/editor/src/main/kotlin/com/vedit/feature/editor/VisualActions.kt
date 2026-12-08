@@ -29,9 +29,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     TRANSFORM, CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
     /** Layer order (M3 Part B2): Bring forward, Send backward, Bring to front, Send to back. */
     LAYER,
-    /** Text (TXT-01..TXT-06): the input field, and Font, Style (with its own sub-levels), Alignment, Presets. */
-    TEXT_EDIT, FONT, STYLE, ALIGN, PRESETS,
-    COLOR(STYLE), SIZE(STYLE), STROKE(STYLE), SHADOW(STYLE), BOX(STYLE),
+    /** Text (TXT-01..TXT-06): the text sheet, with its field and the Fonts, Styles and Presets tabs (M3 Part B2). */
+    TEXT_EDIT,
     /** Subtitle cues (TXT-08, TXT-09): timing, and the track's position on the canvas. */
     TIMING, POSITION,
 }

@@ -44,6 +44,24 @@ object TrackEdits {
         return applied(t.copy(tracks = list))
     }
 
+    /**
+     * Moves a track to place [groupIndex] within its group (video, text and subtitle tracks, which are the
+     * layers, or audio tracks), as dragging its header does: one edit, so one undo step. A place past
+     * either end of the group is clamped to it, so a drag never crosses into the other group.
+     */
+    fun moveTo(t: Timeline, trackId: String, groupIndex: Int): EditResult {
+        val track = t.track(trackId) ?: return rejected("That track no longer exists.")
+        val group = t.tracks.filter { it.kind.isVisual == track.kind.isVisual }
+        val target = groupIndex.coerceIn(0, group.lastIndex)
+        if (group.indexOf(track) == target) return rejected("\"${track.name}\" is already there.")
+        val reordered = (group - track).toMutableList().apply { add(target, track) }
+        // The groups keep their places: layers above, audio below.
+        val first = t.tracks.indexOfFirst { it.kind.isVisual == track.kind.isVisual }
+        val list = t.tracks.toMutableList()
+        for (i in reordered.indices) list[first + i] = reordered[i]
+        return applied(t.copy(tracks = list))
+    }
+
     fun setLocked(t: Timeline, trackId: String, locked: Boolean): EditResult = setFlag(t, trackId) { it.copy(locked = locked) }
 
     fun setHidden(t: Timeline, trackId: String, hidden: Boolean): EditResult {

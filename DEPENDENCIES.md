@@ -81,3 +81,5 @@ Shipped in `engine/render/src/main/assets/fonts/`, each with its licence text ne
 | Space Mono | SpaceMono-Regular.ttf, SpaceMono-Bold.ttf | OFL-spacemono.txt | 99,356 / 98,232 B | 95837e182baeeada / 405e73d41afb7e59 | Monospace |
 
 Emoji and scripts these fonts lack come from the phone's own system fonts (fallback to `sans-serif`, which includes Noto Color Emoji); nothing is downloaded.
+
+**Milestone 3 Part B2:** no new dependencies. Saved text styles use kotlinx.serialization JSON, already on the classpath through `:core:model`; the text sheet uses Compose Foundation and Material 3 components already pinned.

@@ -236,7 +236,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
-                    if (!TextLevelTools(vm, view, view.clipLevel, h)) ClipLevelTools(vm, view, view.clipLevel)
+                    if (!TextLevelTools(vm, view, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else {
                     val text = vm.text.selected() != null
                     if (text) TextClipTools(vm, h)

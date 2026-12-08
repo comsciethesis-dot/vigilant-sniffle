@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,7 +24,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vedit.core.data.ProjectSession
-import com.vedit.core.model.text.BundledFonts
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
@@ -78,8 +79,8 @@ class EditorTextTest {
         compose.waitForIdle()
     }
 
-    private fun described(text: String) { compose.onNodeWithContentDescription(text).performScrollTo().performClick(); compose.waitForIdle() }
     private fun back() { compose.onNodeWithContentDescription(TOOLBAR_BACK).performClick(); compose.waitForIdle() }
+    private fun done() { compose.onNodeWithContentDescription(TEXT_DONE).performClick(); compose.waitForIdle() }
 
     private fun textClip() = timeline.allClips().map { it.second }.single { it.kind == ClipKind.TEXT }
 
@@ -115,7 +116,9 @@ class EditorTextTest {
         assertEquals(setOf(clip.id), vm.view.value.selection)
         assertEquals(ClipLevel.TEXT_EDIT, vm.view.value.clipLevel)
         compose.onNodeWithContentDescription(TEXT_INPUT_DESCRIPTION).performTextReplacement("Hello 🎉")
-        tool("Done")
+        // Typing shows in the preview at once but is one undo step, recorded with the check mark.
+        assertEquals("Text", textClip().text)
+        done()
         assertEquals("Hello 🎉", textClip().text)
         assertEquals(null, vm.view.value.clipLevel)
         // One undo removes the typing, another the clip.
@@ -123,57 +126,21 @@ class EditorTextTest {
         assertEquals("Text", textClip().text)
     }
 
-    @Test fun theTextPanelAndItsSubLevelsOpenWithBackArrows() {
+    @Test fun textClipToolsOpenTheSheetAtTheirTab() {
         vm.setPlayhead(2_000_000); compose.waitForIdle()
-        tool("Text"); tool("Done")
+        tool("Text"); done()
         val clipTools = tools()
         assertEquals(TOOLBAR_BACK, clipTools.first())
-        for (t in listOf("Edit text", "Font", "Style", "Alignment", "Presets", "Transform", "Opacity", "Blend", "Split", "Delete")) assertTrue("$t in $clipTools", t in clipTools)
-        for (t in listOf("Crop", "Flip", "Canvas", "Replace", "Speed")) assertTrue("no $t for text", t !in clipTools)
-
-        tool("Font")
-        assertEquals(TOOLBAR_BACK, tools().first())
-        assertTrue("Import font" in tools())
-        for (f in BundledFonts.ALL) assertTrue("Font ${f.name}" in tools())
-        described("Font Anton")
-        assertEquals("anton", textClip().textStyle!!.fontId)
-        back()
-        assertEquals(clipTools, tools())
-
-        tool("Style")
-        assertEquals(listOf(TOOLBAR_BACK, "Colour", "Size", "Bold", "Italic", "Stroke", "Shadow", "Box"), tools())
-        tool("Bold")
-        assertTrue(textClip().textStyle!!.bold)
-        for (sub in listOf("Colour", "Size", "Stroke", "Shadow", "Box")) {
-            tool(sub)
-            assertEquals("$sub has a back arrow", TOOLBAR_BACK, tools().first())
-            back()
-            assertEquals("back from $sub returns to Style", "Colour", tools()[1])
+        for (t in listOf("Edit text", "Font", "Style", "Presets", "Transform", "Layer", "Opacity", "Blend", "Split", "Delete")) assertTrue("$t in $clipTools", t in clipTools)
+        for (t in listOf("Crop", "Flip", "Canvas", "Replace", "Speed", "Alignment")) assertTrue("no $t for text", t !in clipTools)
+        for ((tool, tab) in listOf("Font" to TextTab.FONTS, "Style" to TextTab.STYLES, "Presets" to TextTab.PRESETS)) {
+            tool(tool)
+            assertEquals(ClipLevel.TEXT_EDIT, vm.view.value.clipLevel)
+            assertEquals(tab, vm.view.value.textTab)
+            assertTrue("the sheet replaces the toolbar", compose.onAllNodes(hasTestTag(BOTTOM_TOOLBAR_TAG)).fetchSemanticsNodes().isEmpty())
+            done()
+            assertEquals(clipTools, tools())
         }
-        tool("Colour"); described("Colour Yellow")
-        assertEquals(0xFFFFEB3B, textClip().textStyle!!.color)
-        back()
-        tool("Stroke"); described("Colour Black")
-        assertTrue(textClip().textStyle!!.strokeWidth > 0)
-        back()
-        tool("Shadow"); tool("Shadow")
-        assertTrue(textClip().textStyle!!.shadow)
-        back()
-        tool("Box"); tool("Box")
-        assertTrue("box: ${textClip().textStyle}", textClip().textStyle!!.box)
-        back(); back()
-        assertEquals(clipTools, tools())
-
-        tool("Alignment")
-        assertTrue(tools().containsAll(listOf(TOOLBAR_BACK, "Left", "Centre", "Right")))
-        compose.onNodeWithContentDescription("Letter spacing").assertExistsCompat()
-        compose.onNodeWithContentDescription("Line spacing").assertExistsCompat()
-        tool("Left")
-        assertEquals(com.vedit.core.model.text.TextAlign.LEFT, textClip().textStyle!!.align)
-        back()
-        tool("Presets"); tool("Headline")
-        assertEquals("anton", textClip().textStyle!!.fontId)
-        back()
         tool("Opacity")
         assertEquals(TOOLBAR_BACK, tools().first())
         back()
@@ -184,7 +151,7 @@ class EditorTextTest {
     @Test fun tapSelectsTheTopmostClipAndEmptyCanvasDeselects() {
         dropOfflineSong()
         vm.setPlayhead(2_000_000); compose.waitForIdle()
-        tool("Text"); tool("Done")
+        tool("Text"); done()
         vm.actions.clearSelection(); compose.waitForIdle()
         val text = textClip().id
         val video = timeline.allClips().map { it.second }.single { it.kind == ClipKind.VIDEO }.id
@@ -225,11 +192,9 @@ class EditorTextTest {
         for (level in listOf("Transform", "Crop", "Flip", "Opacity", "Canvas", "Speed", "Blend")) { tool(level); check(level); back() }
         vm.actions.clearSelection(); compose.waitForIdle()
         vm.setPlayhead(2_000_000); compose.waitForIdle()
-        tool("Text"); tool("Done"); check("text clip")
-        for (level in listOf("Font", "Style", "Alignment", "Presets")) { tool(level); check(level); back() }
-        tool("Style")
-        for (level in listOf("Stroke", "Shadow", "Box")) { tool(level); check(level); back() }
-        assertTrue("checked: $checked", checked.containsAll(listOf("Aspect ratio", "Edit options", "Forward one frame", "Duplicate", "Ripple delete", "Import font")))
+        tool("Text"); done(); check("text clip")
+        for (level in listOf("Layer", "Transform")) { tool(level); check(level); back() }
+        assertTrue("checked: $checked", checked.containsAll(listOf("Aspect ratio", "Edit options", "Forward one frame", "Duplicate", "Ripple delete", "Bring to front")))
     }
 
     @Test fun srtImportReportsLineNumbersAndExportsTheTrackBack() {
@@ -262,7 +227,7 @@ class EditorTextTest {
 
     @Test fun anImportedFontIsCopiedRecordedInTheProjectAndUsed() {
         vm.setPlayhead(2_000_000); compose.waitForIdle()
-        tool("Text"); tool("Done")
+        tool("Text"); done()
         val file = File(context.cacheDir, "MyFont.ttf")
         context.assets.open("fonts/Pacifico-Regular.ttf").use { input -> file.outputStream().use { input.copyTo(it) } }
         vm.text.importFont(Uri.fromFile(file))
@@ -272,7 +237,9 @@ class EditorTextTest {
         waitFor { textClip().textStyle?.fontId == font.id }
         assertNotNull(vm.text.renderer.fonts.fileOf(font.id))
         tool("Font")
+        compose.onNodeWithContentDescription("Fonts Imported").performClick(); compose.waitForIdle()
         compose.onNodeWithContentDescription("Font MyFont").assertExistsCompat()
+        compose.onAllNodesWithContentDescription("Font Lato").assertCountEquals(0)
     }
 }
 

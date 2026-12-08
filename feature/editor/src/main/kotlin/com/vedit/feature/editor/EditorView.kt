@@ -34,4 +34,9 @@ data class EditorView(
     val cropAspect: CropAspect = CropAspect.FREE,
     /** Safe-area guides over the preview (PRV-06). */
     val safeArea: Boolean = false,
+    /** The text sheet's open tab, and the Styles tab's open sub-tab (M3 Part B2). */
+    val textTab: TextTab = TextTab.STYLES,
+    val styleTab: StyleTab = StyleTab.TEXT,
+    /** The text sheet was opened to type: its field takes the focus and the keyboard comes up. */
+    val textKeyboard: Boolean = false,
 )

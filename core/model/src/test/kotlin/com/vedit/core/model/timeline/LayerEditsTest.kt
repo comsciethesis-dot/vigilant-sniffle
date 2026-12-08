@@ -107,6 +107,22 @@ class LayerEditsTest {
         assertTrue(TrackEdits.move(t, audio, up = true).refusal().contains("top audio"))
     }
 
+    @Test fun draggingAHeaderMovesTheTrackWithinItsGroupInOneStep() {
+        val (t0, text, overlay) = stack()
+        val textTrack = t0.trackOf(text)!!.id
+        // Text 1 dragged to the bottom layer: past both video tracks, still above the audio.
+        val t1 = TrackEdits.moveTo(t0, textTrack, 99).ok().valid()
+        assertEquals(listOf(TrackKind.VIDEO, TrackKind.VIDEO, TrackKind.TEXT), t1.visualKinds())
+        assertTrue(t1.layerOf(text) > t1.layerOf(overlay))
+        assertEquals(t0.tracks.filter { !it.kind.isVisual }, t1.tracks.filter { !it.kind.isVisual })
+        assertEquals(1, UndoHistory(t0).record(t1).past.size)
+        assertEquals(t0, TrackEdits.moveTo(t1, textTrack, 0).ok())
+        assertTrue(TrackEdits.moveTo(t0, textTrack, -5).refusal().contains("already there"))
+        // An audio track stays among the audio tracks.
+        val audio = t0.tracks.first { it.kind == TrackKind.AUDIO }.id
+        assertTrue(TrackEdits.moveTo(t0, audio, 0).refusal().contains("already there"))
+    }
+
     @Test fun caseIsLocaleFreeAndKeepsEmoji() {
         assertEquals("HELLO 😀 WORLD", TextCase.UPPER.apply("Hello 😀 world"))
         assertEquals("hello 😀 world", TextCase.LOWER.apply("HeLLo 😀 WORLD"))
