@@ -17,6 +17,9 @@ import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.data.settings.ThemeMode
 import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.Formatting
+import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.ExportQuality
+import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.VLog
 import com.vedit.core.ui.ThumbnailMemoryCache
@@ -61,8 +64,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAspect(a: AspectRatio) = viewModelScope.launch { settingsRepository.setDefaultAspect(a) }
     fun setOriginal() = viewModelScope.launch { settingsRepository.setDefaultOriginal() }
-    fun setShortSide(s: Int) = viewModelScope.launch { settingsRepository.setDefaultShortSide(s) }
-    fun setFrameRate(f: FrameRate) = viewModelScope.launch { settingsRepository.setDefaultFrameRate(f) }
+    fun setExportResolution(r: ExportResolution?) = viewModelScope.launch { settingsRepository.setExportResolution(r) }
+    fun setExportFrameRate(f: FrameRate?) = viewModelScope.launch { settingsRepository.setExportFrameRate(f) }
+    fun setExportQuality(q: ExportQuality) = viewModelScope.launch { settingsRepository.setExportQuality(q) }
+    fun setExportLocation(l: ExportLocation) = viewModelScope.launch { settingsRepository.setExportLocation(l) }
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { settingsRepository.setTheme(t) }
 

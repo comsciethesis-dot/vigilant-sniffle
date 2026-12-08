@@ -1,6 +1,8 @@
 package com.vedit.feature.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -59,13 +61,16 @@ import com.vedit.core.model.FrameMath
 import com.vedit.core.model.TimeFormat
 import com.vedit.core.project.AutosaveState
 
-/** Slim top bar: back, project name, save state, Export (EXP-01) and the project menu. */
+/** Slim top bar: back, project name (tap to rename), save state, Export (EXP-01) and the project menu. */
 @Composable
-fun EditorTopBar(name: String, saveState: AutosaveState, onBack: () -> Unit, onExport: () -> Unit, onProjectWorkspace: () -> Unit) {
+fun EditorTopBar(name: String, saveState: AutosaveState, onBack: () -> Unit, onExport: () -> Unit, onRename: () -> Unit, onProjectWorkspace: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surfaceContainerLow), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to projects") }
-        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+        // Tapping the name renames the project (PRJ-05, Part D).
+        Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Rename project", onClick = onRename), contentAlignment = Alignment.CenterStart) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+        }
         Text(
             saveLabel(saveState), Modifier.padding(horizontal = 4.dp).width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,

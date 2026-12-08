@@ -13,10 +13,15 @@ import com.vedit.engine.export.plan.EncoderDecision
  * assume"), turned into an [EncoderDecision] by [EncoderChoice].
  */
 object EncoderSupport {
+    /** The device's H.264 encoders, read once from MediaCodecList (they don't change while the app runs). */
+    private val avcEncoders by lazy {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { it.isEncoder && it.supportedTypes.any { t -> t.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) } }
+    }
+
     fun candidates(size: Resolution, rate: FrameRate): List<EncoderCandidate> {
         val fps = rate.numerator.toDouble() / rate.denominator
-        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { it.isEncoder && it.supportedTypes.any { t -> t.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) } }
+        return avcEncoders
             .mapNotNull { info ->
                 val video = runCatching { info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities }.getOrNull() ?: return@mapNotNull null
                 val sizeOk = video.isSizeSupported(size.width, size.height)

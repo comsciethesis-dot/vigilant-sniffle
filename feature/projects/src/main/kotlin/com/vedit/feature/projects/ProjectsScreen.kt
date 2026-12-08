@@ -54,9 +54,9 @@ import com.vedit.core.ui.ProgressDialog
 import com.vedit.core.ui.SectionHeader
 import com.vedit.core.ui.TextInputDialog
 import com.vedit.core.ui.formatDateTime
+import com.vedit.feature.media.PickVideosAndPhotos
 
 private sealed interface ProjectDialog {
-    data object Create : ProjectDialog
     data class Rename(val p: ProjectEntity) : ProjectDialog
     data class Duplicate(val p: ProjectEntity) : ProjectDialog
     data class Delete(val p: ProjectEntity) : ProjectDialog
@@ -64,7 +64,7 @@ private sealed interface ProjectDialog {
     data class NewFolder(val p: ProjectEntity) : ProjectDialog
 }
 
-/** Projects home (PRJ-01, 05–10, 16, 18): search, sort, folders, recents and project actions. */
+/** Projects home (PRJ-01, 05–10, 16, 18): New project (photo picker), search, sort, folders, recents and project actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectsScreen(
@@ -92,6 +92,12 @@ fun ProjectsScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) viewModel.importVedit(uri)
     }
+    // New project, CapCut-style: straight to the system photo picker; Add creates the project and opens
+    // the editor, cancel creates nothing (PRJ-01).
+    val newProject = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> ->
+        viewModel.createFromMedia(uris, (state.folderFilter as? FolderFilter.Named)?.name)
+    }
+    val startNewProject = { newProject.launch(PickVideosAndPhotos.REQUEST) }
 
     Scaffold(
         topBar = {
@@ -113,7 +119,7 @@ fun ProjectsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { dialog = ProjectDialog.Create }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New project") })
+            ExtendedFloatingActionButton(onClick = startNewProject, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New project") })
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -175,8 +181,8 @@ fun ProjectsScreen(
                                 EmptyState(Icons.Outlined.Search, "No matching projects", "Nothing matches the search or folder filter.",
                                     actionLabel = "Clear filters", onAction = { viewModel.setQuery(""); viewModel.setFolderFilter(FolderFilter.All) })
                             } else {
-                                EmptyState(Icons.Outlined.Movie, "No projects yet", "Create a project, then import your videos, photos and music into it. Everything stays on this phone.",
-                                    actionLabel = "New project", onAction = { dialog = ProjectDialog.Create })
+                                EmptyState(Icons.Outlined.Movie, "No projects yet", "Tap New project and pick your videos and photos; they go on the timeline in the order you pick them. Everything stays on this phone.",
+                                    actionLabel = "New project", onAction = startNewProject)
                             }
                         }
                     }
@@ -202,10 +208,6 @@ fun ProjectsScreen(
         }
     }
     when (val d = dialog) {
-        ProjectDialog.Create -> NewProjectDialog(
-            state.settings.defaultProjectSettings, (state.folderFilter as? FolderFilter.Named)?.name,
-            onCreate = { name, settings, folder -> dialog = null; viewModel.create(name, settings, folder) }, onDismiss = { dialog = null },
-        )
         is ProjectDialog.Rename -> TextInputDialog("Rename project", "Name", d.p.name, "Rename", { dialog = null; viewModel.rename(d.p, it) }, { dialog = null })
         is ProjectDialog.Duplicate -> TextInputDialog("Duplicate project", "Name of the copy", "${d.p.name} (copy)", "Duplicate", { dialog = null; viewModel.duplicate(d.p, it) }, { dialog = null })
         is ProjectDialog.Delete -> ConfirmDialog(

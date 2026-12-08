@@ -226,7 +226,7 @@ class EditorLayoutTest {
         press("Add media"); elsewhere += clickable(); described("Close media")
         val rest = listOf(
             "Split", "Delete", "Duplicate", "Unlink", "Duration", "Split all", "Original", "9:16", "21:9",
-            "Undo", "Redo", "Add media", "Import", "Export", "Rename", "Lock", "Hide", "Mute", "Move up", "Move down", "Delete track",
+            "Undo", "Redo", "Add media", "From gallery", "Export", "Rename", "Lock", "Hide", "Mute", "Move up", "Move down", "Delete track",
         )
         assertEquals(emptyList<String>(), rest.filter { it !in all + elsewhere })
     }

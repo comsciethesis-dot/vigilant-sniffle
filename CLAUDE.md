@@ -88,7 +88,7 @@ Keep source files under roughly 400 lines; split by responsibility.
 
 ### Media
 
-- Import only through the Storage Access Framework (`ACTION_OPEN_DOCUMENT`) and take persistable URI permissions. No broad storage permissions.
+- Videos and photos are imported through Android's system photo picker (no permissions, ID-based links that survive renames; persistable). Audio and other files use the Storage Access Framework (`ACTION_OPEN_DOCUMENT`). Take persistable URI permissions either way. No broad storage permissions (owner decision 2026-12-08; see DECISIONS.md).
 - Fingerprint every asset (size, duration, hash of the first and last 1 MB) for duplicate detection and relinking.
 - On project open, check every asset is readable and mark unreadable ones missing. Relink through the picker with a fingerprint comparison: warn on mismatch, allow override.
 

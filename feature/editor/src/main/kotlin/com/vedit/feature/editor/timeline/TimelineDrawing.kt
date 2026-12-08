@@ -141,7 +141,7 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
             ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (track.muted) s.colors.waveMuted else s.colors.wave) }
         }
         val name = item?.displayName ?: "Unknown media"
-        val label = if (missing) "Missing: $name" else name
+        val label = if (missing) "Offline: $name" else name
         val maxW = (visR - visL - 8 * s.dp).roundToInt()
         if (maxW > 12 * s.dp) {
             val layout = s.text.measure(label, TextStyle(color = s.colors.text, fontSize = 11.sp), overflow = TextOverflow.Ellipsis,

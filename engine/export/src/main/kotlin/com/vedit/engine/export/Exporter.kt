@@ -14,6 +14,7 @@ import com.vedit.engine.audio.mix.AudioTime
 import com.vedit.engine.audio.mix.SincResampler
 import com.vedit.engine.export.plan.Eta
 import com.vedit.engine.export.plan.ExportPlan
+import com.vedit.engine.export.plan.FrameRateConversion
 import com.vedit.engine.export.plan.ThermalGate
 import com.vedit.engine.render.Compositor
 import com.vedit.engine.render.RenderProject
@@ -79,6 +80,7 @@ class Exporter(
     private fun encode() {
         val plan = job.plan
         val fm = FrameMath(plan.frameRate)
+        val timelineFm = FrameMath(plan.timelineRate)
         val callbackThread = HandlerThread("VeditExportFrames").apply { start() }
         val sink = MuxerSink(output)
         var video: VideoEncoder? = null
@@ -113,8 +115,9 @@ class Exporter(
                 if (paused) last = System.nanoTime()
                 paused = false
 
+                // Output frame n at its own time shows the nearest timeline frame (EXP-07; same rate: the same frame).
                 val timeUs = fm.timeOf(n)
-                val report = c.renderFrame(job.timeline, timeUs, target, 1f)
+                val report = c.renderFrame(job.timeline, FrameRateConversion.timelineTimeFor(n, fm, timelineFm, plan.lastTimelineFrame), target, 1f)
                 report.problems.firstOrNull()?.let { p ->
                     throw ExportFailure("At ${TimeFormat.clock(timeUs, plan.durationUs, fm, frames = true)}, \"${p.mediaName}\" can't be drawn: ${p.reason.trim()}")
                 }

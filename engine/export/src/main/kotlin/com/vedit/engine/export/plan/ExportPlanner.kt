@@ -1,5 +1,8 @@
 package com.vedit.engine.export.plan
 
+import com.vedit.core.model.ExportOptions
+import com.vedit.core.model.ExportQuality
+import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.Formatting
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.FrameRate
@@ -10,60 +13,57 @@ import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
 
-/** What an export will make: always the project's own size and frame rate, constant frame rate (EXP-01). */
+/**
+ * What an export will make (EXP-01, EXP-06, EXP-07, EXP-09): [resolution] at [frameRate], constant frame
+ * rate. Output frame n is shown from `FrameMath(frameRate).timeOf(n)` and shows the timeline frame
+ * [FrameRateConversion.timelineTimeFor] picks (the nearest one, no blending).
+ */
 data class ExportPlan(
     val resolution: Resolution,
     val frameRate: FrameRate,
+    /** The project's own frame rate, which the timeline's frames are on. */
+    val timelineRate: FrameRate,
     val durationUs: Long,
-    /** Frames 0 until [frameCount]; frame n is shown from `FrameMath.timeOf(n)`. */
+    /** Output frames 0 until [frameCount]. */
     val frameCount: Long,
+    /** The timeline's last frame index: output frames never show anything later. */
+    val lastTimelineFrame: Long,
     val videoBitrate: Int,
     val audioBitrate: Int,
-    /** Expected file size from the bitrates and the duration (DEV-03). */
+    /** How [videoBitrate] was chosen, for the sheet ("Auto: matches …"). */
+    val bitrateNote: String,
+    /** Expected file size from the bitrates and the duration (DEV-03, EXP-09). */
     val estimatedBytes: Long,
     /** Free space needed before starting: see [ExportPlanner.requiredFreeBytes]. */
     val requiredFreeBytes: Long,
 )
 
 /**
- * Planning an export before anything is encoded (EXP-01, EXP-05, DEV-03). Pure, so every rule is
- * unit-tested: the bitrate table, the size estimate, the free-space rule and which clips can't be
- * exported and why.
+ * Planning an export before anything is encoded (EXP-01, EXP-05, EXP-06, EXP-07, EXP-09, DEV-03). Pure,
+ * so every rule is unit-tested: output sizes, bitrates ([ExportBitrates]), the size estimate, the
+ * free-space rule and which clips can't be exported and why.
  */
 object ExportPlanner {
     const val AUDIO_BITRATE = 192_000
     const val AUDIO_SAMPLE_RATE = 48_000
     const val AUDIO_CHANNELS = 2
 
-    /** One row of the bitrate table: frames of up to [maxPixels], at up to 30 fps and above 30 fps. */
-    data class BitrateRow(val label: String, val maxPixels: Long, val upTo30: Int, val above30: Int)
-
-    /**
-     * Fixed H.264 bitrates until Milestone 6 brings quality presets (DECISIONS.md). Portrait sizes use
-     * the row of the same pixel count (1080×1920 is the 1080p row).
-     */
-    val BITRATES: List<BitrateRow> = listOf(
-        BitrateRow("720p", 1280L * 720, 8_000_000, 12_000_000),
-        BitrateRow("1080p", 1920L * 1080, 16_000_000, 24_000_000),
-        BitrateRow("1440p", 2560L * 1440, 24_000_000, 36_000_000),
-        BitrateRow("2160p", 3840L * 2160, 45_000_000, 68_000_000),
-    )
-
     /** Share added to the estimate for bitrate overshoot and the MP4 index. */
     const val SIZE_MARGIN = 0.10
     /** Left free on the phone after the export, so it never fills the storage. */
     const val RESERVE_BYTES = 256L * 1024 * 1024
 
-    fun videoBitrate(resolution: Resolution, frameRate: FrameRate): Int {
-        val pixels = resolution.width.toLong() * resolution.height
-        val fast = frameRate.numerator.toLong() > 30L * frameRate.denominator
-        val row = BITRATES.firstOrNull { pixels <= it.maxPixels }
-        if (row != null) return if (fast) row.above30 else row.upTo30
-        // Larger than 4K: scale the top row by the pixel count (the encoder check refuses most of these).
-        val top = BITRATES.last()
-        val base = if (fast) top.above30 else top.upTo30
-        return (base.toLong() * pixels / top.maxPixels).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    }
+    /**
+     * The output frame size for [res] on [settings]' canvas: the class's short side at the project's
+     * aspect ratio (1080p at 9:16 is 1080×1920). The project's own class gives exactly its own size.
+     */
+    fun outputSize(settings: ProjectSettings, res: ExportResolution): Resolution =
+        if (res.shortSide == settings.resolution.shortSide) settings.resolution
+        else Resolution.forAspect(settings.aspectRatio, res.shortSide)
+
+    /** The Standard-table bitrate (the Milestone 2 Part C table). */
+    fun videoBitrate(resolution: Resolution, frameRate: FrameRate): Int =
+        ExportBitrates.table(ExportQuality.STANDARD, resolution, frameRate)
 
     /** File size from the bitrates over [durationUs], rounded up to the byte (no margin). */
     fun estimateBytes(durationUs: Long, videoBitrate: Int, audioBitrate: Int): Long {
@@ -87,15 +87,60 @@ object ExportPlanner {
             "and ${Formatting.bytes(RESERVE_BYTES)} kept free), but only ${Formatting.bytes(freeBytes)} is free. Free some space and try again."
     }
 
-    /** The plan for exporting the whole [t] at [settings], or the reason there is nothing to export. */
-    fun plan(settings: ProjectSettings, t: Timeline): Result<ExportPlan> {
-        val fm = FrameMath(settings.frameRate)
-        val duration = t.durationUs
-        val frames = fm.frameOf(duration)
-        if (duration <= 0 || frames <= 0) return Result.failure(IllegalStateException("Nothing to export: the timeline is empty."))
-        val video = videoBitrate(settings.resolution, settings.frameRate)
-        val bytes = estimateBytes(fm.timeOf(frames), video, AUDIO_BITRATE)
-        return Result.success(ExportPlan(settings.resolution, settings.frameRate, fm.timeOf(frames), frames, video, AUDIO_BITRATE, bytes, requiredFreeBytes(bytes)))
+    /** Default options: the project's own size and rate, Standard quality (the Part C behaviour). */
+    fun projectOptions(settings: ProjectSettings, quality: ExportQuality = ExportQuality.STANDARD): ExportOptions =
+        ExportOptions(ExportResolution.nearest(settings.resolution.shortSide), settings.frameRate, quality)
+
+    /**
+     * The plan for exporting the whole [t] of a project with [settings] using [options]; [media] gives
+     * Auto quality its sources. Fails with the reason when there is nothing to export.
+     */
+    fun plan(
+        settings: ProjectSettings,
+        t: Timeline,
+        options: ExportOptions = projectOptions(settings),
+        media: Map<String, MediaItem> = emptyMap(),
+    ): Result<ExportPlan> {
+        val timelineFm = FrameMath(settings.frameRate)
+        val timelineFrames = timelineFm.frameOf(t.durationUs)
+        if (t.durationUs <= 0 || timelineFrames <= 0) return Result.failure(IllegalStateException("Nothing to export: the timeline is empty."))
+        val duration = timelineFm.timeOf(timelineFrames)
+        val out = FrameMath(options.frameRate)
+        val frames = FrameRateConversion.outputFrameCount(duration, out)
+        val size = outputSize(settings, options.resolution)
+        val bitrate = ExportBitrates.choose(options.quality, size, options.frameRate, ExportBitrates.sources(t, media))
+        val bytes = estimateBytes(out.timeOf(frames), bitrate.bitsPerSecond, AUDIO_BITRATE)
+        return Result.success(
+            ExportPlan(
+                size, options.frameRate, settings.frameRate, out.timeOf(frames), frames, timelineFrames - 1,
+                bitrate.bitsPerSecond, AUDIO_BITRATE, bitrate.explanation, bytes, requiredFreeBytes(bytes),
+            ),
+        )
+    }
+
+    /**
+     * "Your clips are 720p; exporting larger won't add detail." when [res] is larger than the largest
+     * video or photo on visible tracks (by short side, as shown after rotation), else null.
+     */
+    fun detailNote(res: ExportResolution, t: Timeline, media: Map<String, MediaItem>): String? {
+        val ids = t.tracks.filter { it.kind == TrackKind.VIDEO && !it.hidden }.flatMap { tr -> tr.clips.map { it.mediaId } }.toSet()
+        val largest = ids.mapNotNull { media[it] }.mapNotNull { m ->
+            val w = m.metadata.width ?: return@mapNotNull null
+            val h = m.metadata.height ?: return@mapNotNull null
+            minOf(w, h)
+        }.maxOrNull() ?: return null
+        if (res.shortSide <= largest) return null
+        return "Your clips are ${classLabel(largest)}; exporting larger won't add detail."
+    }
+
+    /** "720p", "1080p", "2K", "4K" when [shortSide] is within 2% of a class, else for example "480p". */
+    fun classLabel(shortSide: Int): String {
+        val near = ExportResolution.entries.firstOrNull { kotlin.math.abs(it.shortSide - shortSide) * 50 <= it.shortSide }
+        return when (near) {
+            null -> "${shortSide}p"
+            ExportResolution.P1440, ExportResolution.P2160 -> "${near.label} (${near.shortSide}p)"
+            else -> near.label
+        }
     }
 
     /**

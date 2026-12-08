@@ -66,14 +66,17 @@ class ExportService : Service() {
             }.run()
             ExportJobs.update(state(ExportState.Phase.SAVING, ExportProgress(1.0, null, false)))
             notifyProgress(request.displayName, null, saving = true)
-            val bytes = DestinationCopy.copy(contentResolver, temp, request.destination) { cancelled }
+            val (uri, bytes) = when (val d = request.destination) {
+                is ExportDestination.Document -> d.uri to DestinationCopy.copy(contentResolver, temp, d.uri) { cancelled }
+                is ExportDestination.Gallery -> GallerySave.save(contentResolver, temp, d.fileName) { cancelled }
+            }
             val elapsed = System.currentTimeMillis() - started
             VLog.i(TAG, "Export saved: $bytes bytes in $elapsed ms")
-            ExportJobs.update(ExportState.Done(job.projectId, request.destination, request.displayName, bytes, elapsed))
+            ExportJobs.update(ExportState.Done(job.projectId, uri, request.displayName, bytes, elapsed, request.destination is ExportDestination.Gallery))
             finished("Export finished", "Saved \"${request.displayName}\".")
         } catch (e: CancellationException) {
             temp.delete()
-            DestinationCopy.deleteDocument(contentResolver, request.destination)
+            discardDestination(request.destination)
             val reason = timeoutReason
             if (reason != null) {
                 ExportJobs.update(ExportState.Failed(job.projectId, reason))
@@ -84,7 +87,7 @@ class ExportService : Service() {
             }
         } catch (e: Throwable) {
             temp.delete()
-            DestinationCopy.deleteDocument(contentResolver, request.destination)
+            discardDestination(request.destination)
             val message = (e as? ExportFailure)?.message ?: "The export failed: ${e.message ?: e.javaClass.simpleName}"
             VLog.e(TAG, message, e)
             ExportJobs.update(ExportState.Failed(job.projectId, message))
@@ -97,6 +100,11 @@ class ExportService : Service() {
         }
     }
 
+    /** A picked document is deleted again; a gallery entry is only created while saving and removes itself. */
+    private fun discardDestination(d: ExportDestination) {
+        if (d is ExportDestination.Document) DestinationCopy.deleteDocument(contentResolver, d.uri)
+    }
+
     private fun notifyProgress(name: String, p: ExportProgress?, saving: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!saving && now - lastNotified < NOTIFY_EVERY_MS) return
@@ -107,7 +115,7 @@ class ExportService : Service() {
     private fun progress(name: String, p: ExportProgress?, saving: Boolean = false): Notification {
         val percent = ((p?.fraction ?: 0.0) * 100).toInt()
         val text = when {
-            saving -> "Saving to the chosen place…"
+            saving -> "Saving the video…"
             p == null -> "Starting…"
             p.thermalPaused -> "Paused: the phone is too hot. It continues once it cools down."
             else -> "$percent%" + (p.remainingMs?.let { " · about ${formatRemaining(it)} left" } ?: "")

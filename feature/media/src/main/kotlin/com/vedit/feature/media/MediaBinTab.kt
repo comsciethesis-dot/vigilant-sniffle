@@ -1,5 +1,7 @@
 package com.vedit.feature.media
 
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.LibraryMusic
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -71,7 +72,6 @@ fun MediaBinTab(onPreview: (mediaId: String) -> Unit, viewModel: MediaViewModel 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.importProgress.collectAsStateWithLifecycle()
     val report by viewModel.importReport.collectAsStateWithLifecycle()
-    val relink by viewModel.relink.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     var menuFor by remember { mutableStateOf<String?>(null) }
@@ -80,16 +80,9 @@ fun MediaBinTab(onPreview: (mediaId: String) -> Unit, viewModel: MediaViewModel 
     var askRelink by remember { mutableStateOf<MediaItem?>(null) }
     var binDialog by remember { mutableStateOf<BinDialog?>(null) }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
-        viewModel.import(uris)
-    }
-    val relinkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        viewModel.relinkPicked(uri)
-    }
-    LaunchedEffect(relink) {
-        val r = relink
-        if (r is RelinkUi.Picking) relinkLauncher.launch(arrayOf(mimeFor(r.item.type)))
-    }
+    // Videos and photos from the system photo picker, audio from the files app (owner decision 2026-12-08).
+    val pickVisual = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> -> viewModel.import(uris) }
+    val pickAudio = rememberLauncherForActivityResult(PickAudioFiles()) { uris: List<Uri> -> viewModel.import(uris) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -107,8 +100,7 @@ fun MediaBinTab(onPreview: (mediaId: String) -> Unit, viewModel: MediaViewModel 
             when {
                 state.all.isEmpty() -> EmptyState(
                     Icons.Outlined.VideoLibrary, "No media yet",
-                    "Import videos, photos and audio. Files stay where they are; the project keeps a reference to them and never changes them.",
-                    actionLabel = "Import media", onAction = { importLauncher.launch(IMPORT_TYPES) },
+                    "Add videos and photos from the gallery, or audio from your files. Files stay where they are; the project keeps a reference to them and never changes them.",
                 )
                 state.visible.isEmpty() -> EmptyState(Icons.Outlined.Search, "Nothing matches", "No media match the current search, filter or bin.",
                     actionLabel = "Show all media", onAction = { viewModel.setQuery { MediaQuery(sort = it.sort) } })
@@ -140,12 +132,16 @@ fun MediaBinTab(onPreview: (mediaId: String) -> Unit, viewModel: MediaViewModel 
                 }
             }
         }
-        if (state.all.isNotEmpty()) {
+        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ExtendedFloatingActionButton(
-                onClick = { importLauncher.launch(IMPORT_TYPES) },
-                icon = { Icon(Icons.Outlined.FileUpload, null) },
-                text = { Text("Import") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                onClick = { pickAudio.launch(PickAudioFiles.TYPES) },
+                icon = { Icon(Icons.Outlined.LibraryMusic, null) },
+                text = { Text("Audio") },
+            )
+            ExtendedFloatingActionButton(
+                onClick = { pickVisual.launch(PickVideosAndPhotos.REQUEST) },
+                icon = { Icon(Icons.Outlined.AddPhotoAlternate, null) },
+                text = { Text("Videos & photos") },
             )
         }
     }
@@ -163,21 +159,11 @@ fun MediaBinTab(onPreview: (mediaId: String) -> Unit, viewModel: MediaViewModel 
     askRelink?.let { item ->
         ConfirmDialog(
             "File missing",
-            "\"${item.displayName}\" can't be opened: ${state.missing[item.id] ?: "unknown reason"}\n\nChoose the file again to relink it. VEDIT Studio checks that it is the same file.",
+            "\"${item.displayName}\" was renamed, moved or deleted, so it can't be opened.\n\nChoose the file again to relink it. VEDIT Studio checks that it is the same file.",
             "Relink…", onConfirm = { askRelink = null; viewModel.startRelink(item) }, onDismiss = { askRelink = null },
         )
     }
-    when (val r = relink) {
-        is RelinkUi.Checking -> ProgressDialog("Checking file", "Comparing the chosen file with \"${r.item.displayName}\"…")
-        is RelinkUi.ConfirmMismatch -> ConfirmDialog(
-            "This looks like a different file",
-            "The chosen file does not match \"${r.item.displayName}\":\n\n" + r.check.differences.joinToString("\n") { "• $it" } +
-                "\n\nRelink anyway? The project will use the chosen file and its details.",
-            "Relink anyway", onConfirm = viewModel::confirmMismatch, onDismiss = viewModel::dismissRelink, destructive = true,
-        )
-        is RelinkUi.Failed -> MessageDialog("Relink failed", r.message, viewModel::dismissRelink)
-        else -> Unit
-    }
+    RelinkHost(viewModel.relinkFlow)
     when (val d = binDialog) {
         BinDialog.Create -> TextInputDialog("New bin", "Bin name", "", "Create", { binDialog = null; viewModel.createBin(it, moveItem = null) }, { binDialog = null })
         is BinDialog.CreateFor -> TextInputDialog("New bin", "Bin name", "", "Create and move", { name ->
@@ -257,13 +243,3 @@ private fun MediaToolbar(
         }
     }
 }
-
-/** MIME types offered by the import picker. */
-val IMPORT_TYPES: Array<String> = arrayOf("video/*", "audio/*", "image/*")
-
-private fun mimeFor(type: MediaType) = when (type) {
-    MediaType.VIDEO -> "video/*"
-    MediaType.AUDIO -> "audio/*"
-    MediaType.IMAGE -> "image/*"
-}
-

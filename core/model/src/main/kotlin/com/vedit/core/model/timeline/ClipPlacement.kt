@@ -59,6 +59,37 @@ object ClipPlacement {
         return applied(gen.commit(result), clips.map { it.id }.toSet())
     }
 
+    /**
+     * Adds [sources] one after another from [atUs], in the given order, as one edit (one undo step): the
+     * new project flow and Add media (CapCut-style). Each item starts where the previous one ends, so on
+     * free space they all land on the first video track, with linked sound on the first audio track.
+     * Refused, with the item's reason, if any of them can't be placed.
+     */
+    fun addSequence(
+        t: Timeline,
+        fm: FrameMath,
+        sources: List<MediaSource>,
+        atUs: Long,
+        imageDurationUs: Long = DEFAULT_IMAGE_DURATION_US,
+    ): EditResult {
+        if (sources.isEmpty()) return rejected("Nothing to add.")
+        var result = t
+        var at = fm.timeOf(fm.nearestFrame(atUs).coerceAtLeast(0))
+        val added = mutableSetOf<String>()
+        for (source in sources) {
+            when (val r = addMedia(result, fm, source, at, imageDurationUs)) {
+                is EditResult.Rejected -> return r
+                is EditResult.Applied -> {
+                    val ids = r.selection.orEmpty()
+                    added += ids
+                    result = r.timeline
+                    at = ids.mapNotNull { result.clip(it)?.endUs }.maxOrNull() ?: at
+                }
+            }
+        }
+        return applied(result, added)
+    }
+
     /** Copies [clipIds] and their linked clips, in timeline order. */
     fun copy(t: Timeline, clipIds: Collection<String>): List<ClipboardClip> {
         val ids = t.withLinked(clipIds)

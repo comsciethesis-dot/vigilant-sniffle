@@ -58,8 +58,13 @@ class MediaViewModel @Inject constructor(
     val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
     private val _importReport = MutableStateFlow<ImportReport?>(null)
     val importReport: StateFlow<ImportReport?> = _importReport.asStateFlow()
-    private val _relink = MutableStateFlow<RelinkUi?>(null)
-    val relink: StateFlow<RelinkUi?> = _relink.asStateFlow()
+    /** Relinking a missing file (MED-10), shared with the editor's offline-clip notice. */
+    val relinkFlow = RelinkFlow(library, viewModelScope, { session.value }) { item, message ->
+        missing.update { it - item.id }
+        thumbVersion.update { it + 1 }
+        _message.value = message
+    }
+    val relink: StateFlow<RelinkUi?> = relinkFlow.state
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -154,58 +159,11 @@ class MediaViewModel @Inject constructor(
         }
     }
 
-    fun startRelink(item: MediaItem) { _relink.value = RelinkUi.Picking(item) }
-
-    fun relinkPicked(uri: Uri?) {
-        val current = _relink.value as? RelinkUi.Picking ?: return
-        if (uri == null) { _relink.value = null; return }
-        _relink.value = RelinkUi.Checking(current.item)
-        viewModelScope.launch {
-            when (val check = library.checkRelink(current.item, uri)) {
-                is RelinkCheck.Match -> applyRelink(current.item, check.candidate, check)
-                is RelinkCheck.Mismatch -> _relink.value = RelinkUi.ConfirmMismatch(current.item, check)
-                is RelinkCheck.Unusable -> _relink.value = RelinkUi.Failed("The chosen file cannot be used: ${check.reason}")
-            }
-        }
-    }
-
-    fun confirmMismatch() {
-        val ui = _relink.value as? RelinkUi.ConfirmMismatch ?: return
-        viewModelScope.launch { applyRelink(ui.item, ui.check.candidate, ui.check) }
-    }
-
-    fun dismissRelink() { _relink.value = null }
-
-    private suspend fun applyRelink(item: MediaItem, uri: Uri, check: RelinkCheck) {
-        val s = session.value ?: return
-        val probe = when (check) {
-            is RelinkCheck.Match -> check.probe
-            is RelinkCheck.Mismatch -> check.probe
-            is RelinkCheck.Unusable -> return
-        }
-        library.applyRelink(s, item, uri, probe).fold(
-            onSuccess = { changes ->
-                missing.update { it - item.id }
-                thumbVersion.update { it + 1 }
-                _relink.value = null
-                val base = if (check is RelinkCheck.Match) "\"${item.displayName}\" relinked: the file matches." else "\"${item.displayName}\" relinked to a different file."
-                _message.value = base + RelinkMessages.describe(changes, s.frameMath)
-            },
-            onFailure = { _relink.value = RelinkUi.Failed(it.message ?: "Relink failed") },
-        )
-    }
+    fun startRelink(item: MediaItem) = relinkFlow.start(item)
 
     fun thumbnailFile(item: MediaItem): File? = state.value.projectId?.let { repository.thumbnailFile(it, item.id) }
 
     private companion object {
         const val TAG = "MediaVM"
     }
-}
-
-sealed interface RelinkUi {
-    val item: MediaItem?
-    data class Picking(override val item: MediaItem) : RelinkUi
-    data class Checking(override val item: MediaItem) : RelinkUi
-    data class ConfirmMismatch(override val item: MediaItem, val check: RelinkCheck.Mismatch) : RelinkUi
-    data class Failed(val message: String) : RelinkUi { override val item: MediaItem? = null }
 }

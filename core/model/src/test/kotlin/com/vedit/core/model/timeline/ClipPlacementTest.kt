@@ -119,4 +119,21 @@ class ClipPlacementTest {
     @Test fun pasteWithEmptyClipboardIsRefused() {
         assertTrue(ClipPlacement.paste(Timeline(), fm25, emptyList(), 0).refusal().contains("Nothing has been copied"))
     }
+
+    @Test fun sequenceGoesOnTheMainTrackInOrderAsOneEdit() {
+        val r = ClipPlacement.addSequence(Timeline(), fm25, listOf(videoWithSound("v1", 4), photo("p1"), silentVideo("v2", 2)), 0).applied()
+        val t = r.timeline.valid()
+        assertEquals(listOf("Video 1", "Audio 1"), t.tracks.map { it.name })
+        assertEquals(listOf("v1", "p1", "v2"), t.clipsOn("Video 1").map { it.mediaId })
+        assertSpans(t, "Video 1", 0L to 100L, 100L to 225L, 225L to 275L)
+        assertSpans(t, "Audio 1", 0L to 100L)
+        assertEquals(t.clipsOn("Video 1")[0].linkId, t.clipsOn("Audio 1")[0].linkId)
+        assertEquals(4, r.selection!!.size)
+    }
+
+    @Test fun sequenceRefusesWhenAnItemCantBePlaced() {
+        val r = ClipPlacement.addSequence(Timeline(), fm25, listOf(photo("p1"), MediaSource("x", MediaType.VIDEO, null, false)), 0)
+        assertTrue(r.refusal().contains("no known duration"))
+        assertTrue(ClipPlacement.addSequence(Timeline(), fm25, emptyList(), 0) is EditResult.Rejected)
+    }
 }
