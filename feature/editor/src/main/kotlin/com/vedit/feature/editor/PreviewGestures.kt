@@ -54,9 +54,10 @@ const val SAFE_AREA_DESCRIPTION = "Safe area guides"
 
 /**
  * On-preview editing (VID-02, VID-03, TXT-01): tap a clip to select the topmost one under the finger,
- * text included, or empty canvas to deselect; drag, pinch and two-finger rotate a clip (pinch and turn
- * pivot about the fingers' midpoint) with snapping guides and a light vibration; or crop handles in the
- * Crop level. Each gesture shows live and commits as one undo step when the last finger lifts.
+ * text included, or empty canvas to deselect. With a clip selected, a drag, pinch or two-finger turn
+ * anywhere on the preview transforms it (pinch and turn pivot about the fingers' midpoint; M3 Part B2),
+ * with snapping guides and a light vibration; or crop handles in the Crop level. Each gesture shows live
+ * and commits as one undo step when the last finger lifts.
  * Safe-area guides (PRV-06) are drawn when switched on. [rect] is where the canvas sits in this box.
  */
 @Composable
@@ -108,27 +109,49 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
                 return@awaitEachGesture
             }
             val (t, v) = state
-            // The selected clip keeps a finger-sized margin; otherwise the topmost clip under the finger.
-            val targetId = selectedId?.takeIf { selectedGeometry?.contains(p, slopPx / k) == true }
-                ?: PreviewHitTest.topmost(vm.layers.at(t, v.playheadUs, canvas), p)
+            val hit = PreviewHitTest.topmost(vm.layers.at(t, v.playheadUs, canvas), p)
+            // Gestures anywhere (M3 Part B2): with a picture or text clip selected and on screen, a drag,
+            // pinch or turn anywhere on the preview transforms it; only a tap picks another clip or none.
+            // With nothing selected, a drag on a clip selects and moves it.
+            val selectedMovable = selectedId != null && selectedGeometry != null && v.selection.size == 1 &&
+                t.clip(selectedId)?.kind != ClipKind.SUBTITLE
+            val targetId = if (selectedMovable) selectedId else hit
+            down.consume()
+            // Wait until the finger moves past the touch slop or a second finger lands; until then it may be a tap.
+            var pending = Offset.Zero
+            var decided = false
+            while (!decided) {
+                val event = awaitPointerEvent()
+                if (event.changes.none { it.pressed }) {
+                    // A tap: select what is under the finger, or deselect on empty canvas.
+                    when {
+                        hit == null -> if (v.selection.isNotEmpty() || v.selectedMarkerId != null) vm.actions.clearSelection()
+                        hit != selectedId || v.selection.size != 1 -> vm.actions.select(hit)
+                    }
+                    return@awaitEachGesture
+                }
+                pending += event.calculatePan()
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                decided = event.changes.count { it.pressed } > 1 || pending.getDistance() > viewConfiguration.touchSlop
+            }
             if (targetId == null) {
-                val up = waitForUpOrCancellation()
-                val tap = up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop
-                if (tap && (v.selection.isNotEmpty() || v.selectedMarkerId != null)) vm.actions.clearSelection()
+                // A drag on empty canvas with nothing selected does nothing.
+                do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
                 return@awaitEachGesture
             }
-            down.consume()
-            if (targetId != selectedId || v.selection.size != 1) vm.actions.select(targetId)
+            if (!selectedMovable) vm.actions.select(targetId)
             val target = t.clip(targetId) ?: return@awaitEachGesture
             val place = vm.layers.geometryOf(t, target, canvas)
             if (target.kind == ClipKind.SUBTITLE || place == null) {
-                // Cues sit at their track's height (Style › Position); a tap selects them.
-                waitForUpOrCancellation()
+                // Cues sit at their track's height (Style › Position); they are only selected.
+                do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
                 return@awaitEachGesture
             }
             val startLook = vm.layers.lookOf(t, target)
-            var raw = startLook
+            // The movement made while deciding counts too, so the clip doesn't lag behind the finger.
+            var raw = PivotGesture.apply(startLook, canvas.width, canvas.height, p, Pt(pending.x / k, pending.y / k), 1.0, 0.0).clamped()
             var wasSnapped = Snapping2D.snap(startLook, place, canvas.width, canvas.height, snapPx / k).let { it.guides.isNotEmpty() || it.rotationSnapped }
+            vm.visual.preview(targetId, Snapping2D.snap(raw, place, canvas.width, canvas.height, snapPx / k).visual)
             do {
                 val event = awaitPointerEvent()
                 if (event.changes.none { it.pressed }) break
@@ -136,7 +159,7 @@ internal fun PreviewGestureLayer(vm: EditorViewModel, canvas: Resolution, rect: 
                 val twoFingers = event.calculateCentroidSize() > 0f
                 val zoom = if (twoFingers) event.calculateZoom() else 1f
                 val turn = if (twoFingers) event.calculateRotation() else 0f
-                // Zoom and turn about where the fingers were, then follow their midpoint.
+                // Zoom and turn about where the fingers were (anywhere on the preview), then follow their midpoint.
                 val pivot = toCanvas(event.calculateCentroid(useCurrent = false))
                 raw = PivotGesture.apply(raw, canvas.width, canvas.height, pivot, Pt(pan.x / k, pan.y / k), zoom.toDouble(), turn.toDouble()).clamped()
                 val snapped = Snapping2D.snap(raw, place, canvas.width, canvas.height, snapPx / k)

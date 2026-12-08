@@ -2,6 +2,7 @@ package com.vedit.engine.render.text
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -12,6 +13,7 @@ import android.util.LruCache
 import com.vedit.core.model.text.TextAlign
 import com.vedit.core.model.text.TextStyle
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.log2
 import kotlin.math.max
@@ -41,7 +43,11 @@ class TextBlock internal constructor(
     /** Character offset where each line ends (exclusive), for checking line breaks. */
     val lineEnds: List<Int> get() = (0 until layout.lineCount).map { layout.getLineEnd(it) }
 
-    /** Draws the block at [scale] pixels per reference unit into a new premultiplied ARGB bitmap. */
+    /**
+     * Draws the block at [scale] pixels per reference unit into a new premultiplied ARGB bitmap, bottom to
+     * top: box, glow, shadow, outline, letters. Every length is in reference units, so the picture is the
+     * same at any scale (TXT-12).
+     */
     internal fun draw(scale: Float): Bitmap {
         val w = max(1, ceil(width * scale).toInt())
         val h = max(1, ceil(height * scale).toInt())
@@ -58,15 +64,33 @@ class TextBlock internal constructor(
         }
         c.translate(pad, pad)
         val stroke = (s.strokeWidth * size).toFloat()
+        paint.isUnderlineText = s.underline
+        if (s.glow && s.glowSize > 0 && s.glowIntensity > 0) {
+            // A blurred, coloured copy of the outlined letters behind everything else (M3 Part B2). The blur
+            // radius is in reference units and follows the canvas scale, as every other length here.
+            val radius = (s.glowSize * size).toFloat()
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = stroke + radius * GLOW_SPREAD
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = withAlpha(s.glowColor, s.glowIntensity)
+            paint.maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+            layout.draw(c)
+            paint.maskFilter = null
+        }
         if (s.shadow) {
-            // The shadow is cast by the outlined shape, under everything else.
+            // The shadow: the outlined shape, blurred, moved by the distance at the angle, in the shadow's
+            // colour and opacity. Drawn on its own (not as a shadow layer of the letters), so see-through
+            // letters (text opacity) don't sit on a solid copy of themselves.
+            c.save()
+            c.translate(s.shadowDx().toFloat(), s.shadowDy().toFloat())
             paint.style = if (stroke > 0) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL
             paint.strokeWidth = stroke
-            paint.color = (if (stroke > 0) s.strokeColor else s.color).toInt()
-            val off = (s.shadowOffset * size).toFloat()
-            paint.setShadowLayer(max(0.01f, (s.shadowBlur * size).toFloat()), off, off, s.shadowColor.toInt())
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = withAlpha(s.shadowColor, s.shadowOpacity)
+            paint.maskFilter = BlurMaskFilter(max(MIN_BLUR, (s.shadowBlur * size).toFloat()), BlurMaskFilter.Blur.NORMAL)
             layout.draw(c)
-            paint.clearShadowLayer()
+            paint.maskFilter = null
+            c.restore()
         }
         if (stroke > 0) {
             paint.style = Paint.Style.STROKE
@@ -76,9 +100,16 @@ class TextBlock internal constructor(
             layout.draw(c)
         }
         paint.style = Paint.Style.FILL
-        paint.color = s.color.toInt()
+        paint.color = withAlpha(s.color, s.textOpacity)
         layout.draw(c)
         return bmp
+    }
+
+    internal companion object {
+        /** How far the glow spreads before it is blurred, as a share of its radius. */
+        const val GLOW_SPREAD = 0.5f
+        /** BlurMaskFilter needs a radius above 0. */
+        const val MIN_BLUR = 0.01f
     }
 
     private fun withAlpha(argb: Long, opacity: Double): Int {
@@ -113,8 +144,9 @@ class TextRenderer(val fonts: FontRegistry) {
             isFakeBoldText = font.syntheticBold
             textSkewX = if (s.italic) -0.22f else 0f
             hinting = Paint.HINTING_OFF
+            isUnderlineText = s.underline
         }
-        val text = spec.text
+        val text = s.textCase.apply(spec.text)
         val desired = ceil(StaticLayout.getDesiredWidth(text, paint)).toInt()
         val width = max(1, min(desired, spec.wrapWidth))
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
@@ -125,10 +157,12 @@ class TextRenderer(val fonts: FontRegistry) {
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .build()
         val size = s.size.toFloat()
-        val pad = if (s.box) (TextStyle.BOX_PADDING * size).toFloat() else 0f
+        val pad = if (s.box) (s.boxPadding * size).toFloat() else 0f
         val stroke = (s.strokeWidth * size).toFloat() / 2
-        val shadow = if (s.shadow) ((s.shadowBlur + s.shadowOffset) * size).toFloat() else 0f
-        val margin = ceil(stroke + shadow).toFloat() + 2f
+        val shadow = if (s.shadow) (s.shadowBlur * size + max(abs(s.shadowDx()), abs(s.shadowDy()))).toFloat() else 0f
+        // The glow: its blur radius plus the spread before blurring.
+        val glow = if (s.glow && s.glowSize > 0 && s.glowIntensity > 0) (s.glowSize * size * (1 + TextBlock.GLOW_SPREAD)).toFloat() else 0f
+        val margin = ceil(stroke + max(shadow, glow)).toFloat() + 2f
         val block = TextBlock(layout, paint, spec, layout.width + 2 * pad + 2 * margin, layout.height + 2 * pad + 2 * margin, margin, pad)
         layoutsMade++
         blocks.put(spec, block)

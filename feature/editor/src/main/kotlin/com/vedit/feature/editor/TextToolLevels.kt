@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.FormatAlignCenter
 import androidx.compose.material.icons.outlined.FormatAlignLeft
@@ -85,6 +86,7 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
     if (clip.kind == ClipKind.TEXT) {
         Tool(Icons.Outlined.AutoAwesome, "Presets") { open(ClipLevel.PRESETS) }
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
     } else {

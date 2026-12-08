@@ -1,8 +1,12 @@
 package com.vedit.feature.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -78,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -99,9 +104,12 @@ val TOOL_BUTTON_WIDTH: Dp = 64.dp
 private val TOOL_LABEL_SIZE = 12.sp
 private val TOOL_LABEL_LINE = 14.sp
 private val TOOL_ICON = 24.dp
+/** Space above every icon: icons sit on one line across the bar, whatever their label (owner request, Part B2). */
+private val TOOL_ICON_TOP = 6.dp
 const val BOTTOM_TOOLBAR_TAG = "bottom-toolbar"
 const val TOOLBAR_BACK = "Back"
 const val TOOL_LABEL_TAG = "tool-label"
+const val TOOL_ICON_TAG = "tool-icon"
 
 /** The bar's levels (UI-05). A group button opens its level in place; the back arrow returns to MAIN. */
 enum class ToolLevel { MAIN, ADD_TRACK, ASPECT, PLAYHEAD, MARKERS, IN_OUT, EDIT_OPTIONS, SUBTITLES }
@@ -166,7 +174,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
             ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
         }
         if (back != null) {
-            IconButton(onClick = back, modifier = Modifier.width(52.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = TOOLBAR_BACK) }
+            BackArrow(back)
             VerticalDivider(Modifier.fillMaxHeight(0.6f))
         }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -276,7 +284,7 @@ private fun aspectIcon(a: AspectRatio?): ImageVector = when (a) {
 fun toolbarHeight(): Dp {
     val density = LocalDensity.current
     // Two lines, each converted on its own: large font sizes scale non-linearly (Android 14+).
-    val content = TOOL_ICON + with(density) { TOOL_LABEL_LINE.toDp() } * 2 + 8.dp
+    val content = TOOL_ICON_TOP + TOOL_ICON + 2.dp + with(density) { TOOL_LABEL_LINE.toDp() } * 2 + 6.dp
     return maxOf(BOTTOM_TOOLBAR_HEIGHT, content)
 }
 
@@ -307,8 +315,20 @@ internal fun Tool(icon: ImageVector, label: String, selected: Boolean = false, o
         onClick = onClick,
         modifier = Modifier.width(toolWidth(label)).height(toolbarHeight()).then(highlight)
             .semantics { if (selected) stateDescription = "selected" },
-        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(2.dp),
+        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 2.dp),
     ) { ToolFace(icon, label) }
+}
+
+/** The back arrow fixed at the bar's left, its icon on the same line as the tools' icons. */
+@Composable
+internal fun BackArrow(onClick: () -> Unit) {
+    Box(
+        Modifier.width(52.dp).fillMaxHeight().clickable(onClickLabel = TOOLBAR_BACK, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = TOOLBAR_BACK },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, Modifier.padding(top = TOOL_ICON_TOP).testTag(TOOL_ICON_TAG).size(TOOL_ICON), tint = MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 /** A mode switch: the label stays, and the icon and "On"/"Off" show the state. */
@@ -318,9 +338,9 @@ internal fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () 
         onClick = onToggle,
         modifier = Modifier.width(toolWidth(label)).height(toolbarHeight())
             .semantics { role = Role.Switch; stateDescription = if (on) "on" else "off" },
-        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(2.dp),
+        shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 2.dp),
     ) {
-        Box {
+        Box(Modifier.fillMaxHeight()) {
             ToolFace(icon, label, tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(if (on) "On" else "Off", Modifier.align(Alignment.TopEnd), fontSize = 8.sp,
                 color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -328,10 +348,16 @@ internal fun Toggle(icon: ImageVector, label: String, on: Boolean, onToggle: () 
     }
 }
 
+/**
+ * Icon and label, top-aligned in the full height of the bar: every icon sits [TOOL_ICON_TOP] below the
+ * bar's top, so icons form one level line, and the label hangs below its icon on one or two lines
+ * without moving it (owner request, Part B2; `ToolbarAlignmentTest`).
+ */
 @Composable
-private fun ToolFace(icon: ImageVector, label: String, tint: Color = Color.Unspecified) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, contentDescription = null, Modifier.size(TOOL_ICON), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
+internal fun ToolFace(icon: ImageVector, label: String, tint: Color = Color.Unspecified) {
+    Column(Modifier.fillMaxHeight().padding(top = TOOL_ICON_TOP), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
+        Icon(icon, contentDescription = null, Modifier.testTag(TOOL_ICON_TAG).size(TOOL_ICON), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint)
+        Spacer(Modifier.height(2.dp))
         // Wraps at spaces onto a second centred line; never ellipsized (EditorLayoutTest checks every level).
         Text(
             label, Modifier.testTag(TOOL_LABEL_TAG), fontSize = TOOL_LABEL_SIZE, lineHeight = TOOL_LABEL_LINE, maxLines = 2,
