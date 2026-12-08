@@ -51,39 +51,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-/** A message shown over the timeline: a refusal or failure ([error]), or a confirmation. */
-data class EditorMessage(val text: String, val error: Boolean)
-
-sealed interface EditorLoad {
-    data object Loading : EditorLoad
-    data object NoProject : EditorLoad
-    data class Failed(val message: String) : EditorLoad
-    data class Ready(val session: ProjectSession) : EditorLoad
-}
-
-/** Where the owner is looking and what is selected. Not part of the project file. */
-data class EditorView(
-    val playheadUs: Long = 0,
-    val dpPerSecond: Double = Zoom.DEFAULT_DP_PER_SECOND,
-    /** Explicitly selected clips; linked clips follow them in every edit (TL-25). */
-    val selection: Set<String> = emptySet(),
-    val selectedMarkerId: String? = null,
-    val snapping: Boolean = true,
-    val ripple: Boolean = false,
-    /** Playback starts again from the in point (or the start) when it reaches the end (PRV-04). */
-    val loop: Boolean = false,
-    /** The bottom toolbar's level when nothing is selected (UI-05). */
-    val toolLevel: ToolLevel = ToolLevel.MAIN,
-    /** The last playhead move was a frame step, so the time display shows frames. */
-    val stepping: Boolean = false,
-    /** The open sub-level of the clip tools (Transform, Crop…), or null for the clip tools themselves. */
-    val clipLevel: ClipLevel? = null,
-    /** The crop shape chosen in the Crop level (Free or a ratio); drags keep it (VID-03). */
-    val cropAspect: CropAspect = CropAspect.FREE,
-    /** Safe-area guides over the preview (PRV-06). */
-    val safeArea: Boolean = false,
-)
-
 /**
  * The editor (UI-05). Opens the requested project, or the last one (UI-06), and turns the owner's
  * actions into the model's pure timeline edits through [ProjectSession.edit], which records undo and
