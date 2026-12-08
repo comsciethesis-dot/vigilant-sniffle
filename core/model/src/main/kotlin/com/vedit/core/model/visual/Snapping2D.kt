@@ -14,6 +14,9 @@ data class SnapResult(val visual: ClipVisual, val guides: List<Guide>, val rotat
  * multiples of 90°. Distances are in canvas pixels, so the caller converts the finger threshold.
  */
 object Snapping2D {
+    /** Rotation catches a multiple of 90° within this many degrees (M3 Part C2: about 3°). */
+    const val ROTATION_SNAP_DEG = 3.0
+
     fun snap(
         v: ClipVisual,
         pictureWidth: Int,
@@ -21,7 +24,7 @@ object Snapping2D {
         canvasWidth: Int,
         canvasHeight: Int,
         thresholdPx: Double,
-        rotationThresholdDeg: Double = 4.0,
+        rotationThresholdDeg: Double = ROTATION_SNAP_DEG,
     ): SnapResult = snap(v, { VisualGeometry.layer(pictureWidth, pictureHeight, canvasWidth, canvasHeight, it) }, canvasWidth, canvasHeight, thresholdPx, rotationThresholdDeg)
 
     /** The same for any clip shape: [geometryOf] places the clip for a look (a picture, or a text box). */
@@ -31,13 +34,14 @@ object Snapping2D {
         canvasWidth: Int,
         canvasHeight: Int,
         thresholdPx: Double,
-        rotationThresholdDeg: Double = 4.0,
+        rotationThresholdDeg: Double = ROTATION_SNAP_DEG,
     ): SnapResult {
         var out = v
         var rotationSnapped = false
+        // The multiple of 90 nearest to the current, unbounded angle (450 snaps to 450, never back to 0).
         val nearest = Math.round(v.rotation / 90.0) * 90.0
         if (abs(v.rotation - nearest) <= rotationThresholdDeg && v.rotation != nearest) {
-            out = out.copy(rotation = ClipVisual.normalizedRotation(nearest))
+            out = out.copy(rotation = nearest)
             rotationSnapped = true
         } else if (v.rotation == nearest) {
             rotationSnapped = true

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
@@ -39,6 +40,7 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
     Tool(Icons.Outlined.AutoAwesome, "Presets") { t.openSheet(TextTab.PRESETS) }
     if (clip.kind == ClipKind.TEXT) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }

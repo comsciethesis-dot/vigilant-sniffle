@@ -151,8 +151,13 @@ fun Modifier.timelineGestures(env: () -> GestureEnv, input: TimelineInput, scope
                         val (endPlayhead, velocity) = scrollDrag(down, e, input)
                         if (abs(velocity) > MIN_FLING_PX_PER_S) {
                             fling = scope.launch {
-                                AnimationState(0f, velocity).animateDecay(decay) { input.scrub(endPlayhead - e.axis.durationOf(value)) }
-                                input.settle()
+                                // Settled even when a touch stops the fling (M3 Part C2): the cancelled fling used to leave
+                                // the playhead between frame starts, so edits went into a keyframe a frame early.
+                                try {
+                                    AnimationState(0f, velocity).animateDecay(decay) { input.scrub(endPlayhead - e.axis.durationOf(value)) }
+                                } finally {
+                                    input.settle()
+                                }
                             }
                         } else {
                             input.settle()

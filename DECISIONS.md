@@ -283,3 +283,15 @@ The text clip's separate Font button is removed (owner request). Style opens the
 
 ### 2026-12-08 — Version code 10
 `versionCode 10`, `versionName 0.3.0-m3c`, same signing key. Manifest schema v6 (keyframes, scale X/Y; migration from v5 with fixture).
+
+### 2026-12-08 — Unbounded rotation (M3 Part C2)
+Owner request, CapCut-style: `ClipVisual.rotation` and keyframe rotations are stored in degrees without wrapping (450 is a turn and 90°; -720 two turns back). `clamped()` no longer folds rotation into (-180, 180]; it only replaces a non-finite value with 0 and keeps values within ±3,600,000° so typed nonsense can't reach the manifest. Interpolation moves the raw values, so 0 → 1080 spins three times; the old "shorter way round" rule is gone. Rotate adds 90 (four taps from 0 give 360). Gesture snapping catches the multiple of 90 nearest the current angle within 3°. No schema change and no migration: values saved before keep exactly what they hold. Consequence: an animation saved with 0.3.0-m3c between keyframes on either side of ±180° (for example 170° and -170°) now turns the long way (340°) instead of 20°, because the stored values say so; such projects are at most a day old.
+
+### 2026-12-08 — Cause of the lost rotation, and the half-frame rule (M3 Part C2)
+A touch on the timeline stops a fling by cancelling its coroutine, which skipped the `settle()` that puts the playhead on a frame start. The playhead could then rest a few milliseconds before a keyframe: the diamond (checking the frame under the playhead) showed empty, and a twist or Rotate added a new keyframe on the previous frame, while the look at the playhead was interpolated almost entirely from the old keyframe, so the angle seemed to snap back to 0, the Rotate field read 0.0, and playback showed the turn for one frame only. Fixes: the fling settles in a `finally`, and every edit, the diamond and the editor's displayed values use the keyframe within half a frame of the playhead (`KeyframeEdits.keyframeNear`, `lookAt`); a new keyframe goes on the nearest frame (`offsetNear`), so it is always within half a frame of the playhead.
+
+### 2026-12-08 — Transform sub-toolbar and Advanced panel (M3 Part C2)
+Owner's CapCut screenshots: Transform is Rotate, Mirror and Advanced. Advanced opens in place of the bottom toolbar (like the curve editor), not as a sheet, so the timeline and the control row with the keyframe diamond stay visible. Rulers: Position ±200% of the canvas (the clip's limit), 8 dp per 1%; Zoom 5–2000%, 6 dp per 1%; Rotate unbounded, 5 dp per degree with large ticks every 15°. Values move in tenths. Y counts upwards on the ruler, as on CapCut, while the manifest's y grows downwards. Mirror is the existing horizontal flip (not animated). The Scale X/Y fields moved to a new **Stretch** clip tool; flip vertical stays under Flip.
+
+### 2026-12-08 — Version code 11
+0.3.0-m3c2, same key.

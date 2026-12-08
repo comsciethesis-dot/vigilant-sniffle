@@ -121,16 +121,18 @@ If a file used in the project is renamed, moved or deleted (or its access is los
 **Tap** a clip on the preview to select it: the topmost one under your finger, text included. Tap empty canvas to deselect. With one video, photo or text clip selected and the playhead on it, the preview shows its box.
 
 - With a clip selected, gestures work **anywhere on the preview**, not only on the clip: **drag** with one finger to move it; **pinch** to scale; **twist** with two fingers to rotate. Pinch and twist pivot around the point between your fingers. A tap without moving selects what is under your finger instead.
-- Pink guide lines appear and the phone ticks when the clip's centre or edges reach the canvas edges or centre lines, or the rotation reaches 0°, 90°, 180° or 270°.
+- Pink guide lines appear and the phone ticks when the clip's centre or edges reach the canvas edges or centre lines. Rotation catches the nearest multiple of 90° (within about 3°) with a tick; it never jumps back to 0.
+- Rotation is unbounded, as in CapCut: twisting past 360° keeps counting (450°, 720°, 1080°, and negative the other way). While you twist, the angle shows at the top of the preview (for example "450.0°"); it goes away when you lift your fingers.
 - Each gesture is one undo step.
 
 ### Clip tools
 
-Select a video or photo clip. Each of these opens its own row in the toolbar. **←** returns to the clip tools, and **←** there deselects.
+Select a video or photo clip (Transform, Stretch, Layer, Opacity and Blend also work on text clips). Each of these opens its own row in the toolbar. **←** returns to the clip tools, and **←** there deselects.
 
 | Tool | Row |
 |---|---|
-| **Transform** | X %, Y %, Scale %, Rotate ° fields (type, then Done), **Rotate 90°**, **Reset** |
+| **Transform** | **Rotate** adds 90° per tap (four taps make 360°, "1x 0°", not 0). **Mirror** flips the clip left-right; tap again to flip back. **Advanced** opens the Advanced panel (below) |
+| **Stretch** | **Scale X %** and **Scale Y %** fields (type, then Done): stretch the width or height on top of the zoom; **Reset stretch** |
 | **Crop** | Shows the whole picture with a crop frame: drag a corner or the middle. **Free**, **9:16**, **16:9**, **1:1**, **4:5** keep their shape while you drag. **Auto-crop** finds black bars in the clip and crops them. **Reset crop** |
 | **Flip** | **Horizontal**, **Vertical** |
 | **Opacity** | Slider, 0–100% |
@@ -140,6 +142,20 @@ Select a video or photo clip. Each of these opens its own row in the toolbar. **
 | **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
 | **Replace** | Opens the photo picker; the new video or photo takes the clip's place, length, speed and look |
 | **Layer** (also for text) | **Bring forward**, **Send backward** (one layer), **Bring to front**, **Send to back**. The clip moves to the track above or below, or onto a new track when that one is busy; clips never overlap |
+
+### Transform › Advanced (Milestone 3 Part C2)
+
+**Advanced** opens a panel in place of the toolbar, with three tabs. Each tab has a tick ruler: drag it left or right and the ticks slide under the fixed teal line; the preview follows live, and you feel a light tick at each large mark and at the default. The value is on the right; tap it to type an exact number.
+
+| Tab | Ruler |
+|---|---|
+| **Position** | **X axis** and **Y axis**, in percent of the canvas from its centre; 0 is centred. Y counts upwards |
+| **Zoom** | Percent; 100% is the original size (5–2000%) |
+| **Rotate** | Degrees, unbounded. The value shows full turns and the angle left over: "63°", "1x 0°" at 360°, "6x 63°" at 2223°, "-1x 90°" at -450°. Type a plain number (2223) or the same form (6x 63) |
+
+Under the rulers: **Reset** puts the current tab back to its defaults, **Advanced** is the title, and **✓** closes the panel keeping the changes (the system back gesture does the same). Each ruler drag, typed value and Reset is one undo step. The keyframe diamond stays in the control row above the panel.
+
+Where the old Transform row's controls went: X, Y, Scale and Rotate fields → the Advanced rulers (tap a value to type it); Rotate 90° → **Rotate**; Scale X/Y → **Stretch**; Reset → **Reset** on each Advanced tab and **Reset stretch**. Flip vertical stays under **Flip**, opacity under **Opacity**, crop under **Crop**.
 
 **Edit options › Safe area** shows action-safe (93%) and title-safe (90%) frames and a centre cross over the canvas. Guides are never exported.
 
@@ -181,10 +197,11 @@ Text is drawn by the same renderer for the preview and the export, at the export
 
 ## Keyframes (Milestone 3 Part C)
 
-Videos, photos and text can be animated: position, scale (and the X/Y stretch in Transform), rotation, opacity and crop.
+Videos, photos and text can be animated: position, scale (and the X/Y stretch in Stretch), rotation, opacity and crop.
 
-- Select a clip. The **diamond** in the control row adds a keyframe of the clip's current look at the playhead. On a keyframe the diamond is filled; tap it to remove that keyframe.
-- Once a clip has keyframes, any change to it at the playhead (drag, pinch or twist on the preview, sliders, number fields, crop) adds or updates a keyframe there. With the playhead off the clip, a change is refused with a message.
+- Select a clip. The **diamond** in the control row adds a keyframe of the clip's current look at the playhead. The diamond is filled whenever the playhead is within half a frame of a keyframe (the clip's first and last frames included); tap it to remove that keyframe.
+- Once a clip has keyframes, any change to it at the playhead (drag, pinch or twist on the preview, Rotate, the Advanced rulers and typed values, Reset, Stretch, the opacity slider, crop) goes into the keyframe within half a frame of the playhead, or adds one on the nearest frame. With the playhead off the clip, a change is refused with a message.
+- Rotation animates by its raw values: keyframes at 0° and 1080° make three full turns.
 - On the timeline, an animated clip shows small diamonds along its lower edge. With the clip selected:
   - tap a diamond to jump the playhead to it; the toolbar then shows **Linear**, **Ease in**, **Ease out**, **Ease in-out**, **Custom curve**, **Delete keyframe** and the copy tools; the easing applies from that keyframe to the next;
   - drag a diamond to move it along the clip; it snaps to frames.

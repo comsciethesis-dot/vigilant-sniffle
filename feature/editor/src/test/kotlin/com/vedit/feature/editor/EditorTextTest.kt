@@ -202,11 +202,11 @@ class EditorTextTest {
         }
         val video = timeline.allClips().map { it.second }.first { it.kind == ClipKind.VIDEO }
         vm.actions.select(video.id); check("video clip")
-        for (level in listOf("Transform", "Crop", "Flip", "Opacity", "Canvas", "Speed", "Blend")) { tool(level); check(level); back() }
+        for (level in listOf("Transform", "Stretch", "Crop", "Flip", "Opacity", "Canvas", "Speed", "Blend")) { tool(level); check(level); back() }
         vm.actions.clearSelection(); compose.waitForIdle()
         vm.setPlayhead(2_000_000); compose.waitForIdle()
         tool("Text"); done(); check("text clip")
-        for (level in listOf("Layer", "Transform")) { tool(level); check(level); back() }
+        for (level in listOf("Layer", "Transform", "Stretch")) { tool(level); check(level); back() }
         assertTrue("checked: $checked", checked.containsAll(listOf("Aspect ratio", "Edit options", "Forward one frame", "Duplicate", "Ripple delete", "Bring to front")))
     }
 

@@ -157,7 +157,7 @@ class EditorVisualTest {
     @Test fun everyClipSubLevelOpensWithABackArrow() {
         selectVideo()
         val levels = mapOf(
-            "Transform" to "Rotate 90°", "Crop" to "Auto-crop", "Flip" to "Horizontal", "Opacity" to null,
+            "Transform" to "Advanced", "Stretch" to "Reset stretch", "Crop" to "Auto-crop", "Flip" to "Horizontal", "Opacity" to null,
             "Canvas" to "Blur", "Speed" to "Keep pitch", "Blend" to "Multiply",
         )
         for ((name, inside) in levels) {
@@ -175,7 +175,7 @@ class EditorVisualTest {
 
     @Test fun subLevelButtonsChangeTheLook() {
         selectVideo()
-        tool("Transform"); tool("Rotate 90°")
+        tool("Transform"); tool("Rotate")
         assertEquals(90.0, look.rotation, 1e-9)
         back(); tool("Flip"); tool("Horizontal")
         assertTrue(look.flipH)

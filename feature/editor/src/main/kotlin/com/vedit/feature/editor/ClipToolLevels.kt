@@ -34,7 +34,9 @@ import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
@@ -86,6 +88,7 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     fun open(level: ClipLevel) = v.open(level)
     if (visual != null) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.Crop, "Crop") { open(ClipLevel.CROP) }
         Tool(Icons.Outlined.Flip, "Flip") { open(ClipLevel.FLIP) }
         Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
@@ -106,17 +109,18 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
     val v = vm.visual
     val clip = v.selectedVisual()
     when (level) {
+        // M3 Part C2: Rotate, Mirror and Advanced, CapCut-style; X, Y, Scale and Rotate are on Advanced's rulers.
         ClipLevel.TRANSFORM -> if (clip != null) {
+            Tool(Icons.Outlined.Rotate90DegreesCw, "Rotate", onClick = v::rotate90)
+            Tool(Icons.Outlined.Flip, "Mirror", selected = clip.visual.flipH, onClick = v::mirror)
+            Tool(Icons.Outlined.Tune, "Advanced", onClick = v::openAdvanced)
+        }
+        // Stretch of the width and height on top of Scale (KF-03), animatable; moved here from Transform.
+        ClipLevel.STRETCH -> if (clip != null) {
             val look = v.lookOf(clip.id) ?: clip.visual
-            NumberField("X %", look.x * 100) { v.setTransform(x = it / 100) }
-            NumberField("Y %", look.y * 100) { v.setTransform(y = it / 100) }
-            NumberField("Scale %", look.scale * 100) { v.setTransform(scale = it / 100) }
-            // Stretch of the width and height on top of Scale (KF-03), animatable like the rest.
             NumberField("Scale X %", look.scaleX * 100) { v.setTransform(scaleX = it / 100) }
             NumberField("Scale Y %", look.scaleY * 100) { v.setTransform(scaleY = it / 100) }
-            NumberField("Rotate °", look.rotation) { v.setTransform(rotation = it) }
-            Tool(Icons.Outlined.Rotate90DegreesCw, "Rotate 90°", onClick = v::rotate90)
-            Tool(Icons.Outlined.RestartAlt, "Reset", onClick = v::resetTransform)
+            Tool(Icons.Outlined.RestartAlt, "Reset stretch") { v.setTransform(scaleX = 1.0, scaleY = 1.0) }
         }
         ClipLevel.CROP -> if (clip != null) {
             for (aspect in CropAspect.entries) {

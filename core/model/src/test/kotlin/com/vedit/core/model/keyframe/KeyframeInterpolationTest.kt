@@ -88,11 +88,18 @@ class KeyframeInterpolationTest {
         }
     }
 
-    @Test fun rotationTakesTheShorterWayRound() {
-        val k = listOf(Keyframe(0, KeyValues(rotation = 170.0)), Keyframe(1000, KeyValues(rotation = -170.0)))
-        assertEquals(180.0, Keyframes.valuesAt(k, 500)!!.rotation, 1e-9)
-        assertEquals(175.0, Keyframes.valuesAt(k, 250)!!.rotation, 1e-9)
-        assertEquals(-175.0, Keyframes.valuesAt(k, 750)!!.rotation, 1e-9)
+    /** M3 Part C2: rotation interpolates its raw, unbounded values, so 0 → 1080 is three full spins (CapCut). */
+    @Test fun rotationFrom0To1080SpinsThreeTimes() {
+        val k = listOf(Keyframe(0, KeyValues(rotation = 0.0)), Keyframe(1000, KeyValues(rotation = 1080.0)))
+        assertEquals(540.0, Keyframes.valuesAt(k, 500)!!.rotation, 1e-9)
+        assertEquals(270.0, Keyframes.valuesAt(k, 250)!!.rotation, 1e-9)
+        assertEquals(1080.0, Keyframes.valuesAt(k, 1000)!!.rotation, 1e-9)
+        // No shortcut across ±180 any more: 170 → -170 turns back 340°, as the values say.
+        val back = listOf(Keyframe(0, KeyValues(rotation = 170.0)), Keyframe(1000, KeyValues(rotation = -170.0)))
+        assertEquals(0.0, Keyframes.valuesAt(back, 500)!!.rotation, 1e-9)
+        // Negative turns too.
+        val neg = listOf(Keyframe(0, KeyValues(rotation = 0.0)), Keyframe(1000, KeyValues(rotation = -720.0)))
+        assertEquals(-180.0, Keyframes.valuesAt(neg, 250)!!.rotation, 1e-9)
     }
 
     @Test fun cuttingAMotionKeepsItExactlyInBothParts() {

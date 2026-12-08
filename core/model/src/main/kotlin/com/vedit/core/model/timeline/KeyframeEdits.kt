@@ -6,6 +6,7 @@ import com.vedit.core.model.keyframe.Easing
 import com.vedit.core.model.keyframe.KeyValues
 import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.visual.ClipVisual
+import kotlin.math.abs
 
 /**
  * Keyframe edits (KF-01..KF-08), CapCut-style. Keyframes belong to video, photo and text clips. Their times
@@ -30,26 +31,70 @@ object KeyframeEdits {
         return clip.keyframes.firstOrNull { it.offsetUs == offset }
     }
 
+    /**
+     * The keyframe of [clip] within half a frame of [atUs] (M3 Part C2), or null: the diamond button is filled
+     * there, removes it, and every change at the playhead goes into it. This includes keyframes on the clip's
+     * first and last frames, and a playhead that stopped between frame starts. The nearest one wins.
+     */
+    fun keyframeNear(fm: FrameMath, clip: Clip, atUs: Long): Keyframe? {
+        if (clip.keyframes.isEmpty()) return null
+        val half = halfFrame(fm, atUs)
+        val last = offsetOf(fm, clip, fm.frames(clip) - 1)
+        return clip.keyframes.filter { it.offsetUs in 0..last && abs(clip.startUs + it.offsetUs - atUs) <= half }
+            .minByOrNull { abs(clip.startUs + it.offsetUs - atUs) }
+    }
+
+    /**
+     * Where a new keyframe for the playhead [atUs] goes: the frame start nearest to it, kept inside the clip,
+     * so it is always within half a frame of the playhead ([keyframeNear] finds it there). Null when the
+     * playhead is more than half a frame outside the clip.
+     */
+    fun offsetNear(fm: FrameMath, clip: Clip, atUs: Long): Long? {
+        val half = halfFrame(fm, atUs)
+        if (atUs < clip.startUs - half || atUs >= clip.endUs) return null
+        val n = fm.frames(clip)
+        if (n <= 0) return null
+        return offsetOf(fm, clip, (fm.nearestFrame(atUs) - fm.startFrame(clip)).coerceIn(0, n - 1))
+    }
+
+    private fun halfFrame(fm: FrameMath, atUs: Long): Long {
+        val f = fm.nearestFrame(atUs)
+        return (fm.timeOf(f + 1) - fm.timeOf(f)) / 2
+    }
+
+    /**
+     * The clip's look as the editor edits it at [atUs]: the keyframe's own values when the playhead is on one
+     * ([keyframeNear]), so a change there keeps the other values exactly; otherwise the animation's look on
+     * the frame where a new keyframe would go ([offsetNear]).
+     */
+    fun lookAt(fm: FrameMath, clip: Clip, atUs: Long): ClipVisual {
+        if (clip.keyframes.isEmpty()) return clip.visual
+        keyframeNear(fm, clip, atUs)?.let { return it.values.applyTo(clip.visual) }
+        val offset = offsetNear(fm, clip, atUs) ?: return clip.visualAt(atUs)
+        return clip.visualAt(clip.startUs + offset)
+    }
+
     /** True for clips that can be animated: videos, photos and text clips (subtitle cues follow their track). */
     fun animatable(clip: Clip): Boolean = clip.kind.trackKind == TrackKind.VIDEO || clip.kind == ClipKind.TEXT
 
     /** The diamond button: adds a keyframe of the look at the playhead, or removes the one on that frame. */
     fun toggle(t: Timeline, fm: FrameMath, clipId: String, atUs: Long): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        return if (keyframeAt(fm, clip, atUs) != null) remove(t, fm, clipId, atUs) else add(t, fm, clipId, atUs)
+        return if (keyframeNear(fm, clip, atUs) != null) remove(t, fm, clipId, atUs) else add(t, fm, clipId, atUs)
     }
 
     /** Adds a keyframe holding the clip's look at the playhead (KF-06). */
     fun add(t: Timeline, fm: FrameMath, clipId: String, atUs: Long): EditResult = withClip(t, clipId) { clip ->
-        val offset = offsetAt(fm, clip, atUs) ?: return rejected(OUTSIDE)
-        if (clip.keyframes.any { it.offsetUs == offset }) return rejected("There is already a keyframe on this frame.")
-        val kf = Keyframe(offset, clip.valuesAt(atUs))
+        val offset = offsetNear(fm, clip, atUs) ?: return rejected(OUTSIDE)
+        if (clip.keyframes.any { it.offsetUs == offset } || keyframeNear(fm, clip, atUs) != null) return rejected("There is already a keyframe on this frame.")
+        // The look the clip has on that frame, which is what the preview shows with the playhead there.
+        val kf = Keyframe(offset, clip.valuesAt(clip.startUs + offset))
         clip.copy(keyframes = (clip.keyframes + kf).sortedBy { it.offsetUs })
     }
 
     /** Removes the keyframe on the frame under [atUs]. The clip keeps the look the animation had there. */
     fun remove(t: Timeline, fm: FrameMath, clipId: String, atUs: Long): EditResult = withClip(t, clipId) { clip ->
-        val kf = keyframeAt(fm, clip, atUs) ?: return rejected("There is no keyframe on this frame.")
+        val kf = keyframeNear(fm, clip, atUs) ?: return rejected("There is no keyframe on this frame.")
         removeKeyframe(clip, kf)
     }
 
@@ -110,13 +155,15 @@ object KeyframeEdits {
         val changed = HashMap<String, Clip>()
         for (id in ids) {
             val clip = t.clip(id)!!
-            val before = clip.visualAt(atUs)
+            val near = keyframeNear(fm, clip, atUs)
+            val before = lookAt(fm, clip, atUs)
             val after = change(before).clamped()
             changed[id] = when {
                 clip.keyframes.isEmpty() -> clip.copy(visual = after)
                 KeyValues.of(after) == KeyValues.of(before) -> clip.copy(visual = KeyValues.of(clip.visual).applyTo(after))
                 else -> {
-                    val offset = offsetAt(fm, clip, atUs) ?: return rejected(OUTSIDE_ANIMATED)
+                    // Into the keyframe within half a frame of the playhead, else a new one on the nearest frame (M3 Part C2).
+                    val offset = near?.offsetUs ?: offsetNear(fm, clip, atUs) ?: return rejected(OUTSIDE_ANIMATED)
                     val values = KeyValues.of(after)
                     val existing = clip.keyframes.firstOrNull { it.offsetUs == offset }
                     val kfs = if (existing != null) clip.keyframes.map { if (it === existing) it.copy(values = values) else it }

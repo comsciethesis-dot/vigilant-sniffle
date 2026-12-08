@@ -28,7 +28,11 @@ import kotlinx.coroutines.launch
 
 /** Sub-levels of the clip tools (UI-05), each opened in place with the back arrow. */
 enum class ClipLevel(val parent: ClipLevel? = null) {
-    TRANSFORM, CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
+    /** Rotate, Mirror and Advanced (M3 Part C2); Advanced opens [TransformPanel]. */
+    TRANSFORM,
+    /** Scale X and Scale Y (KF-03), moved out of Transform in M3 Part C2. */
+    STRETCH,
+    CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
     /** Layer order (M3 Part B2): Bring forward, Send backward, Bring to front, Send to back. */
     LAYER,
     /** Text (TXT-01..TXT-06): the text sheet, with its field and the Fonts, Styles and Presets tabs (M3 Part B2). */
@@ -89,7 +93,35 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
         return ids.singleOrNull()?.let { t.clip(it) }
     }
 
-    fun open(level: ClipLevel?) = vm.updateView { it.copy(clipLevel = level) }
+    fun open(level: ClipLevel?) = vm.updateView { it.copy(clipLevel = level, transformTab = null) }
+
+    // ---- Transform › Advanced (M3 Part C2) ----------------------------------------------------------
+
+    fun openAdvanced() = vm.updateView { it.copy(clipLevel = ClipLevel.TRANSFORM, transformTab = TransformTab.POSITION) }
+    fun showTab(tab: TransformTab) = vm.updateView { it.copy(transformTab = tab) }
+
+    /** The check mark or the back gesture: the panel closes and every change stays. */
+    fun closeAdvanced() {
+        commitLive()
+        vm.updateView { it.copy(transformTab = null) }
+    }
+
+    /** True while the Advanced panel is shown for a selected picture or text clip. */
+    fun advancedOpen(v: EditorView = view): Boolean =
+        v.transformTab != null && v.clipLevel == ClipLevel.TRANSFORM && v.selectedKeyframe == null && !v.curveEditor && selectedVisual() != null
+
+    /** Reset: the current tab's values back to their defaults, as one undo step. */
+    fun resetAdvanced(tab: TransformTab) = when (tab) {
+        TransformTab.POSITION -> setTransform(x = 0.0, y = 0.0)
+        TransformTab.ZOOM -> setTransform(scale = 1.0)
+        TransformTab.ROTATE -> setTransform(rotation = 0.0)
+    }
+
+    /** A ruler moved: the look at the playhead with [change], shown live until the finger lifts. */
+    fun previewLook(clipId: String, change: (ClipVisual) -> ClipVisual) {
+        val look = lookOf(clipId) ?: return
+        preview(clipId, change(look))
+    }
 
     // ---- Live changes (gestures, sliders) ---------------------------------------------------------
 
@@ -101,15 +133,24 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
      */
     fun commitLive() {
         val live = vm.live.value ?: return
-        val before = timeline?.clip(live.clipId)?.visualAt(live.atUs)
+        val fm = vm.session?.frameMath
+        val before = timeline?.clip(live.clipId)?.let { c -> if (fm == null) c.visualAt(live.atUs) else KeyframeEdits.lookAt(fm, c, live.atUs) }
         if (before != live.look) vm.edit { t, fm -> KeyframeEdits.setVisualAt(t, fm, listOf(live.clipId), live.atUs) { live.look } }
         vm.live.value = null
     }
 
     fun cancelLive() { vm.live.value = null }
 
-    /** The look of [clipId] as the preview shows it now: a gesture's, or its look at the playhead (keyframes evaluated). */
-    fun lookOf(clipId: String): ClipVisual? = vm.live.value?.takeIf { it.clipId == clipId }?.look ?: timeline?.clip(clipId)?.visualAt(view.playheadUs)
+    /**
+     * The look of [clipId] as the editor edits it now: a gesture's, or its look at the playhead, which is the
+     * keyframe's own values when the playhead is within half a frame of one (M3 Part C2, [KeyframeEdits.lookAt]).
+     */
+    fun lookOf(clipId: String): ClipVisual? {
+        vm.live.value?.takeIf { it.clipId == clipId }?.let { return it.look }
+        val clip = timeline?.clip(clipId) ?: return null
+        val fm = vm.session?.frameMath ?: return clip.visualAt(view.playheadUs)
+        return KeyframeEdits.lookAt(fm, clip, view.playheadUs)
+    }
 
     // ---- Buttons ------------------------------------------------------------------------------------
 
@@ -122,7 +163,11 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
         vm.edit { t, _ -> LayerEdits.move(t, clip.id, move) }
     }
 
-    fun rotate90() = change { it.copy(rotation = ClipVisual.normalizedRotation(Math.floor(it.rotation / 90.0 + 1e-9) * 90.0 + 90.0)) }
+    /** Rotate (M3 Part C2): adds 90° to the current, unbounded angle; four taps from 0 give 360, not 0. */
+    fun rotate90() = change { it.copy(rotation = ClipVisual.rotatedQuarter(it.rotation)) }
+
+    /** Mirror (M3 Part C2): flips the selected item left-right; again flips it back. Not animated. */
+    fun mirror() = flipHorizontal()
     fun resetTransform() = change { it.copy(x = 0.0, y = 0.0, scale = 1.0, scaleX = 1.0, scaleY = 1.0, rotation = 0.0) }
     fun setTransform(x: Double? = null, y: Double? = null, scale: Double? = null, rotation: Double? = null, scaleX: Double? = null, scaleY: Double? = null) =
         change { it.copy(x = x ?: it.x, y = y ?: it.y, scale = scale ?: it.scale, rotation = rotation ?: it.rotation, scaleX = scaleX ?: it.scaleX, scaleY = scaleY ?: it.scaleY) }

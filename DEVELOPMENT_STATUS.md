@@ -1,23 +1,28 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, end of Milestone 3 Part C (keyframes, drag-and-drop). Milestone 4 (audio) not started._
+_Last updated: 2026-12-08, Milestone 3 Part C2 (keyframe rotation fix, Transform panel). Milestone 4 (audio) not started._
 
 ## Where milestone work stopped
 
-**Milestone 3 Part C is done. Milestone 3 is complete apart from the owner's checks on the phone.**
+**Milestone 3 Part C2 is complete and passes CI (run 48155557774, commit d3589d1).** Awaiting the owner's check on the GT 50 Pro.
 
-- **Housekeeping:** TXT-02, TXT-03, TXT-04 and TL-03 set to VERIFIED from the owner's report on 0.3.0-m3b2 (2026-12-08).
-- **Owner changes:** the Font button is gone from text and subtitle tools; Style opens the sheet on the last tab. Long-press drag-and-drop on clips: lift with shadow, rows slide apart to open a gap (drop = new layer), rows with space take the clip, magnetic main track, free move with snapping elsewhere, ticks, auto-scroll near edges, cancel on the original spot, linked sound follows, one undo step (`DropEdits` in `:core:model`, `DropPlanner`, `LiftGestures`, `Slides` in the editor).
-- **Keyframes:** model, interpolation, easing presets and custom Bézier (`:core:model/keyframe`); edits (`KeyframeEdits`); behaviour under move, trim, split (boundary keyframe, curve subdivision), speed and freeze; schema v6 with `v5ToV6` and fixture; evaluated in `FramePlanner`/`TextPlanner` inside `Compositor.renderFrame`. Editor: diamond in the control row, auto-keyframing, timeline diamonds (tap jumps, drag moves), keyframe toolbar (easing, curve editor, delete, copy, paste), Scale X/Y fields in Transform.
-- **Version:** versionCode 10, `0.3.0-m3c`, same key.
+- **Housekeeping:** KF-01 set to VERIFIED (owner test, 2026-12-09). `WriteV5FixtureTmp.kt` is not in the repository or its history, and no other temporary file is tracked (`DEVICE_REPORT.txt` is the owner's upload and stays).
+- **Rotation bug, cause:** a touch on the timeline stops a fling by cancelling it, and the cancelled fling skipped `settle()`, so the playhead could rest a few milliseconds before a keyframe. The diamond then looked at the previous frame (empty), and a twist or Rotate added a new keyframe there, while the look at the playhead came almost entirely from the old 0° keyframe: the angle snapped back, Rotate read 0.0, and playback showed the turn for one frame. Fixed at both ends: the fling settles in `finally`, and edits, the diamond and the shown values use the keyframe within half a frame (`KeyframeEdits.keyframeNear`, `lookAt`, `offsetNear`).
+- **Unbounded rotation:** no wrapping in `clamped()`, raw interpolation (0 → 1080 = three turns), Rotate +90, snapping to the nearest multiple of 90 of the current angle within 3°, angle readout on the preview while twisting. No schema change.
+- **Transform:** sub-toolbar Rotate / Mirror / Advanced; Advanced panel (`TransformPanel`, `TickRuler`) with Position, Zoom and Rotate tabs, live preview, haptic ticks, typed values (`RotationText`), Reset per tab, ✓ and back. Scale X/Y moved to a new **Stretch** tool. Works for main-track clips, overlays and text.
+- **Version:** versionCode 11, `0.3.0-m3c2`, same key.
 
 ## What builds
 
-- **Local:** `assembleDebug` BUILD SUCCESSFUL. Unit tests that run here passed: core:model 191, core:project 54, core:data 5, engine:audio 21, feature:media 3. The Robolectric suites (engine:media, engine:render, engine:export, feature:editor, feature:projects) can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
-- **CI:** run 48109521917 (push, commit a853e11): Build, unit tests, debug-latest: success. **427 unit tests, 427 passed, 0 failed.** Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (same certificate `c64d5d27…ad7f`, versionCode 10, 0.3.0-m3c). Published `vedit-studio-debug.apk` on `debug-latest`: 27,767,418 bytes, SHA-256 `8f337df7…707e`, read back and matched.
-- The run before it (48108203141, commit 85d52e1) failed one test, `EditorKeyframeTest.theCurveEditor…`: the curve editor's five preset chips didn't fit the panel, so "Smooth" couldn't be tapped. Fixed in a853e11 (the chips scroll).
+- **Local:** `assembleDebug` BUILD SUCCESSFUL. `:core:model:test` and `:core:project:test`: 253 tests, 0 failed (new: `RotationKeyframeTest` 5, `RotationTextTest` 3; updated: `KeyframeInterpolationTest`, `VisualGeometryTest`, `OverlayReplaceVisualTest`). `:feature:editor:compileDebugUnitTestKotlin` BUILD SUCCESSFUL. The Robolectric suites can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
+- **CI, run 48155557774 (workflow_dispatch, commit d3589d1): both jobs success.** `assembleDebug testDebugUnitTest`: 440 tests, 440 passed, 0 failed, 0 skipped; manifest policy OK (no INTERNET, allowBackup=false); APK gate passed (zip integrity, apksigner v2, one signer). Published to `debug-latest` as `vedit-studio-debug.apk`, 27 800 198 bytes, SHA-256 `1f6df560564eeb5ea4ccc281305e337329172709595a7f0c4ec8de125286188b`.
+- **CI fixes on the way:** run 48128441521 (commit 98c64a5) failed 3 `EditorTransformTest` tests: the Advanced panel's readout didn't refresh during a ruler drag or after Reset (the panel now collects the live look and the manifest itself; f3799d2), and the twist test's 1e-9 scale tolerance was tighter than a real two-finger turn (now 1e-3). Run 48152969737 failed 2 because the 48 dp value target hid the readout's test tag in merged semantics (tag moved to the target; 7979951). Run 48154229557 failed 1: the test expected over 30° from a 400 px Rotate drag, but the ruler is 1° per 5 dp (about 24°); threshold corrected (d3589d1).
 
 ## Instrumented tests
+
+Run 48155557774 (commit d3589d1): **success**.
+- `KeyframeParityTest.spinningMirroredOverlayExportsWhatRenderFrameDraws` (new; overlay mirrored, 0° → 720° with zoom 100% → 90%): export vs renderFrame PSNR 35.77 dB (frame 10, 144°), 44.28 (frame 25, 360°), 36.30 (frame 33, 475.2°, between keyframes past one turn), 42.04 (frame 50, 720°). Frames 10 and 33 differ (13.99 dB), so it really spins.
+- The earlier parity tests passed again with the same values (`KeyframeParityTest` 36.80–39.95 dB, `ExporterTest` 45.03–47.06, `LookParityTest` 46.99–47.41, `TextParityTest` from 40.70).
 
 Run 48112306664 (workflow_dispatch, commit 971b866): **both jobs success**, the connected tasks BUILD SUCCESSFUL.
 - `KeyframeParityTest` (new): an overlay photo (3 keyframes, ease in-out, position, scale, scale X, rotation, opacity) and a text clip (fade 0 → 100%, growing, moving, turning, ease out); export vs renderFrame PSNR 37.74 dB (frame 15, between), 39.95 (frame 30, on a keyframe), 38.21 (35, between), 37.37 (40, on a keyframe), 36.80 (50, between). Frames 15 and 50 differ (11.08 dB), so the clips really move.
@@ -56,5 +61,5 @@ Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide an
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3c) from `debug-latest` over 0.3.0-m3b2 and work through the Part C checklist in airplane mode.
-2. **Milestone 4 (audio)** after the owner's report; see the plan in the Part C report.
+1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3c2) from `debug-latest` over 0.3.0-m3c and work through the Part C2 checklist in airplane mode.
+2. **Milestone 4 (audio)** after the owner's report.

@@ -22,7 +22,7 @@ object VisualEdits {
 
     /** Rotate 90° clockwise, keeping the rest of the transform. */
     fun rotate90(t: Timeline, clipIds: Collection<String>): EditResult =
-        setVisual(t, clipIds) { it.copy(rotation = ClipVisual.normalizedRotation(Math.floor(it.rotation / 90.0 + 1e-9) * 90.0 + 90.0)) }
+        setVisual(t, clipIds) { it.copy(rotation = ClipVisual.rotatedQuarter(it.rotation)) }
 
     /** Position, scale and rotation back to the defaults; crop, flip, opacity and the rest stay. */
     fun resetTransform(t: Timeline, clipIds: Collection<String>): EditResult =
