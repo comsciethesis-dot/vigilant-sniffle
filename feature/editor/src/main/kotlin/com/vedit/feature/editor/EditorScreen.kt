@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,9 +60,11 @@ import com.vedit.core.ui.LoadingState
 import com.vedit.core.ui.ProgressDialog
 import com.vedit.core.ui.TextInputDialog
 import com.vedit.feature.editor.timeline.TimelinePanel
-import com.vedit.feature.media.IMPORT_TYPES
+import com.vedit.feature.media.PickAudioFiles
+import com.vedit.feature.media.PickVideosAndPhotos
 import com.vedit.feature.media.ImportReportDialog
 import com.vedit.feature.media.MediaFilter
+import com.vedit.feature.media.RelinkHost
 import kotlinx.coroutines.delay
 
 /**
@@ -118,7 +119,10 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var previewFraction by rememberSaveable { mutableFloatStateOf(DEFAULT_PREVIEW_FRACTION) }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> -> vm.import(uris) }
+    // Videos and photos come from the system photo picker, audio from the files app's Audio section (Part D).
+    val pickVisual = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> -> vm.import(uris) }
+    val pickAudio = rememberLauncherForActivityResult(PickAudioFiles()) { uris: List<Uri> -> vm.import(uris) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
 
     EditorWindowMode(fullScreen)
@@ -142,7 +146,9 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             val previewHeight = (total * previewFraction).coerceIn(MIN_PREVIEW_HEIGHT, maxPreview)
             val totalPx = with(density) { total.toPx() }
             Column(Modifier.fillMaxSize()) {
-                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }) { vm.pause(); onOpenProjectWorkspace(session.id) }
+                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }) {
+                    vm.pause(); onOpenProjectWorkspace(session.id)
+                }
                 PreviewPane(vm, manifest.settings.resolution, Modifier.fillMaxWidth().height(previewHeight))
                 ControlRow(
                     playing, view.playheadUs, manifest.timeline.durationUs, fm,
@@ -180,7 +186,11 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             Sheet.EXPORT -> ExportSheet(vm, manifest, onClose = { sheet = Sheet.NONE })
             Sheet.MEDIA, Sheet.AUDIO -> MediaSheet(
                 vm, manifest.media, missing, if (sheet == Sheet.AUDIO) MediaFilter.AUDIO else MediaFilter.ALL,
-                onImport = { importLauncher.launch(IMPORT_TYPES) }, onClose = { sheet = Sheet.NONE },
+                onImport = {
+                    if (sheet == Sheet.AUDIO) pickAudio.launch(PickAudioFiles.TYPES) else pickVisual.launch(PickVideosAndPhotos.REQUEST)
+                    sheet = Sheet.NONE
+                },
+                onClose = { sheet = Sheet.NONE },
             )
         }
     }
@@ -209,8 +219,15 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             onConfirm = { markerName = null; vm.actions.renameMarker(id, it) }, onDismiss = { markerName = null }, validate = { null },
         )
     }
+    if (renaming) {
+        TextInputDialog(
+            "Rename project", "Name", manifest.name, "Rename",
+            onConfirm = { renaming = false; vm.rename(it) }, onDismiss = { renaming = false },
+        )
+    }
     importProgress?.let { ProgressDialog("Importing media…", "File ${it.done + 1} of ${it.total}", it.done.toFloat() / it.total) }
     importReport?.let { ImportReportDialog(it, vm::dismissImportReport) }
+    RelinkHost(vm.relink)
 }
 
 /** PRV-05: only the preview, filling the screen; the phone may rotate. Back returns to the editor. */

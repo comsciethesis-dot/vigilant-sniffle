@@ -28,6 +28,18 @@ class FrameMath(val rate: FrameRate) {
         return if (before <= after) f else f + 1
     }
 
+    /**
+     * The frame of this rate nearest to the exact start of [frame] at [other]'s rate (ties go to the
+     * earlier frame). Exact rational maths, not rounded microseconds: used to show one frame rate's
+     * frames at another (export frame-rate conversion, EXP-07).
+     */
+    fun nearestFrameTo(frame: Long, other: FrameRate): Long {
+        // Exact position in this rate's frames: frame × other.den × num / (other.num × den).
+        val num = Math.multiplyExact(Math.multiplyExact(frame, other.denominator.toLong()), rate.numerator.toLong())
+        val den = other.numerator.toLong() * rate.denominator
+        return Math.floorDiv(Math.addExact(Math.multiplyExact(2, num), den - 1), 2 * den)
+    }
+
     /** [timeUs] moved to the nearest frame boundary. */
     fun snap(timeUs: Long): Long = timeOf(nearestFrame(timeUs))
 

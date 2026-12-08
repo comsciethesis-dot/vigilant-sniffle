@@ -56,15 +56,14 @@ class EditorTestGraph(private val context: Context) {
     private val db = Room.inMemoryDatabaseBuilder(context, VeditDatabase::class.java).build()
     val repo = ProjectRepository(store, BackupManager(store), VeditArchive(store), db.projectDao(), Dispatchers.IO)
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val manager = ProjectSessionManager(
-        repo, SettingsRepository(PreferenceDataStoreFactory.create { File(root, "settings.preferences_pb") }), SessionMarkers(File(root, "app")), appScope,
-    )
+    val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(root, "settings.preferences_pb") })
+    val manager = ProjectSessionManager(repo, settings, SessionMarkers(File(root, "app")), appScope)
     private val library = MediaLibrary(context, repo, Dispatchers.IO)
     private val assets = TimelineAssetCache(context, appScope)
 
     fun viewModel(projectId: String?): EditorViewModel = EditorViewModel(
         SavedStateHandle(if (projectId == null) emptyMap() else mapOf(EditorViewModel.ARG_PROJECT_ID to projectId)),
-        context, manager, repo, library, assets, appScope,
+        context, manager, repo, library, assets, appScope, settings,
     )
 
     /**

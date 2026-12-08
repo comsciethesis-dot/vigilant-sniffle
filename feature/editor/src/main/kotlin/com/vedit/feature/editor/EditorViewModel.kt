@@ -10,10 +10,14 @@ import com.vedit.core.data.ProjectRepository
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.data.ProjectSessionManager
 import com.vedit.core.data.di.ApplicationScope
+import com.vedit.core.data.settings.SettingsRepository
+import com.vedit.core.model.ExportDefaults
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.VLog
 import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.timeline.ClipPlacement
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.PlayheadLimit
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.media.timeline.TimelineAssetCache
@@ -26,6 +30,7 @@ import com.vedit.feature.media.ImportFailure
 import com.vedit.feature.media.ImportProgress
 import com.vedit.feature.media.ImportReport
 import com.vedit.feature.media.MediaLibrary
+import com.vedit.feature.media.RelinkFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +42,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -85,7 +92,11 @@ class EditorViewModel @Inject constructor(
     private val library: MediaLibrary,
     val assets: TimelineAssetCache,
     @ApplicationScope private val appScope: CoroutineScope,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
+    /** Export sheet defaults from Settings (SET-06). */
+    val exportDefaults: StateFlow<ExportDefaults> = settingsRepository.settings.map { it.exportDefaults }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ExportDefaults())
     private val _load = MutableStateFlow<EditorLoad>(EditorLoad.Loading)
     val load: StateFlow<EditorLoad> = _load.asStateFlow()
     private val _view = MutableStateFlow(EditorView())
@@ -101,6 +112,9 @@ class EditorViewModel @Inject constructor(
      * device can't decode (DEV-04), decoders that failed, sound that failed. Shown over the preview.
      */
     val previewNotices: StateFlow<List<String>> = _notices.asStateFlow()
+    private val _offline = MutableStateFlow<OfflineNotice?>(null)
+    /** An offline file on the timeline, shown over the preview with a relink action (MED-09). */
+    val offline: StateFlow<OfflineNotice?> = _offline.asStateFlow()
     private val _importProgress = MutableStateFlow<ImportProgress?>(null)
     val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
     private val _importReport = MutableStateFlow<ImportReport?>(null)
@@ -116,6 +130,8 @@ class EditorViewModel @Inject constructor(
     val previewStatus: StateFlow<PreviewStatus> = playback.status
 
     val session: ProjectSession? get() = (_load.value as? EditorLoad.Ready)?.session
+    /** Relinking an offline file from the preview (MED-10), with the fingerprint check. */
+    val relink = RelinkFlow(library, viewModelScope, { session }) { _, message -> recheckMissing(); showInfo(message) }
     private val sessionFlow = _load.map { (it as? EditorLoad.Ready)?.session }.distinctUntilChanged()
 
     init {
@@ -131,11 +147,7 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             sessionFlow.flatMapLatest { s -> s?.manifest?.map { m -> m.media.map { it.id to it.uri } } ?: emptyFlow() }
                 .distinctUntilChanged()
-                .collect {
-                    val media = session?.manifest?.value?.media ?: return@collect
-                    _missing.value = library.findMissing(media)
-                    assets.retryFailed()
-                }
+                .collect { recheckMissingNow() }
         }
         // Waveforms and thumbnail strips for media on the timeline, made in the background (MED-15, TL-24).
         viewModelScope.launch {
@@ -161,13 +173,19 @@ class EditorViewModel @Inject constructor(
         // While paused, the frame under the playhead is drawn live as it moves (PRV-03).
         viewModelScope.launch { _view.map { it.playheadUs }.distinctUntilChanged().collect { playback.seek(it) } }
         viewModelScope.launch { _view.map { it.loop }.distinctUntilChanged().collect { playback.loop = it } }
+        viewModelScope.launch {
+            combine(inputs, _view.map { it.playheadUs }.distinctUntilChanged()) { i, p ->
+                OfflineNotice.of(i.manifest.timeline, i.media, i.missing.keys, p)
+            }.distinctUntilChanged().collect { _offline.value = it }
+        }
         val planned = combine(inputs, _view.map { it.playheadUs }.distinctUntilChanged()) { i, p ->
             val fm = FrameMath(i.manifest.settings.frameRate)
             FramePlanner.plan(i.manifest.timeline, i.media, i.manifest.settings.resolution, fm.timeOf(fm.frameOf(p)), i.pictureUnavailable).problems
         }.distinctUntilChanged()
         viewModelScope.launch {
             combine(planned, playback.status, playback.soundProblems) { problems, status, sound ->
-                val pictures = (problems + status.problems).distinctBy { it.clipId }.map { "Can't show \"${it.mediaName}\": ${it.reason}" }
+                // Offline files have their own notice with a relink action (MED-09), not a raw reason.
+                val pictures = (problems + status.problems).filter { it.reason != PlaybackInputs.OFFLINE }.distinctBy { it.clipId }.map { "Can't show \"${it.mediaName}\": ${it.reason}" }
                 listOfNotNull(status.error) + pictures.distinct() + sound.values
             }.distinctUntilChanged().collect { _notices.value = it }
         }
@@ -207,6 +225,8 @@ class EditorViewModel @Inject constructor(
             savedState[ARG_PROJECT_ID] = id
             _load.value = when (val r = sessions.open(id)) {
                 is OpenResult.Opened -> {
+                    // Files that couldn't be used when this project was created from picked media.
+                    library.takeReport(id)?.let { _importReport.value = it }
                     r.session.recoveredFromBackup?.let {
                         showMessage("The project file was damaged, so the newest valid backup ($it) was opened. The damaged file was kept beside it.")
                     }
@@ -219,9 +239,13 @@ class EditorViewModel @Inject constructor(
 
     fun retry() = open()
 
-    /** The editor is visible again: if its project was closed elsewhere, reopen it. */
+    /**
+     * The editor is visible again: if its project was closed elsewhere, reopen it, and check again that
+     * every file can still be read (MED-09), since it may have been renamed or deleted meanwhile.
+     */
     fun onResume() {
         val ready = _load.value as? EditorLoad.Ready ?: return
+        recheckMissing()
         val current = sessions.current.value
         when {
             current === ready.session -> Unit
@@ -311,6 +335,18 @@ class EditorViewModel @Inject constructor(
     }
 
     /** A refusal or failure, with its reason. */
+    /** Checks again which files can't be read (MED-09). */
+    fun recheckMissing() { viewModelScope.launch { recheckMissingNow() } }
+
+    private suspend fun recheckMissingNow() {
+        val media = session?.manifest?.value?.media ?: return
+        val found = library.findMissing(media)
+        if (found != _missing.value) {
+            _missing.value = found
+            assets.retryFailed()
+        }
+    }
+
     fun showMessage(text: String) { _message.value = EditorMessage(text, error = true) }
     /** A confirmation of something that worked. */
     fun showInfo(text: String) { _message.value = EditorMessage(text, error = false) }
@@ -318,12 +354,17 @@ class EditorViewModel @Inject constructor(
 
     // ---- Media -------------------------------------------------------------------------------
 
+    /**
+     * Add media / Add audio (TL-08, Part D): imports the files picked in the photo picker or the audio
+     * picker and places them at the playhead one after another, in the order picked, as one undoable
+     * edit. Files already in the project are reused. Files that can't be used are listed afterwards.
+     */
     fun import(uris: List<Uri>) {
         val s = session ?: return
         if (uris.isEmpty()) return
         viewModelScope.launch {
             _importProgress.value = ImportProgress(0, uris.size)
-            _importReport.value = try {
+            val report = try {
                 library.import(s, uris, null) { done, total, _ -> _importProgress.value = ImportProgress(done, total) }
             } catch (e: Exception) {
                 VLog.e(TAG, "Import failed", e)
@@ -331,7 +372,23 @@ class EditorViewModel @Inject constructor(
             } finally {
                 _importProgress.value = null
             }
+            val items = report.inOrder.filter { it.id !in _missing.value }
+            if (items.isNotEmpty()) {
+                val sources = items.map { MediaSource(it.id, it.type, it.metadata.durationUs, it.hasUsableAudio) }
+                val at = _view.value.playheadUs
+                if (edit { t, fm -> ClipPlacement.addSequence(t, fm, sources, fm.timeOf(fm.frameOf(at))) }) {
+                    showInfo(if (items.size == 1) "Added \"${items[0].displayName}\" at the playhead." else "Added ${items.size} clips at the playhead, in the order picked.")
+                }
+            }
+            if (report.failures.isNotEmpty()) _importReport.value = report.copy(duplicates = emptyList())
         }
+    }
+
+    /** Renames the project from the top bar (PRJ-05); a blank name is refused. */
+    fun rename(name: String) {
+        val s = session ?: return
+        if (name.isBlank()) return showMessage("A project needs a name.")
+        s.rename(name)
     }
 
     fun dismissImportReport() { _importReport.value = null }

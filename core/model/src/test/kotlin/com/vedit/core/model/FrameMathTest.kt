@@ -87,4 +87,24 @@ class FrameMathTest {
         assertEquals("0:00:01:00", ntsc.timecode(ntsc.timeOf(30)))
         assertEquals("0:00:00:29", ntsc.timecode(ntsc.timeOf(29)))
     }
+
+    @Test fun nearestFrameAtAnotherRateIsExact() {
+        val f30 = FrameMath(FrameRate.FPS_30)
+        val f60 = FrameMath(FrameRate.FPS_60)
+        // 30 fps frames shown at 60 fps: the half-frame tie goes to the earlier frame, every time.
+        assertEquals(listOf(0L, 0, 1, 1, 2, 2, 3, 3), (0L until 8).map { f30.nearestFrameTo(it, FrameRate.FPS_60) })
+        assertEquals(listOf(0L, 2, 4, 6), (0L until 4).map { f60.nearestFrameTo(it, FrameRate.FPS_30) })
+        // 23.976 ↔ 29.97 is exactly 4:5, like 24 ↔ 30.
+        val ntsc = FrameMath(FrameRate.FPS_29_97)
+        val film = FrameMath(FrameRate.FPS_23_976)
+        for (n in 0L until 10_000L) {
+            assertEquals(FrameMath(FrameRate.FPS_24).nearestFrameTo(n, FrameRate.FPS_30), film.nearestFrameTo(n, FrameRate.FPS_29_97))
+            // Same rate: identity, even across equivalent fractions.
+            assertEquals(n, ntsc.nearestFrameTo(n, FrameRate(60000, 2002)))
+        }
+        // Ten hours at 59.94 into 25 fps without overflow, within half a frame.
+        val n = 10L * 3600 * 60
+        val k = FrameMath(FrameRate.FPS_25).nearestFrameTo(n, FrameRate.FPS_59_94)
+        assertEquals(n * 1001 * 25 / 60000.0, k.toDouble(), 0.5)
+    }
 }

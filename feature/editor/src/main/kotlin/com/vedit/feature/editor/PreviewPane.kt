@@ -3,6 +3,15 @@ package com.vedit.feature.editor
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +54,7 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
     val status by vm.previewStatus.collectAsStateWithLifecycle()
     val notices by vm.previewNotices.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
     var area by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     Box(
@@ -67,8 +77,27 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
             for (n in notices.take(MAX_NOTICES)) Badge(n, MaterialTheme.colorScheme.error)
             if (notices.size > MAX_NOTICES) Badge("…and ${notices.size - MAX_NOTICES} more", MaterialTheme.colorScheme.error)
         }
+        offline?.let { o -> OfflineCard(o, { vm.pause(); vm.relink.start(o.item) }, Modifier.align(Alignment.Center).padding(12.dp)) }
         if (playing && status.cantKeepUp) Badge("Preview can't keep up", Color(0xFFFFD54F), Modifier.align(Alignment.BottomEnd).padding(6.dp))
         if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5), Modifier.align(Alignment.BottomStart).padding(6.dp))
+    }
+}
+
+/** The offline-file notice (MED-09): one plain sentence, the file's name, and a tap to relink it. */
+@Composable
+private fun OfflineCard(o: OfflineNotice, onRelink: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.widthIn(max = 360.dp).background(Color.Black.copy(alpha = 0.8f), MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = "Relink \"${o.item.displayName}\"", onClick = onRelink).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Outlined.LinkOff, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Text(OfflineNotice.MESSAGE, color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        val where = if (o.atPlayhead) "" else " (elsewhere on the timeline)"
+        val more = if (o.others > 0) " · ${o.others} more offline" else ""
+        Text("\"${o.item.displayName}\"$where$more", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FilledTonalButton(onClick = onRelink, Modifier.heightIn(min = 48.dp)) { Text("Relink") }
     }
 }
 

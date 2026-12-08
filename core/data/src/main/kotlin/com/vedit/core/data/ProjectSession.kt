@@ -126,6 +126,24 @@ class ProjectSession internal constructor(
         result
     }
 
+    /**
+     * A new project's automatic format ([com.vedit.core.model.AutoFormat]), set before its first edit.
+     * Not an undo step: the history starts from it. Refused once the timeline has clips.
+     */
+    fun setInitialSettings(settings: ProjectSettings) = synchronized(editLock) {
+        val m = _manifest.value
+        check(m.timeline.isEmpty) { "The project already has clips; its format can only change in its settings." }
+        _history.value = _history.value.reset(ProjectState(m.timeline, settings))
+        update { it.copy(settings = settings) }
+    }
+
+    /** Renames the project (PRJ-05) from the editor's top bar. Saved with the next autosave; not an undo step. */
+    fun rename(name: String) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "A project needs a name." }
+        update { it.copy(name = clean.take(100)) }
+    }
+
     /** Saves pending edits now. Returns true if everything is on disk. */
     suspend fun flush(): Boolean = autosave.flush()
 

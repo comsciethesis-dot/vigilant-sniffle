@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.vedit.studio"
-        versionCode = 4
-        versionName = "0.2.0-m2c"
+        versionCode = 5
+        versionName = "0.2.0-m2d"
     }
 
     // One committed, project-specific debug keystore for every build (local and CI), so updates

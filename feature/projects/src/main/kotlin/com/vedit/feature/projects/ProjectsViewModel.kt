@@ -14,8 +14,14 @@ import com.vedit.core.data.RecoveryRepository
 import com.vedit.core.data.db.ProjectEntity
 import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.SettingsRepository
-import com.vedit.core.model.ProjectSettings
+import com.vedit.core.data.OpenResult
+import com.vedit.core.model.AutoFormat
 import com.vedit.core.model.VLog
+import com.vedit.core.model.timeline.ClipPlacement
+import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.MediaSource
+import com.vedit.feature.media.ImportFailure
+import com.vedit.feature.media.MediaLibrary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +38,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 /** Folder filter on the projects screen (PRJ-18). */
@@ -60,6 +69,7 @@ class ProjectsViewModel @Inject constructor(
     private val sessions: ProjectSessionManager,
     private val settingsRepository: SettingsRepository,
     recovery: RecoveryRepository,
+    private val library: MediaLibrary,
 ) : ViewModel() {
     private val recoveryRepository = recovery
     private val query = MutableStateFlow("")
@@ -106,9 +116,47 @@ class ProjectsViewModel @Inject constructor(
 
     fun thumbnail(p: ProjectEntity): File? = p.thumbnailMediaId?.let { repository.thumbnailFile(p.id, it) }
 
-    fun create(name: String, settings: ProjectSettings, folder: String?) = run("Creating project…") {
-        val m = repository.create(name, settings, folder)
-        _openProject.tryEmit(m.id)
+    /**
+     * New project, CapCut-style (PRJ-01, Part D): the owner picked [uris] in the photo picker (in the
+     * order picked). Creates "Project <date time>", imports the files, takes the size class and frame rate
+     * from the first video ([AutoFormat]), places the clips one after another on the main video track
+     * (video sound linked), saves, and opens the editor. Nothing picked (cancel): nothing is created. If
+     * none of the files can be used, the project is deleted again and the reasons are shown.
+     */
+    fun createFromMedia(uris: List<Uri>, folder: String?, now: Date = Date()) {
+        if (uris.isEmpty()) return
+        run("Creating project…") {
+            val defaults = settingsRepository.current().defaultProjectSettings
+            val created = repository.create(defaultName(now), defaults, folder)
+            val session = when (val r = sessions.open(created.id)) {
+                is OpenResult.Opened -> r.session
+                is OpenResult.Failed -> error(r.message)
+            }
+            val report = try {
+                library.import(session, uris, null) { done, total, _ -> _busy.value = "Adding media… ${minOf(done + 1, total)} of $total" }
+            } catch (e: Exception) {
+                sessions.discard(created.id)
+                repository.delete(created.id)
+                throw e
+            }
+            if (report.inOrder.isEmpty()) {
+                sessions.discard(created.id)
+                repository.delete(created.id)
+                _message.value = "No project was created: none of the picked files can be used.\n" +
+                    report.failures.joinToString("\n") { "• ${it.name}: ${it.reason}" }
+                return@run
+            }
+            val choice = AutoFormat.forNewProject(defaults, report.inOrder)
+            session.setInitialSettings(choice.settings)
+            val sources = report.inOrder.map { MediaSource(it.id, it.type, it.metadata.durationUs, it.hasUsableAudio) }
+            val placed = session.edit { t -> ClipPlacement.addSequence(t, session.frameMath, sources, 0) }
+            // Files that couldn't be used are listed when the editor opens; the project keeps the rest.
+            val failures = report.failures + listOfNotNull((placed as? EditResult.Rejected)?.let { ImportFailure("Timeline", it.reason) })
+            if (failures.isNotEmpty()) library.leaveReport(created.id, report.copy(duplicates = emptyList(), failures = failures))
+            session.flush()
+            VLog.i(TAG, "New project ${created.id} from ${report.inOrder.size} item(s): ${choice.settings.resolution} at ${choice.settings.frameRate.label} fps")
+            _openProject.tryEmit(created.id)
+        }
     }
 
     fun rename(p: ProjectEntity, name: String) = run("Renaming…") { repository.rename(p.id, name) }
@@ -177,7 +225,10 @@ class ProjectsViewModel @Inject constructor(
         }
     }
 
-    private companion object {
-        const val TAG = "ProjectsVM"
+    companion object {
+        private const val TAG = "ProjectsVM"
+
+        /** Automatic project name: "Project" plus the date and time, renamed later if wanted. */
+        fun defaultName(now: Date): String = "Project ${SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.getDefault()).format(now)}"
     }
 }

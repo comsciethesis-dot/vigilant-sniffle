@@ -7,15 +7,18 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vedit.core.data.ProjectSort
 import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.ExportDefaults
+import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.ExportQuality
+import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
-import com.vedit.core.model.Resolution
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** App settings in DataStore (SET-01, SET-02, SET-04, PRJ-19). Invalid stored values fall back to defaults. */
+/** App settings in DataStore (SET-01, SET-02, SET-04, SET-06, PRJ-19). Invalid stored values fall back to defaults. */
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
 
@@ -30,11 +33,21 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setDefaultOriginal() {
         store.edit { it[ORIGINAL] = 1 }
     }
-    suspend fun setDefaultShortSide(s: Int) {
-        store.edit { it[SHORT_SIDE] = s }
+    /** Export resolution default; null = same as the project. */
+    suspend fun setExportResolution(r: ExportResolution?) {
+        store.edit { if (r == null) it.remove(EXPORT_RES) else it[EXPORT_RES] = r.name }
     }
-    suspend fun setDefaultFrameRate(f: FrameRate) {
-        store.edit { it[FPS_NUM] = f.numerator; it[FPS_DEN] = f.denominator }
+    /** Export frame-rate default; null = same as the project. */
+    suspend fun setExportFrameRate(f: FrameRate?) {
+        store.edit {
+            if (f == null) { it.remove(EXPORT_FPS_NUM); it.remove(EXPORT_FPS_DEN) } else { it[EXPORT_FPS_NUM] = f.numerator; it[EXPORT_FPS_DEN] = f.denominator }
+        }
+    }
+    suspend fun setExportQuality(q: ExportQuality) {
+        store.edit { it[EXPORT_QUALITY] = q.name }
+    }
+    suspend fun setExportLocation(l: ExportLocation) {
+        store.edit { it[EXPORT_LOCATION] = l.name }
     }
     suspend fun setAutosaveInterval(sec: Int) {
         store.edit { it[AUTOSAVE] = sec }
@@ -56,18 +69,22 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val d = AppSettings()
         val aspect = runCatching { AspectRatio(p[ASPECT_W]!!, p[ASPECT_H]!!) }.getOrNull()
             ?.takeIf { it in AspectRatio.PRESETS } ?: d.defaultAspect
-        val fps = runCatching { FrameRate(p[FPS_NUM]!!, p[FPS_DEN]!!) }.getOrNull()
-            ?.takeIf { it in FrameRate.PRESETS } ?: d.defaultFrameRate
+        val exportFps = runCatching { FrameRate(p[EXPORT_FPS_NUM]!!, p[EXPORT_FPS_DEN]!!) }.getOrNull()
+            ?.takeIf { it in ExportDefaults.FRAME_RATES }
         return AppSettings(
             defaultAspect = aspect,
             defaultOriginal = p[ORIGINAL]?.let { it != 0 } ?: d.defaultOriginal,
-            defaultShortSide = p[SHORT_SIDE]?.takeIf { it in Resolution.SHORT_SIDE_PRESETS } ?: d.defaultShortSide,
-            defaultFrameRate = fps,
             autosaveIntervalSec = p[AUTOSAVE]?.takeIf { it in AppSettings.AUTOSAVE_INTERVALS_SEC } ?: d.autosaveIntervalSec,
             backupCount = p[BACKUPS]?.takeIf { it in AppSettings.BACKUP_COUNT_RANGE } ?: d.backupCount,
             theme = p[THEME]?.let { n -> ThemeMode.entries.firstOrNull { it.name == n } } ?: d.theme,
             backupMirrorUri = p[MIRROR],
             projectSort = p[SORT]?.let { n -> ProjectSort.entries.firstOrNull { it.name == n } } ?: d.projectSort,
+            exportDefaults = ExportDefaults(
+                resolution = p[EXPORT_RES]?.let { n -> ExportResolution.entries.firstOrNull { it.name == n } },
+                frameRate = exportFps,
+                quality = p[EXPORT_QUALITY]?.let { n -> ExportQuality.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.quality,
+                location = p[EXPORT_LOCATION]?.let { n -> ExportLocation.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.location,
+            ),
         )
     }
 
@@ -75,9 +92,12 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val ASPECT_W = intPreferencesKey("default_aspect_w")
         val ASPECT_H = intPreferencesKey("default_aspect_h")
         val ORIGINAL = intPreferencesKey("default_aspect_original")
-        val SHORT_SIDE = intPreferencesKey("default_short_side")
-        val FPS_NUM = intPreferencesKey("default_fps_num")
-        val FPS_DEN = intPreferencesKey("default_fps_den")
+        // "default_short_side" and "default_fps_*" (new-project defaults before Part D) are no longer read.
+        val EXPORT_RES = stringPreferencesKey("export_resolution")
+        val EXPORT_FPS_NUM = intPreferencesKey("export_fps_num")
+        val EXPORT_FPS_DEN = intPreferencesKey("export_fps_den")
+        val EXPORT_QUALITY = stringPreferencesKey("export_quality")
+        val EXPORT_LOCATION = stringPreferencesKey("export_location")
         val AUTOSAVE = intPreferencesKey("autosave_interval_sec")
         val BACKUPS = intPreferencesKey("backup_count")
         val THEME = stringPreferencesKey("theme")

@@ -16,6 +16,8 @@ Every feature, its milestone (M), priority and status. Update statuses in the sa
 | 8 | Advanced | Masks, speed ramps, reverse, stabilization, tracking and other research-grade items. |
 | 9 | Release | Full test pass, docs, licensing review, completion report. |
 
+EXP-06, EXP-07, EXP-09 and SET-06 were pulled forward from Milestone 6 into Milestone 2 Part D with the owner's approval (2026-12-08).
+
 Export arrives in M2, not after effects, so that every later visual feature is built into the one shared render path and checked in real exports as it lands.
 
 ## Priorities
@@ -57,11 +59,11 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Part C adds "Original" (the default for new projects and in Settings): the canvas takes the shape of the first video or photo added, rotation honoured; a ratio picked at creation wins. Aspect ratio tool (Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9) keeps the resolution class and is undoable. `CanvasRulesTest`, `ProjectSessionEditTest.originalTakesTheFirstPictureAndTheAspectToolIsUndoable`, `EditorLayoutTest.aspectToolChangesTheCanvasAndIsUndoable`. Original needs the phone |
+| PRJ-01 | New project: name, aspect ratio, resolution, frame rate | 1 | MUST | TESTED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Part C adds "Original" (the default for new projects and in Settings): the canvas takes the shape of the first video or photo added, rotation honoured; a ratio picked at creation wins. Aspect ratio tool (Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9) keeps the resolution class and is undoable. `CanvasRulesTest`, `ProjectSessionEditTest.originalTakesTheFirstPictureAndTheAspectToolIsUndoable`, `EditorLayoutTest.aspectToolChangesTheCanvasAndIsUndoable`. Original needs the phone **Part D (2026-12-08):** New project is now CapCut-style: it opens the photo picker straight away; Cancel creates nothing; Add creates "Project yyyy-MM-dd HH.mm" with the picks in order on the main track and opens the editor. No setup dialog. Format from the first video (`AutoFormat`). The 2026-12-07 verification was of the old dialog, so the new flow needs the owner again. `NewProjectFlowTest` (3), `AutoFormatTest` (11), `ClipPlacementTest.sequence*` |
 | PRJ-02 | Open project | 1 | MUST | IMPLEMENTED |  |
 | PRJ-03 | Atomic save | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). crashMidWriteKeepsLastGoodVersion |
 | PRJ-04 | Autosave: debounced, on interval, on `onStop` | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). SessionAndAutosaveTest |
-| PRJ-05 | Rename project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
+| PRJ-05 | Rename project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath Part D adds renaming by tapping the name in the editor top bar (`ProjectSession.rename`); that part is untested and needs the owner on the phone |
 | PRJ-06 | Duplicate project | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). createRenameDuplicateDeleteSurviveProcessDeath |
 | PRJ-07 | Delete project (media untouched) | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). deleteNeverTouchesMediaFiles |
 | PRJ-08 | Recent projects | 1 | MUST | TESTED | ProjectIndexingTest.sortsAndRecents |
@@ -83,7 +85,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) |
+| MED-01 | Import video, image, audio via SAF with persistable permissions | 1 | MUST | IMPLEMENTED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist) **Part D (2026-12-08, owner-approved):** videos and photos come through the system photo picker (in pick order, persistable, links survive renames); audio through SAF opening in the Audio section. Needs the owner on the phone |
 | MED-02 | Formats: MP4, MOV, JPG/JPEG, PNG, WebP, WAV, MP3, AAC, FLAC | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Subject to device decoders. Instrumented MediaProberTest (mp4H264, mp3, wav, jpegAndPng) written, not yet run |
 | MED-03 | Metadata: container, codecs, duration, resolution, fps, rotation, bitrate, audio format, size, HDR flag | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaProberTest written, not yet run |
 | MED-04 | Unsupported files reported with the specific reason | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Sniffer unit-tested; prober reasons only in instrumented tests, not yet run |
@@ -91,8 +93,8 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | MED-06 | Media grid with sort, filter by type, search | 1 | MUST | TESTED | MediaQueryTest |
 | MED-07 | Single-file preview (ExoPlayer for video/audio, image viewer) | 1 | MUST | IMPLEMENTED | ExoPlayer for video/audio; ImageDecoder for images |
 | MED-08 | Fingerprinting and duplicate detection | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). FingerprinterTest (unit). Instrumented duplicate tests written, not yet run |
-| MED-09 | Missing-media detection on project open | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaLibraryTest written, not yet run |
-| MED-10 | Relink with fingerprint check | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run. Relink to a file of another length (2026-12-07): clips are clamped to the new length as one undoable edit and the owner is told which changed (`RelinkEditsTest`, `RelinkMessagesTest`); relinking to a different media type is refused |
+| MED-09 | Missing-media detection on project open | 1 | MUST | TESTED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Instrumented MediaLibraryTest written, not yet run Part D: offline files show "This file was renamed, moved or deleted. Tap to relink." (raw errors go to the log only), "Offline: name" on the timeline, a relink card over the preview, and a re-check when the editor returns to the foreground. `EditorPartDTest.anOfflineFileShowsAFriendlyMessageAndRelinksNeverARawError` |
+| MED-10 | Relink with fingerprint check | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Mismatch warning with override. Instrumented MediaLibraryTest written, not yet run. Relink to a file of another length (2026-12-07): clips are clamped to the new length as one undoable edit and the owner is told which changed (`RelinkEditsTest`, `RelinkMessagesTest`); relinking to a different media type is refused Part D: the same flow (`RelinkFlow`) is opened from the editor's offline card; videos and photos are re-picked in the photo picker |
 | MED-11 | Remove from project (file untouched) | 1 | MUST | IMPLEMENTED |  |
 | MED-12 | Favorites | 1 | SHOULD | IMPLEMENTED | Favorites filter unit-tested in MediaQueryTest |
 | MED-13 | Media bins (folders) | 1 | SHOULD | IMPLEMENTED |  |
@@ -122,7 +124,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-05 | Solo audio track | 4 | MUST | NOT STARTED | |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED | |
 | TL-07 | Group tracks | 8 | SHOULD | NOT STARTED | |
-| TL-08 | Add clips from the media library | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` adds a video with its linked sound at the playhead from the media panel |
+| TL-08 | Add clips from the media library | 2 | MUST | TESTED | `ClipPlacementTest`; `EditorToolbarTest` adds a video with its linked sound at the playhead from the media panel Part D: Add media opens the photo picker and places the picks in order at the playhead as one edit (`ClipPlacement.addSequence`) |
 | TL-09 | Move clips within and between tracks | 2 | MUST | TESTED | `MoveTest`, `DragEditsTest`; `EditorScreenTest` drags a selected clip and its sound follows |
 | TL-10 | Split | 2 | MUST | TESTED | `SplitTest`; `EditorScreenTest` splits from the toolbar, then Undo and Redo |
 | TL-11 | Trim head and tail | 2 | MUST | TESTED | `TrimEditsTest`, `DragEditsTest`; `EditorScreenTest` trims by dragging the tail handle |
@@ -270,15 +272,15 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| EXP-01 | Basic export: whole timeline, 1080p30, H.264 + AAC, MP4, via shared compositor | 2 | MUST | IMPLEMENTED | `:engine:export`: each frame drawn by the preview's own `Compositor.renderFrame` into the H.264 encoder's input surface (EGL), PTS `FrameMath.timeOf(n)` (constant frame rate), project size and rate; sound from the shared `TimelineMixer` through a windowed-sinc resampler into AAC-LC 48 kHz stereo 192 kbps; MediaMuxer MP4. Bitrate table in DECISIONS.md. HDR tone-mapped as in the preview. Any clip that can't be drawn or heard fails the export with its reason. Unit: `ExportPlannerTest` (6), `EncoderChoiceTest` (3), `SincResamplerTest` (4). Device: `ExporterTest` written; on the CI emulator its video decoder (c2.goldfish.h264.decoder) returns no frames even in the preview path, so the export checks could not complete there (DEVELOPMENT_STATUS.md). Needs the phone |
+| EXP-01 | Basic export: whole timeline, 1080p30, H.264 + AAC, MP4, via shared compositor | 2 | MUST | VERIFIED | Owner: Part C checklist passed on the GT 50 Pro, 2026-12-08 (a 9:16 Original project exported as MP4 to a chosen folder plays in the gallery). `:engine:export`: each frame drawn by the preview's own `Compositor.renderFrame` into the H.264 encoder's input surface (EGL), PTS `FrameMath.timeOf(n)` (constant frame rate), project size and rate; sound from the shared `TimelineMixer` through a windowed-sinc resampler into AAC-LC 48 kHz stereo 192 kbps; MediaMuxer MP4. Bitrate table in DECISIONS.md. HDR tone-mapped as in the preview. Any clip that can't be drawn or heard fails the export with its reason. Unit: `ExportPlannerTest` (6), `EncoderChoiceTest` (3), `SincResamplerTest` (4). Device: `ExporterTest` written; on the CI emulator its video decoder (c2.goldfish.h264.decoder) returns no frames even in the preview path, so the export checks could not complete there (DEVELOPMENT_STATUS.md). Needs the phone |
 | EXP-02 | Foreground service with progress and cancel; partial files deleted | 2 | MUST | IMPLEMENTED | `ExportService`: foreground service of type mediaProcessing with a partial wake lock (keeps going with the screen off), notification with progress, time left and Cancel; also handles Android's mediaProcessing time limit. Cancel or failure deletes the temp file and the destination document (`ExporterTest.cancelDeletesThePartialFile`). Pauses while the phone is SEVERE or hotter, resumes at MODERATE (`ThermalGate`) |
-| EXP-03 | Write to temp file, then copy to the chosen destination | 2 | MUST | IMPLEMENTED | Written to app storage (no-backup files), then copied to the destination with truncate + sync, then the temp file is deleted (`ExporterTest.copyToTheDestinationDeletesTheTempFile` passed on the emulator, run 47914015338) |
-| EXP-04 | Custom filename and destination | 2 | MUST | IMPLEMENTED | Export sheet: destination and file name through the system Create document picker; default name "<project> yyyy-MM-dd HH.mm.mp4". When done: "Saved to …" with Open and Share. A picked but unused destination is deleted again |
+| EXP-03 | Write to temp file, then copy to the chosen destination | 2 | MUST | VERIFIED | Owner: Part C checklist passed on the GT 50 Pro, 2026-12-08 (a 9:16 Original project exported as MP4 to a chosen folder plays in the gallery). Written to app storage (no-backup files), then copied to the destination with truncate + sync, then the temp file is deleted (`ExporterTest.copyToTheDestinationDeletesTheTempFile` passed on the emulator, run 47914015338) |
+| EXP-04 | Custom filename and destination | 2 | MUST | VERIFIED | Owner: Part C checklist passed on the GT 50 Pro, 2026-12-08 (a 9:16 Original project exported as MP4 to a chosen folder plays in the gallery). Export sheet: destination and file name through the system Create document picker; default name "<project> yyyy-MM-dd HH.mm.mp4". When done: "Saved to …" with Open and Share. A picked but unused destination is deleted again Part D: editable file name (default project name plus date) and the gallery as default destination (MediaStore `Movies/VEDIT Studio`), with Change through SAF. Gallery saving needs the owner on the phone |
 | EXP-05 | Failed export leaves the project untouched and reports why | 2 | MUST | IMPLEMENTED | The export works on a frozen copy of the timeline and never writes the project. The sheet lists every reason before starting (empty timeline, missing or undecodable media, no usable encoder, low storage); failures during the export show the reason. `ExporterTest.failureLeavesNoFileAndTheManifestByteIdentical` |
-| EXP-06 | 480p, 720p, 1080p, 1440p; 4K where the encoder supports it | 6 | MUST | NOT STARTED | |
-| EXP-07 | 24, 25, 30, 50, 60 fps (plus 23.976 and 29.97) | 6 | MUST | NOT STARTED | |
+| EXP-06 | 480p, 720p, 1080p, 1440p; 4K where the encoder supports it | 2 | MUST | TESTED | Part D (2026-12-08): 720p, 1080p, 2K (1440p) and 4K (2160p) at the project's shape; the project's own class keeps its exact size. Options the encoder can't make are disabled with the reason. 480p is not offered (the owner's Part D list starts at 720p). "Won't add detail" note above the largest clip. `ExportOptionsTest`, `EditorPartDTest` |
+| EXP-07 | 24, 25, 30, 50, 60 fps (plus 23.976 and 29.97) | 2 | MUST | TESTED | Part D (2026-12-08): 24, 25, 30, 50, 60, plus the project's own rate (for example 23.976 or 29.97) when it is not in the list. Other rates show the nearest project frame (exact rationals, `FrameMath.nearestFrameTo`, `FrameRateConversion`). `ExportOptionsTest`, `FrameMathTest.nearestFrameAtAnotherRateIsExact`. Smoothness on the phone needs the owner |
 | EXP-08 | HEVC where supported | 6 | MUST | NOT STARTED | |
-| EXP-09 | Bitrate control, quality presets, size estimate | 6 | MUST | NOT STARTED | |
+| EXP-09 | Bitrate control, quality presets, size estimate | 2 | MUST | TESTED | Part D (2026-12-08): quality Auto (default), Smaller, Standard, High. Auto matches the highest source video bitrate, scaled and clamped; tables and formula in DECISIONS.md. Live size estimate. `ExportOptionsTest` (Auto on the TikTok clip within 5%, estimates per quality) |
 | EXP-10 | Report hardware limits before export starts | 6 | MUST | NOT STARTED | |
 | EXP-11 | Export history | 6 | MUST | NOT STARTED | |
 | EXP-12 | Export a range or individual clips | 6 | SHOULD | NOT STARTED | |
@@ -311,12 +313,12 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| SET-01 | Default aspect ratio, resolution, frame rate | 1 | MUST | IMPLEMENTED |  |
+| SET-01 | Default aspect ratio, resolution, frame rate | 1 | MUST | IMPLEMENTED | Part D: only the default aspect ratio remains (Original by default); resolution and frame rate now come from the first video (`AutoFormat`) |
 | SET-02 | Autosave interval and backup count | 1 | MUST | IMPLEMENTED |  |
 | SET-03 | Storage usage; clear cache and temp files | 1 | MUST | IMPLEMENTED |  |
 | SET-04 | Theme: dark or true black | 1 | SHOULD | IMPLEMENTED |  |
 | SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | NOT STARTED | |
-| SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 6 | MUST | NOT STARTED | |
+| SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 2 | MUST | IMPLEMENTED | Part D (2026-12-08): Settings › Export defaults: resolution (Same as project or a class), frame rate (Same as project or 24–60), quality (Auto) and save location (Gallery or Choose each time). Codec stays H.264 in v1; bitrate is set by quality |
 | SET-07 | AI defaults: model, accelerator, quality | 7 | MUST | NOT STARTED | |
 | SET-08 | Language | 9 | SHOULD | NOT STARTED | |
 

@@ -30,6 +30,11 @@ data class ImportReport(
     val added: List<MediaItem>,
     val duplicates: List<ImportDuplicate>,
     val failures: List<ImportFailure>,
+    /**
+     * The usable item for each picked file, in the order picked: newly added, or the one already in the
+     * project for a duplicate. Files that failed are left out. Used to place picks on the timeline.
+     */
+    val inOrder: List<MediaItem> = added,
 )
 
 sealed interface RelinkCheck {
@@ -43,12 +48,17 @@ sealed interface RelinkCheck {
  * nothing here writes to, moves or deletes an imported file.
  */
 @Singleton
-class MediaLibrary internal constructor(
+class MediaLibrary(
     context: Context,
     private val repository: ProjectRepository,
     private val io: CoroutineDispatcher,
     /** Takes a lasting read grant for a picked URI. Replaceable only so tests can use plain file URIs. */
     private val persistReadAccess: (ContentResolver, Uri) -> Unit,
+    /**
+     * Inspects a picked file. The device's [MediaProber] in the app; replaceable only so JVM tests can
+     * describe files that Robolectric's media framework can't read.
+     */
+    probe: ((Uri) -> ProbeResult)? = null,
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
@@ -57,7 +67,7 @@ class MediaLibrary internal constructor(
     ) : this(context, repository, io, { resolver, uri -> resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) })
 
     private val resolver = context.contentResolver
-    private val prober = MediaProber(resolver)
+    private val probeFile: (Uri) -> ProbeResult = probe ?: MediaProber(resolver)::probe
     private val thumbnails = ThumbnailGenerator(resolver)
 
     /** Imports [uris] into [session], skipping duplicates. [onProgress] gets (index, total, name). */
@@ -68,6 +78,7 @@ class MediaLibrary internal constructor(
         onProgress: (Int, Int, String) -> Unit,
     ): ImportReport = withContext(io) {
         val added = mutableListOf<MediaItem>()
+        val inOrder = mutableListOf<MediaItem>()
         val duplicates = mutableListOf<ImportDuplicate>()
         val failures = mutableListOf<ImportFailure>()
         uris.forEachIndexed { index, uri ->
@@ -75,14 +86,16 @@ class MediaLibrary internal constructor(
             val existing = session.manifest.value.media + added
             existing.firstOrNull { it.uri == uri.toString() }?.let {
                 duplicates += ImportDuplicate(it.displayName, it.displayName)
+                inOrder += it
                 return@forEachIndexed
             }
-            when (val probe = prober.probe(uri)) {
+            when (val probe = probeFile(uri)) {
                 is ProbeResult.Unsupported -> failures += ImportFailure(probe.displayName, probe.reason)
                 is ProbeResult.Supported -> {
                     val dup = existing.firstOrNull { it.fingerprint.matches(probe.fingerprint) }
                     if (dup != null) {
                         duplicates += ImportDuplicate(probe.displayName, dup.displayName)
+                        inOrder += dup
                         return@forEachIndexed
                     }
                     try {
@@ -103,6 +116,7 @@ class MediaLibrary internal constructor(
                     )
                     makeThumbnail(session.id, item)
                     added += item
+                    inOrder += item
                     session.update { m -> m.copy(media = m.media + item) }
                     VLog.i(TAG, "Imported ${item.type} ${item.metadata.container} into ${session.id}")
                 }
@@ -110,19 +124,27 @@ class MediaLibrary internal constructor(
         }
         onProgress(uris.size, uris.size, "")
         failures.forEach { VLog.w(TAG, "Import refused: ${it.name}: ${it.reason}") }
-        ImportReport(added, duplicates, failures)
+        ImportReport(added, duplicates, failures, inOrder)
     }
+
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, ImportReport>()
+
+    /** A report from creating project [projectId] from picked media, for the editor to show once it opens. */
+    fun leaveReport(projectId: String, report: ImportReport) { pending[projectId] = report }
+
+    /** The report left for [projectId], once; null if there is none. */
+    fun takeReport(projectId: String): ImportReport? = pending.remove(projectId)
 
     /** Ids of media whose files cannot be opened now, with the reason (MED-09). */
     suspend fun findMissing(items: List<MediaItem>): Map<String, String> = withContext(io) {
         items.mapNotNull { item ->
+            // The owner sees one plain sentence (MED-09); the raw error only goes to the log.
             val reason: String? = try {
                 val pfd = resolver.openFileDescriptor(Uri.parse(item.uri), "r")
-                if (pfd == null) "The file could not be opened." else { pfd.close(); null }
-            } catch (e: SecurityException) {
-                "Access to the file was revoked."
+                if (pfd == null) OFFLINE_MESSAGE else { pfd.close(); null }
             } catch (e: Exception) {
-                e.message ?: "The file could not be found."
+                VLog.w(TAG, "Can't open ${item.displayName}: ${e.javaClass.simpleName}: ${e.message}")
+                OFFLINE_MESSAGE
             }
             reason?.let { item.id to it }
         }.toMap()
@@ -136,7 +158,7 @@ class MediaLibrary internal constructor(
 
     /** Compares the file at [candidate] with [item]'s fingerprint (MED-10). */
     suspend fun checkRelink(item: MediaItem, candidate: Uri): RelinkCheck = withContext(io) {
-        when (val probe = prober.probe(candidate)) {
+        when (val probe = probeFile(candidate)) {
             is ProbeResult.Unsupported -> RelinkCheck.Unusable(probe.reason)
             is ProbeResult.Supported -> {
                 // Clips are typed by their media (a video clip can't show a photo), so the kind must match.
@@ -206,7 +228,9 @@ class MediaLibrary internal constructor(
         FingerprintMismatch.Content -> "Content differs: the start or end of the file is not the same."
     }
 
-    private companion object {
-        const val TAG = "MediaLibrary"
+    companion object {
+        private const val TAG = "MediaLibrary"
+        /** What the owner sees for a file that can no longer be opened (MED-09). */
+        const val OFFLINE_MESSAGE = "This file was renamed, moved or deleted. Tap to relink."
     }
 }

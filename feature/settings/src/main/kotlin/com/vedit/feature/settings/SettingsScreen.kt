@@ -44,8 +44,10 @@ import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.ThemeMode
 import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.Formatting
-import com.vedit.core.model.FrameRate
-import com.vedit.core.model.Resolution
+import com.vedit.core.model.ExportDefaults
+import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.ExportQuality
+import com.vedit.core.model.ExportResolution
 import com.vedit.core.ui.ConfirmDialog
 import com.vedit.core.ui.ErrorBanner
 import com.vedit.core.ui.ProgressDialog
@@ -57,7 +59,7 @@ import java.util.Locale
 
 private enum class Confirm { CLEAR_CACHE, CLEAR_THUMBS, CLEAR_LOGS, STOP_MIRROR }
 
-/** Settings (SET-01 to SET-04, PRJ-17, PRJ-19, INF-08) and the entry to device capabilities (DEV-01). */
+/** Settings (SET-01 to SET-04, SET-06 export defaults, PRJ-17, PRJ-19, INF-08) and the entry to device capabilities (DEV-01). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -84,16 +86,27 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
                 FilterChip(s.defaultOriginal, { viewModel.setOriginal() }, { Text("Original") })
                 AspectRatio.PRESETS.forEach { a -> FilterChip(!s.defaultOriginal && s.defaultAspect == a, { viewModel.setAspect(a) }, { Text(a.label) }) }
             }
+            Note(
+                if (s.defaultOriginal) "New projects take the shape of their first video or photo. Their resolution and frame rate come from the first video (photos only: 1080p, 30 fps)."
+                else "New projects are ${s.defaultAspect.label}. Their resolution and frame rate come from the first video (photos only: 1080p, 30 fps).",
+            )
+
+            SectionHeader("Export defaults")
             Group("Resolution") {
-                Resolution.SHORT_SIDE_PRESETS.forEach { r -> FilterChip(s.defaultShortSide == r, { viewModel.setShortSide(r) }, { Text(Resolution.shortSideLabel(r)) }) }
+                FilterChip(s.exportDefaults.resolution == null, { viewModel.setExportResolution(null) }, { Text("Same as project") })
+                ExportResolution.entries.forEach { r -> FilterChip(s.exportDefaults.resolution == r, { viewModel.setExportResolution(r) }, { Text(r.label) }) }
             }
             Group("Frame rate") {
-                FrameRate.PRESETS.forEach { f -> FilterChip(s.defaultFrameRate == f, { viewModel.setFrameRate(f) }, { Text(f.label) }) }
+                FilterChip(s.exportDefaults.frameRate == null, { viewModel.setExportFrameRate(null) }, { Text("Same as project") })
+                ExportDefaults.FRAME_RATES.forEach { f -> FilterChip(s.exportDefaults.frameRate == f, { viewModel.setExportFrameRate(f) }, { Text(f.label) }) }
             }
-            Note(
-                if (s.defaultOriginal) "New projects take the shape of their first video or photo, at ${Resolution.shortSideLabel(s.defaultShortSide)} and ${s.defaultFrameRate.label} fps."
-                else "New projects will be ${Resolution.forAspect(s.defaultAspect, s.defaultShortSide).label} at ${s.defaultFrameRate.label} fps.",
-            )
+            Group("Quality") {
+                ExportQuality.entries.forEach { q -> FilterChip(s.exportDefaults.quality == q, { viewModel.setExportQuality(q) }, { Text(q.label) }) }
+            }
+            Group("Save location") {
+                ExportLocation.entries.forEach { l -> FilterChip(s.exportDefaults.location == l, { viewModel.setExportLocation(l) }, { Text(l.label) }) }
+            }
+            Note("Auto quality matches your clips' bitrate. Gallery saves to Movies/VEDIT Studio. Each export can still change these.")
 
             SectionHeader("Saving and backups")
             Group("Autosave interval") {

@@ -25,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,7 +42,7 @@ data class PlaybackInputs(
 
     /** Media whose picture can't be shown, with the reason. */
     val pictureUnavailable: Map<String, String> =
-        missing.mapValues { (_, reason) -> "the file is missing (${reason.trimEnd('.')}). Relink it in Project › Media." } +
+        missing.mapValues { OFFLINE } +
             checks.mapNotNull { (id, c) -> c.pictureProblem?.let { id to it } }.filter { it.first !in missing }
 
     /** Media whose sound can't be played. */
@@ -48,6 +50,11 @@ data class PlaybackInputs(
 
     fun render() = RenderSnapshot(manifest.timeline, RenderProject(media, manifest.settings.resolution, pictureUnavailable))
     fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable)
+
+    companion object {
+        /** The picture reason for an offline file; the preview shows [OfflineNotice] for these instead. */
+        const val OFFLINE = "the file was renamed, moved or deleted"
+    }
 }
 
 /**
@@ -79,10 +86,16 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     val checks: StateFlow<Map<String, PlaybackCheck>> = _checks.asStateFlow()
     private val checkedUris = HashMap<String, String>()
 
-    private var inputs: PlaybackInputs? = null
+    private val inputsState = MutableStateFlow<PlaybackInputs?>(null)
+    private var inputs: PlaybackInputs?
+        get() = inputsState.value
+        set(value) { inputsState.value = value }
 
     /** What the preview is showing now: the project, missing media and codec checks (used by export). */
     val currentInputs: PlaybackInputs? get() = inputs
+
+    /** The inputs, once the project has reached playback (the export sheet can open before that). */
+    suspend fun awaitInputs(): PlaybackInputs = inputsState.filterNotNull().first()
     /** The decoder budget measured for this device (DEV-01). */
     val decodeBudget: DecodeBudget get() = budget
     private var clock: PlaybackClock? = null

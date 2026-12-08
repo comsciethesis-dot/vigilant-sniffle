@@ -21,7 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Search
@@ -59,7 +60,9 @@ private val SHEET_FILTERS = listOf(MediaFilter.ALL, MediaFilter.VIDEO, MediaFilt
 
 /**
  * Add media (TL-08, UI-05): the project's media as a 3-column grid of thumbnails with durations,
- * type filters and search. A tap adds the item at the playhead; a long-press previews it.
+ * type filters and search. A tap adds the item at the playhead; a long-press previews it. "From
+ * gallery" opens the system photo picker and "From files" (Add audio) the audio picker; what is picked
+ * is placed at the playhead in the order picked.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -72,6 +75,7 @@ fun MediaSheet(
     onClose: () -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
+    val audio = initialFilter == MediaFilter.AUDIO
     var search by rememberSaveable { mutableStateOf("") }
     var previewing by remember { mutableStateOf<MediaItem?>(null) }
     val shown = remember(media, missing, filter, search) { MediaQuery(filter = filter, search = search).apply(media, missing.keys) }
@@ -80,10 +84,10 @@ fun MediaSheet(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Close media") }
-                Text("Add media", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (audio) "Add audio" else "Add media", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onImport, Modifier.height(48.dp)) {
-                    Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                    Text("Import", Modifier.padding(start = 6.dp))
+                    Icon(if (audio) Icons.Outlined.LibraryMusic else Icons.Outlined.AddPhotoAlternate, contentDescription = null)
+                    Text(if (audio) "From files" else "From gallery", Modifier.padding(start = 6.dp))
                 }
             }
             OutlinedTextField(
@@ -95,9 +99,12 @@ fun MediaSheet(
             }
             when {
                 media.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("No media in this project yet. Import video, photos or music, then tap one to add it at the playhead.",
-                        style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = onImport, Modifier.padding(top = 12.dp)) { Text("Import media") }
+                    Text(
+                        if (audio) "No audio in this project yet. Pick music or sound files; they go on the timeline at the playhead."
+                        else "No media in this project yet. Pick videos and photos from the gallery; they go on the timeline at the playhead, in the order you pick them.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedButton(onClick = onImport, Modifier.padding(top = 12.dp)) { Text(if (audio) "Pick audio files" else "Pick from gallery") }
                 }
                 shown.isEmpty() -> Text("Nothing matches.", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyMedium)
                 else -> LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().padding(4.dp)) {

@@ -42,7 +42,7 @@ Milestone 2 Part B (playback) adds no third-party library. `:engine:render` and 
 | JUnit 4 | 4.13.2 | EPL-1.0 | Unit and instrumented tests |
 | kotlinx-coroutines-test | 1.11.0 | Apache-2.0 | Testing coroutines |
 | AndroidX Test core / runner / ext-junit | 1.7.0 / 1.7.0 / 1.3.0 | Apache-2.0 | Instrumented tests; `core` and `ext-junit` also in the editor's JVM UI test |
-| Robolectric | 4.18.1 | MIT | Added in M2 Part A (2026-12-07). Runs the editor screen on the JVM with native graphics, so real touches can be tested without an emulator (this container has no KVM, and the CI emulator job is manual) |
+| Robolectric | 4.18.1 | MIT | Added in M2 Part A (2026-12-07); used by `:feature:projects` tests from Part D. Runs the editor and projects screens on the JVM with native graphics, so real touches can be tested without an emulator (this container has no KVM, and the CI emulator job is manual) |
 | Compose UI test (`ui-test-junit4`, `ui-test-manifest`) | from Compose BOM 2026.12.00 | Apache-2.0 | Added in M2 Part A. Drives the editor screen in the Robolectric test: taps, swipes, long-press, pinch, screenshots |
 
 ## No new library in M2 Part C

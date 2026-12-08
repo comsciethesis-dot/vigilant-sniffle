@@ -16,7 +16,8 @@ sealed interface ExportState {
         val phase: Phase,
         val progress: ExportProgress,
     ) : ExportState
-    data class Done(val projectId: String, val uri: Uri, val displayName: String, val bytes: Long, val elapsedMs: Long) : ExportState
+    /** Saved at [uri]; [inGallery] when it went to Movies/VEDIT Studio. */
+    data class Done(val projectId: String, val uri: Uri, val displayName: String, val bytes: Long, val elapsedMs: Long, val inGallery: Boolean = false) : ExportState
     data class Failed(val projectId: String, val message: String) : ExportState
     data class Cancelled(val projectId: String) : ExportState
 
@@ -24,7 +25,7 @@ sealed interface ExportState {
 }
 
 /** What the owner asked for: the frozen [job], where it goes and under which name. */
-data class ExportRequest(val job: ExportJob, val destination: Uri, val displayName: String)
+data class ExportRequest(val job: ExportJob, val destination: ExportDestination, val displayName: String)
 
 /**
  * The one export of the app (EXP-04): started here, run by [ExportService] in a mediaProcessing

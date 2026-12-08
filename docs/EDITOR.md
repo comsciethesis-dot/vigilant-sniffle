@@ -1,6 +1,6 @@
 # The editor (Milestone 2 Part B)
 
-The editor is portrait, CapCut-style. It plays the timeline with sound. Export comes in Part C.
+The editor is portrait, CapCut-style. It plays the timeline with sound and exports MP4.
 
 ## Opening a project
 
@@ -26,7 +26,7 @@ The editor is portrait, CapCut-style. It plays the timeline with sound. Export c
 | Clips | **Split**, **Delete**, **Duplicate**, then **Unlink** for a linked video and sound, or **Duration** for a photo, and **More** |
 | A marker (tap it on the ruler) | **Name marker**, **Delete marker**, **More** |
 
-**Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **Import** adds new files. **Add audio** opens the same grid filtered to audio.
+**Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **From gallery** opens the system photo picker; the videos and photos you pick go on the timeline at the playhead in the order you picked them. **Add audio** opens the same grid filtered to audio; **From files** opens the files app in its Audio section.
 
 ## More
 
@@ -84,3 +84,22 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 - Undo and Redo keep the last 200 edits of the open project. Closing the project clears them.
 - Changing the project's frame rate also clears them, because every clip moves to the nearest frame of the new rate.
 - Your media files are never changed: clips only refer to them.
+
+## New project (Part D)
+
+**New project** on the Projects screen opens the system photo picker straight away. Pick videos and photos (in the order you want them) and tap **Add**: the project is created as "Project <date> <time>", the clips go on the main video track in that order with their sound linked, and the editor opens. **Cancel** creates nothing. The resolution and frame rate come from the first video (720p/1080p/2K/4K by its short side; the nearest standard frame rate); photos only give 1080p at 30 fps. The shape is Original. Rename the project by tapping its name in the editor's top bar, or from the project list.
+
+## Export
+
+**Export** in the top bar opens the export sheet:
+- **File name**: the project name plus the date; edit it freely.
+- **Resolution**: 720p, 1080p, 2K or 4K at the project's shape; options the phone's encoder can't make are greyed out with the reason. Above your largest clip it says exporting larger won't add detail.
+- **Frame rate**: 24, 25, 30, 50 or 60 (plus the project's own rate). A different rate shows the nearest project frame for each output frame.
+- **Quality**: Auto (matches your clips' bitrate), Smaller, Standard or High. The estimated size updates as you change things.
+- **Save location**: the gallery (Movies/VEDIT Studio) by default; **Change** picks a folder and file instead.
+
+Defaults for all of these are in Settings › Export defaults.
+
+## Offline files
+
+If a file used in the project is renamed, moved or deleted (or its access is lost), its clip shows **Offline** on the timeline and the preview says "This file was renamed, moved or deleted. Tap to relink." Tap it, pick the file again, and VEDIT Studio checks it is the same file (it warns if not, and you can still use it). The check runs again every time you come back to the app.

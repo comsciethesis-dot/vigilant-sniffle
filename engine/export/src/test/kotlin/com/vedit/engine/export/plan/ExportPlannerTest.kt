@@ -19,7 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** EXP-05 / DEV-03: the bitrate table, the size estimate and the free-space rule. */
+/** EXP-05 / DEV-03: the Standard bitrate table, the size estimate and the free-space rule. */
 class ExportPlannerTest {
     private fun timeline(endUs: Long) = Timeline(listOf(
         Track("t1", TrackKind.VIDEO, "Video 1", listOf(Clip("c1", "m1", ClipKind.IMAGE, 0, endUs))),
@@ -32,8 +32,9 @@ class ExportPlannerTest {
         assertEquals(16_000_000, ExportPlanner.videoBitrate(Resolution(1920, 1080), FrameRate.FPS_29_97))
         assertEquals(16_000_000, ExportPlanner.videoBitrate(Resolution(1080, 1920), FrameRate.FPS_30)) // portrait = same row
         assertEquals(24_000_000, ExportPlanner.videoBitrate(Resolution(1920, 1080), FrameRate.FPS_60))
-        assertEquals(16_000_000, ExportPlanner.videoBitrate(Resolution(1080, 1350), FrameRate.FPS_25)) // 4:5 fits the 1080p row
-        assertEquals(24_000_000, ExportPlanner.videoBitrate(Resolution(2520, 1080), FrameRate.FPS_30)) // 21:9 1080 is above 1080p pixels
+        // Since Part D other shapes scale by pixel count against the 16:9 frame of their class.
+        assertEquals(11_250_000, ExportPlanner.videoBitrate(Resolution(1080, 1350), FrameRate.FPS_25)) // 4:5: 0.703 of 1080p
+        assertEquals(21_000_000, ExportPlanner.videoBitrate(Resolution(2520, 1080), FrameRate.FPS_30)) // 21:9: 1.3125 of 1080p
         assertEquals(45_000_000, ExportPlanner.videoBitrate(Resolution(3840, 2160), FrameRate.FPS_24))
         assertEquals(68_000_000, ExportPlanner.videoBitrate(Resolution(2160, 3840), FrameRate.FPS_60))
     }
