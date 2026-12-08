@@ -19,7 +19,7 @@ _Last updated: 2026-12-08, end of Milestone 3 Part B2. Part C (keyframes) not st
 ## What builds
 
 - **Local:** `assembleDebug testDebugUnitTest test`: BUILD SUCCESSFUL, 386 unit tests, 0 failed (core:model 170, core:project 51, core:data 5, engine:audio 21, engine:export 21, engine:media 21, engine:render 36, feature:editor 55, feature:media 3, feature:projects 3). APK badging: versionCode 9, 0.3.0-m3b2, no INTERNET permission, 27.7 MB.
-- **CI:** see the push run for the final commit (filled in below once observed).
+- **CI:** run 48087293619 (push, commit 2e14691): Build, unit tests, debug-latest: success. 390 unit tests, 390 passed (the 386 plus the buildSrc manifest-policy tests). Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (same certificate `c64d5d27…ad7f`, versionCode 9, 0.3.0-m3b2). Published `vedit-studio-debug.apk` on `debug-latest`: 27,669,067 bytes, SHA-256 `cb324503…acb3`, read back and matched. The instrumented job is manual (skipped on push).
 
 ## Instrumented tests
 
