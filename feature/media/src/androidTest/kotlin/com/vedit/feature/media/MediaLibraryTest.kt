@@ -56,7 +56,7 @@ class MediaLibraryTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(root, "settings.preferences_pb") })
         manager = ProjectSessionManager(repo, settings, SessionMarkers(File(root, "app")), CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // Plain file URIs cannot hold persistable grants; everything else is the production code path.
-        library = MediaLibrary(context, repo, Dispatchers.IO) { _, _ -> }
+        library = MediaLibrary(context, repo, Dispatchers.IO, persistReadAccess = { _, _ -> })
     }
 
     @After fun tearDown() {
