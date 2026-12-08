@@ -1,63 +1,46 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, end of the Milestone 3 Part A session (overlays, transforms, canvas, speed, freeze)._
+_Last updated: 2026-12-08, end of the Milestone 3 Part B session (text and subtitles, plus the owner's fixes)._
 
 ## Where work stopped
 
-**Milestone 3 Part A is done. Part B (text) and Part C (keyframes) have not been started.**
+**Milestone 3 Part B is done. Part C (keyframes) has not been started.**
 
-- **Housekeeping:** PRJ-01, EXP-02, EXP-05, EXP-06, EXP-07, EXP-09, SET-06, MED-09 and MED-10 set to VERIFIED from the owner's report (2026-12-08). VID-19 added. Emulators now decode with a software decoder (`DecoderChoice`, `EmulatorCheck`); real devices keep hardware.
-- **Model (`:core:model`):** `ClipVisual` (position, scale, rotation, flips, crop, opacity, fit, background, blend), speed and keep pitch, freeze frames; `VisualEdits`, `SpeedEdits`, `ReplaceEdits`, `ClipPlacement.addOverlay`; `VisualGeometry`, `Snapping2D`, `CropDrag`, `BlendMath`, `AutoCrop`.
-- **Project (`:core:project`):** schema v3 with migration `v2ToV3` and a fixture test.
-- **Render (`:engine:render`):** offscreen canvas with two FBOs; transforms, crop, flips, opacity, blend modes, colour and blur backgrounds, all inside `Compositor.renderFrame`.
-- **Audio (`:engine:audio`):** `SpeedStage`, WSOLA keep-pitch or varispeed, used by preview and export.
-- **Editor:** Overlay on the main level; clip sub-levels Transform, Crop, Flip, Opacity, Canvas, Speed, Blend (each with ←), plus Freeze and Replace; on-preview box with drag, pinch, rotate, snapping guides and haptics; crop handles; Auto-crop; Edit options › Safe area.
-- **Version:** versionCode 6, `0.3.0-m3a`.
+- **Housekeeping:** VID-02..VID-10, VID-19, TL-14 and PRV-06 set to VERIFIED from the owner's Part A report (2026-12-08, 0.3.0-m3a).
+- **AAC sync (EXP-01):** the encoder+decoder delay is measured on the device, whole priming units are dropped, units are timestamped by count, padding past the end is dropped, and both tracks end with an end-of-stream sample at the exact end time.
+- **Model (`:core:model`):** Text and Subtitles track kinds, text clips and cues, `TextStyle`, `TextPresets`, `BundledFonts`, `TextEdits`, `Srt` (parse with line-numbered problems, write), `PreviewHitTest`, `PivotGesture`.
+- **Project (`:core:project`):** schema v4, migration `v3ToV4` with fixture; `fonts` list.
+- **Render (`:engine:render`):** `FontRegistry` (bundled OFL fonts, imported TTF/OTF in `files/fonts`), `TextRenderer` (StaticLayout in reference units, cached), `TextTextures`, `TextPlanner`; text drawn inside `Compositor.renderFrame` after the pictures.
+- **Editor:** Text and Subtitles on the main level; text panel (Edit text, Font, Style › Colour/Size/Bold/Italic/Stroke/Shadow/Box, Alignment, Presets, Transform, Opacity, Blend); cue tools (Timing, Track style, Position, Add cue, Export SRT); SRT import/export and font import through SAF; tap-to-select on the preview; pinch/twist about the fingers; relink banner at the top; toolbar labels 12 sp, wrapping, never cut.
+- **Version:** versionCode 7, `0.3.0-m3b`.
 
 ## What builds
 
-- **Local:** `assembleDebug testDebugUnitTest :core:model:test :core:project:test`: BUILD SUCCESSFUL. 310 unit tests, 0 failed (core:model 143, core:project 45, core:data 5, engine:audio 21, engine:export 17, engine:media 21, engine:render 23, feature:editor 29, feature:media 3, feature:projects 3).
-- **CI run 48028668887 (commit b1e5e93, workflow_dispatch):**
-  - Build, unit tests, debug-latest: success. 314 tests, 314 passed (the 310 plus the buildSrc manifest-policy tests). Manifest policy OK.
-  - APK on the `debug-latest` pre-release: `vedit-studio-debug.apk`, 79,938,316 bytes, SHA-256 `01605d26…984b`, versionCode 6, `0.3.0-m3a`.
-  - Instrumented tests (emulator API 36): 18 tests, 17 passed, 1 failed (below).
-- **Earlier runs this session:**
-  - 48024600526: the instrumented APKs didn't compile (`MediaLibraryTest` still used the pre-Part-D constructor). Fixed.
-  - 48026559737 and its one re-run: `NewProjectFlowTest` failed with "Failed to inject touch input", a race with the project list loading. Fixed: the test waits for the list.
+- **Local:** `assembleDebug testDebugUnitTest :core:model:test :core:project:test`: BUILD SUCCESSFUL. 352 unit tests, 0 failed (core:model 162, core:project 48, core:data 5, engine:audio 21, engine:export 21, engine:media 21, engine:render 31, feature:editor 37, feature:media 3, feature:projects 3). The APK's badging shows versionCode 7, 0.3.0-m3b, and no INTERNET permission.
+  - Maven Central answered 429 for Robolectric's `nativeruntime-dist-compat` jar here; the jar was fetched once by hand (SHA-1 checked against Central) and served to Gradle from a local repository through an init script kept outside the repository. CI is unaffected.
+- **CI:** CI_RESULT
 
 ## Instrumented tests
 
-Emulator: API 36, x86_64, swiftshader, CI workflow_dispatch. With the software decoder, the emulator decodes for the first time.
-
-- **Passed:**
-  - `LookParityTest.transformedOverlayExportsWhatThePreviewDraws` (PSNR ≥ 30 dB at 3 times).
-  - `LookParityTest.blendShadersMatchTheCpuReference`.
-  - `ExporterTest`: parity, preview path, cancel, forced failure and copy.
-  - All `:engine:media` and `:feature:media` tests.
-- **Failed:** `ExporterTest.exportsH264AndAacAtTheProjectSizeAndRate`: "audio 5064000 vs video 5000000". The AAC track is 64 ms (three AAC frames) longer than the 5 s video; the limit is one video frame.
-  - The mixer feeds exactly 5 s of samples, so the extra length is the encoder's priming and padding, written without an edit list.
-  - The test had never run before (no decoding on the emulator), so this is not new in M3A. The test timeline has no speed changes.
-  - Not fixed this session.
-- The PSNR values are only in logcat, which CI doesn't keep. The artifact host is blocked from this environment.
+INSTRUMENTED_RESULT
 
 ## Test notes
 
 - The editor UI tests run on Robolectric at `w403dp-h881dp-port-xxhdpi` (≈1208×2644 px).
 - Toolbar buttons are found inside the toolbar and scrolled into view. Going back to the main level from clip tools deselects, so the tests reselect a clip before dragging it.
-- `EditorVisualTest` removes the sample's offline song first, because its relink card covers the middle of the preview.
+- `EditorTextTest` covers text, tap-to-select, the relink banner (the preview stays touchable under it), labels at every level, SRT and font import. `EditorLargeFontTest` checks labels at 130% font size (Android's non-linear font scaling).
 - `NewProjectFlowTest` replaces the system pickers with a recording `ActivityResultRegistry` and the prober with file descriptions.
 - Play isn't pressed in JVM tests (Robolectric runs Choreographer callbacks back to back).
 - `ExporterTest` uses the export engine directly (the same `Exporter` the service runs); the service, notification and SAF picker are covered by the owner checklist.
 
 ## What isn't verified
 
-Everything in M3 Part A needs the GT 50 Pro, in particular:
-- the gestures' feel and the haptic tick
-- crop handles on a real screen
-- Auto-crop on the black-barred screen recording (frame sampling is only tested on generated frames)
-- keep-pitch sound quality at 0.25x and 4x
-- blur and colour backgrounds
-- export of all of it
+Everything in M3 Part B needs the GT 50 Pro, in particular:
+- typing and the keyboard with the text field in the toolbar
+- the feel of tap-to-select and the pivoting pinch/twist
+- fonts and emoji as the phone renders them, imported fonts from the phone's storage
+- the SRT and font pickers (SAF) on XOS
+- sound sync at the start and end of a real export
 
 ## Known gaps
 
@@ -66,12 +49,11 @@ Everything in M3 Part A needs the GT 50 Pro, in particular:
 - **EXP-08:** HEVC is not offered; export is H.264 only.
 - **Thermal:** export only pauses at SEVERE; it doesn't slow down at MODERATE.
 - **HDR:** static metadata (MaxCLL) isn't read; sources are assumed to peak at 1000 nits.
-- **Export audio length:** the AAC track runs 64 ms past the video on the emulator (see above).
-- **Gestures under the offline card:** while a file is offline, its relink card sits over the middle of the preview and takes touches there.
-- **Not built:** a gesture rotates about the clip's centre, not about the fingers; a tap on the preview doesn't select the clip under it.
+- **TXT-05:** text has a fixed transform and opacity; keyframes are Part C.
+- **Subtitles:** a cue can't be dragged on the preview (Position sets the track's height); cue edits on the timeline use the Timing row or trim/move.
+- **AAC start:** up to half an AAC frame (10.7 ms) of the measured delay can remain, under one frame.
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3a) from `debug-latest` over 0.2.0-m2d and work through the M3 Part A checklist.
-2. Investigate the AAC length: trim the last packet's padding, or write the priming as an edit list if MediaMuxer allows it.
-3. **Milestone 3 Part B (text)**, only after the owner's report.
+1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3b) from `debug-latest` over 0.3.0-m3a and work through the M3 Part B checklist.
+2. **Milestone 3 Part C (keyframes)**, only after the owner's report.
