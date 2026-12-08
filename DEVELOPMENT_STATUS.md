@@ -1,8 +1,30 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, end of the Milestone 3 Part B session (text and subtitles, plus the owner's fixes)._
+_Last updated: 2026-12-08, urgent-fix session: the GT 50 Pro refused 0.3.0-m3b ("package appears to be invalid"). Nothing else was changed._
 
-## Where work stopped
+## Urgent fix: 0.3.0-m3b-fix1 (versionCode 8)
+
+**What was compared** (local builds of m3a at 16f299e and main at 8e7988a; the local main APK is byte-identical to the published m3b file, SHA-256 `b4b027e7…caa30`):
+- `apksigner verify --verbose --print-certs`: both verify, v2 only (v1, v3 false; minSdk 35 needs only v2), one signer, same certificate `c64d5d27…ad7f`.
+- `aapt2 dump badging` and the manifest tree: identical except versionCode/versionName. No `testOnly`, no new intent filters, providers or exported changes, minSdk 35, targetSdk 37.
+- `zipalign -c -P 16 -v 4`: both pass (native libraries stored and 16 KB aligned).
+- Zip structure: all CRCs good, local headers match the central directory, no duplicate or odd entry names.
+- File listing: m3b adds only 14 files in `assets/fonts` (8 TTF fonts, 6 OFL licences). All dex files and native libraries are the same list; `classes.dex` is the same size.
+- Size: m3a 79,938,316 bytes, m3b 81,359,423 bytes. 79 MB of that is unshrunk dex stored uncompressed; 42 MB is the Material icons library (11,400 icons, about 100 used).
+- CI publish step: it uploads `app/build/outputs/apk/debug/app-debug.apk`, AGP's final signed and aligned APK, not an intermediate.
+
+**Cause: not confirmed.** No defect was found in the m3b APK; every tool accepts it. The phone's real error code (INSTALL_FAILED_… / INSTALL_PARSE_FAILED_…) is needed to know. The measurable differences from m3a are the size (now over 80 MB) and the font assets.
+
+**Changed (owner's choice):**
+- Dex stored compressed (`packaging.dex.useLegacyPackaging = true`): APK 81.4 MB → 27.6 MB. No code change; native libraries still stored and 16 KB aligned.
+- INF-09: CI APK release gate `.github/scripts/check_apk.sh`, run on the exact file to publish: zip CRCs, apksigner (v2/v3, one signer, pinned project certificate), aapt2 badging (package, minSdk 35), no `android:testOnly`, `zipalign -c -P 16 -v 4`. Any failure stops the job before debug-latest is touched. After upload, CI downloads the asset and compares its SHA-256. Locally: passes the m3b and fix1 APKs, fails a byte-corrupted copy (CRC + apksigner) and a `-Pandroid.injected.testOnly=true` build (badging + manifest).
+- Version `0.3.0-m3b-fix1`, versionCode 8. Same signing key, same schema v4, same app code as m3b.
+
+**CI:** run 48066809202 (commit ca238fd, branch `claude/bold-mccarthy-hl1ag3`): build, 356 unit tests (356 passed), manifest policy OK, APK gate passed, published `vedit-studio-debug.apk` 27,554,371 bytes, SHA-256 `0048addf…7c8a`, read back and matched.
+
+**Owner:** install `vedit-studio-debug.apk` (0.3.0-m3b-fix1) from debug-latest over 0.3.0-m3a, without uninstalling. If it is refused too: check free storage (the old 81 MB downloads can be deleted), and if possible run `adb install -r vedit-studio-debug.apk` from a computer and send the INSTALL_FAILED_… line; that names the real cause.
+
+## Where milestone work stopped
 
 **Milestone 3 Part B is done. Part C (keyframes) has not been started.**
 
@@ -65,5 +87,5 @@ Everything in M3 Part B needs the GT 50 Pro, in particular:
 ## Exact next step
 
 1. **Next session, first:** run the manual emulator job once, read the "Device crash log" group, and fix the export crash (if it is the end-of-stream sample, drop it and trim the audio by the last unit's duration instead; if it is the probe, move it out of the export's path). Then confirm acceptance 2 and 5 (`ExporterTest`, `TextParityTest`).
-2. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3b) from `debug-latest` over 0.3.0-m3a and work through the M3 Part B checklist.
+2. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3b-fix1) from `debug-latest` over 0.3.0-m3a and work through the M3 Part B checklist. If the phone refuses it, get the INSTALL_FAILED code (above) before any other work.
 3. **Milestone 3 Part C (keyframes)**, only after the owner's report and the export fix.
