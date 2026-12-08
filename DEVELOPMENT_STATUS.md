@@ -13,8 +13,9 @@ _Last updated: 2026-12-08, end of Milestone 3 Part C (keyframes, drag-and-drop).
 
 ## What builds
 
-- **Local:** `assembleDebug testDebugUnitTest test`: BUILD SUCCESSFUL, 386 unit tests, 0 failed (core:model 170, core:project 51, core:data 5, engine:audio 21, engine:export 21, engine:media 21, engine:render 36, feature:editor 55, feature:media 3, feature:projects 3). APK badging: versionCode 9, 0.3.0-m3b2, no INTERNET permission, 27.7 MB.
-- **CI:** run 48087293619 (push, commit 2e14691): Build, unit tests, debug-latest: success. 390 unit tests, 390 passed (the 386 plus the buildSrc manifest-policy tests). Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (same certificate `c64d5d27…ad7f`, versionCode 9, 0.3.0-m3b2). Published `vedit-studio-debug.apk` on `debug-latest`: 27,669,067 bytes, SHA-256 `cb324503…acb3`, read back and matched. The instrumented job is manual (skipped on push).
+- **Local:** `assembleDebug` BUILD SUCCESSFUL. Unit tests that run here passed: core:model 191, core:project 54, core:data 5, engine:audio 21, feature:media 3. The Robolectric suites (engine:media, engine:render, engine:export, feature:editor, feature:projects) can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
+- **CI:** run 48109521917 (push, commit a853e11): Build, unit tests, debug-latest: success. **427 unit tests, 427 passed, 0 failed.** Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (same certificate `c64d5d27…ad7f`, versionCode 10, 0.3.0-m3c). Published `vedit-studio-debug.apk` on `debug-latest`: 27,767,418 bytes, SHA-256 `8f337df7…707e`, read back and matched.
+- The run before it (48108203141, commit 85d52e1) failed one test, `EditorKeyframeTest.theCurveEditor…`: the curve editor's five preset chips didn't fit the panel, so "Smooth" couldn't be tapped. Fixed in a853e11 (the chips scroll).
 
 ## Instrumented tests
 
