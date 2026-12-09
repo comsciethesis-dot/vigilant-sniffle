@@ -8,8 +8,8 @@ package com.vedit.engine.render.effects
  * Inputs: `uSrc` is the previous pass's result (the effect's input for the first pass), `uOrig` the effect's
  * input; both are premultiplied RGBA. `uP[0..15]` are the effect's drive slots ([com.vedit.core.model.effect.EffectDrive]),
  * `uStep` its noise step and `uSeed` the clip's seed, so every random pattern depends only on seed and time.
- * `uEdge` is what shows where a moved picture leaves the frame: opaque black for the whole canvas, transparent
- * for one layer (so the layers below show). Output is premultiplied.
+ * `uEdge` is what shows where a moved picture leaves the frame: opaque (the whole canvas: its mirror image is
+ * shown, and split gaps are black) or transparent (one layer, so the layers below show). Output is premultiplied.
  */
 internal object EffectGlsl {
     const val VERTEX = """#version 300 es
@@ -44,8 +44,13 @@ vec2 T(vec2 c) { return vec2(c.x, 1.0 - c.y); }
 bool outside(vec2 c) { return c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0; }
 // The previous result, clamped at the edges (filters).
 vec4 S(vec2 c) { return texture(uSrc, T(clamp(c, 0.0, 1.0))); }
-// The previous result, uEdge outside the frame (moved pictures).
-vec4 SE(vec2 c) { return outside(c) ? uEdge : texture(uSrc, T(c)); }
+// The previous result for moved pictures: outside the frame the whole canvas shows its mirror image (no
+// black corners), one layer shows uEdge (transparent, so the layers below show).
+vec4 SE(vec2 c) {
+    if (!outside(c)) return texture(uSrc, T(c));
+    if (uEdge.a < 0.5) return uEdge;
+    return texture(uSrc, T(vec2(1.0 - abs(1.0 - mod(c.x, 2.0)), 1.0 - abs(1.0 - mod(c.y, 2.0)))));
+}
 // The effect's input.
 vec4 O(vec2 c) { return texture(uOrig, T(clamp(c, 0.0, 1.0))); }
 // Lengths in canvas heights <-> canvas coordinates.

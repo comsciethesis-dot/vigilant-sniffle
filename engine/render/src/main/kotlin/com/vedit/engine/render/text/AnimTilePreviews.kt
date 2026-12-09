@@ -2,9 +2,11 @@ package com.vedit.engine.render.text
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.opengl.GLES30
 import android.util.LruCache
 import com.vedit.core.model.VLog
+import com.vedit.core.model.effect.EffectRegistry
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.text.anim.AnimTab
 import com.vedit.core.model.text.anim.PieceUnit
@@ -13,6 +15,7 @@ import com.vedit.core.model.text.anim.TextAnimation
 import com.vedit.core.model.visual.ClipVisual
 import com.vedit.core.model.visual.Transform3D
 import com.vedit.core.model.visual.VisualGeometry
+import com.vedit.engine.render.effects.EffectTileScene
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.gl.RenderTexture
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -26,6 +29,12 @@ import kotlin.coroutines.coroutineContext
 /** A tile's moving picture: [frames] shown [frameMs] apart, in a loop. One frame for None. */
 class TileFrames(val frames: List<Bitmap>, val frameMs: Long)
 
+/** Where the Effects panel and Effects Studio get effect tiles from (the GPU renderer in the app, a stand-in in tests). */
+interface EffectTileSource {
+    /** The moving tile of effect [effectId]; [large] for Effects Studio. Throws if it can't be drawn. */
+    suspend fun effectFrames(effectId: String, large: Boolean = false): TileFrames
+}
+
 /** Where the Animations panel gets its tile previews from (the GPU renderer in the app, a stand-in in tests). */
 interface AnimTileSource {
     /** The tile of preset [presetId] ([tab]'s None when null). Throws if it can't be drawn. */
@@ -36,9 +45,10 @@ interface AnimTileSource {
  * The panel's tile previews (TXT-07): "ABC123" ("ABC 123" for word and caption presets, which need two words)
  * animated by each preset, drawn by the same [AnimatedTextDrawer] as Compositor.renderFrame, on its own GL
  * context and thread, read back into small bitmaps and cached (least recently used beyond [maxBytes]). Tiles
- * ask only while they are on screen, so off-screen tiles cost nothing.
+ * ask only while they are on screen, so off-screen tiles cost nothing. The same renderer, thread and cache draw
+ * the effect tiles (FX-03): the built-in sample scene with each effect ([EffectTileScene]).
  */
-class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes: Int = 48 * 1024 * 1024) : AnimTileSource {
+class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes: Int = 48 * 1024 * 1024) : AnimTileSource, EffectTileSource {
     private val thread = Executors.newSingleThreadExecutor { r -> Thread(r, "anim-tiles").apply { isDaemon = true } }
     private val dispatcher = thread.asCoroutineDispatcher()
     private val cache = object : LruCache<String, TileFrames>(maxBytes) {
@@ -50,7 +60,46 @@ class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes:
         val egl = EglCore()
         val drawer = AnimatedTextDrawer(renderer)
         val target = RenderTexture(WIDTH, HEIGHT)
-        val pixels: ByteBuffer = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder())
+        val pixels: ByteBuffer = ByteBuffer.allocateDirect(LARGE_WIDTH * LARGE_HEIGHT * 4).order(ByteOrder.nativeOrder())
+        val small by lazy { EffectTileScene(WIDTH, HEIGHT) }
+        val large by lazy { EffectTileScene(LARGE_WIDTH, LARGE_HEIGHT) }
+    }
+
+    override suspend fun effectFrames(effectId: String, large: Boolean): TileFrames {
+        val key = "fx:$effectId:$large"
+        cache.get(key)?.let { return it }
+        return withContext(dispatcher) {
+            cache.get(key) ?: renderEffect(effectId, large).also { cache.put(key, it) }
+        }
+    }
+
+    private suspend fun renderEffect(effectId: String, large: Boolean): TileFrames {
+        val def = EffectRegistry.byId(effectId) ?: error("Unknown effect $effectId")
+        val g = gl ?: Gl(renderer).also { gl = it }
+        g.egl.makeDefaultCurrent()
+        val scene = if (large) g.large else g.small
+        val w = if (large) LARGE_WIDTH else WIDTH
+        val h = if (large) LARGE_HEIGHT else HEIGHT
+        val count = (EFFECT_LOOP_US / FRAME_US).toInt()
+        val frames = ArrayList<Bitmap>(count)
+        for (i in 0 until count) {
+            coroutineContext.ensureActive()
+            scene.draw(def, i * FRAME_US, EFFECT_LOOP_US, SEED)
+            frames += readBack(g, w, h, flip = true)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        return TileFrames(frames, FRAME_US / 1000)
+    }
+
+    /** The bound buffer as a bitmap; [flip] turns GL's bottom row 0 into the bitmap's top row. */
+    private fun readBack(g: Gl, w: Int, h: Int, flip: Boolean): Bitmap {
+        g.pixels.clear()
+        GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, g.pixels)
+        g.pixels.rewind()
+        val argb = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        argb.copyPixelsFromBuffer(g.pixels)
+        val upright = if (!flip) argb else Bitmap.createBitmap(argb, 0, 0, w, h, Matrix().apply { preScale(1f, -1f) }, false).also { argb.recycle() }
+        return upright.copy(Bitmap.Config.RGB_565, false).also { upright.recycle() }
     }
 
     override suspend fun frames(presetId: String?, tab: AnimTab): TileFrames {
@@ -90,12 +139,7 @@ class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes:
             GLES30.glClearColor(BG_R, BG_G, BG_B, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             g.drawer.draw(a, base, k.toFloat(), g.egl.maxTextureSize)
-            g.pixels.clear()
-            GLES30.glReadPixels(0, 0, WIDTH, HEIGHT, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, g.pixels)
-            g.pixels.rewind()
-            val argb = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-            argb.copyPixelsFromBuffer(g.pixels)
-            frames += argb.copy(Bitmap.Config.RGB_565, false).also { argb.recycle() }
+            frames += readBack(g, WIDTH, HEIGHT, flip = false)
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         return TileFrames(frames, FRAME_US / 1000)
@@ -104,6 +148,11 @@ class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes:
     companion object {
         const val WIDTH = 180
         const val HEIGHT = 120
+        /** Effects Studio's larger tiles. */
+        const val LARGE_WIDTH = 360
+        const val LARGE_HEIGHT = 240
+        /** Effect tiles loop over this long (Slow Zoom runs once through). */
+        private const val EFFECT_LOOP_US = 2_400_000L
         private const val FRAME_US = 1_000_000L / 15
         private const val TRANSITION_US = 800_000L
         private const val HOLD_US = 600_000L

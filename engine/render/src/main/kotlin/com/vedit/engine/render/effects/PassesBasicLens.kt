@@ -8,12 +8,12 @@ internal object PassesBasicLens {
 vec4 effect(vec2 c) { return mix(O(c), S(c), uP[1]); }
 """,
         ),
-        "sharpen" to blur { it[1] } + frag(
+        "sharpen" to blur { it[1] * 2f } + frag(
             """
 vec4 effect(vec2 c) {
     vec4 o = O(c);
     vec4 b = S(c);
-    vec3 r = o.rgb + (o.rgb - b.rgb) * uP[0];
+    vec3 r = o.rgb + (o.rgb - b.rgb) * uP[0] * 1.6;
     return vec4(clamp(r, 0.0, o.a), o.a);
 }
 """,
@@ -63,7 +63,7 @@ vec4 effect(vec2 c) {
 vec4 effect(vec2 c) {
     vec4 o = S(c);
     vec3 rgb = unpre(o);
-    float l = max(rgb.r, max(rgb.g, rgb.b));
+    float l = luma(rgb);
     float k = max(l - uP[1], 0.0) / max(1.0 - uP[1], 0.05);
     return vec4(rgb * k * k * vec3(uP[2], uP[3], uP[4]) * o.a, o.a);
 }
@@ -73,7 +73,7 @@ vec4 effect(vec2 c) {
             """
 vec4 effect(vec2 c) {
     vec4 o = O(c);
-    vec3 r = o.rgb + S(c).rgb * uP[0] * 2.2;
+    vec3 r = o.rgb + S(c).rgb * uP[0] * 0.9;
     return vec4(min(r, vec3(o.a)), o.a);
 }
 """,
@@ -85,8 +85,8 @@ vec4 effect(vec2 c) {
 vec4 effect(vec2 c) {
     vec2 f = vec2(uP[1], uP[2]);
     float d = length(toH(c) - toH(f));
-    float amount = smoothstep(uP[3] * 0.5, uP[3] * 0.5 + 0.35, d);
-    float r = uP[0] * amount;
+    float amount = smoothstep(uP[3] * 0.5, uP[3] * 0.5 + 0.25, d);
+    float r = uP[0] * 1.6 * amount;
     if (r < 0.0008) return S(c);
     vec4 sum = vec4(0.0);
     float total = 0.0;
@@ -189,7 +189,7 @@ vec4 effect(vec2 c) {
                 """
 vec4 effect(vec2 c) {
     vec2 dir = uP[1] > 0.5 ? vec2(1.0, 0.0) : (c - 0.5) * vec2(uAspect, 1.0) / 0.7;
-    vec2 o = H(dir * uP[0]);
+    vec2 o = H(dir * uP[0] * 2.5);
     vec4 r = S(c + o);
     vec4 g = S(c);
     vec4 b = S(c - o);

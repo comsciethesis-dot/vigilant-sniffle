@@ -113,7 +113,7 @@ void main() {
     if (vShape == 0) a = smoothstep(1.0, 0.25, r);
     else if (vShape == 1) a = 1.0 - smoothstep(0.85, 1.0, max(abs(q.x), abs(q.y)));
     else if (vShape == 2) a = (1.0 - smoothstep(0.3, 1.0, abs(q.x))) * (1.0 - abs(q.y)) * (q.y > 0.0 ? 1.0 : 0.6);
-    else if (vShape == 3) a = clamp(max(exp(-abs(q.x) * 14.0) * (1.0 - abs(q.y)), exp(-abs(q.y) * 14.0) * (1.0 - abs(q.x))) + exp(-r * r * 30.0), 0.0, 1.0);
+    else if (vShape == 3) a = clamp(max(exp(-abs(q.x) * 9.0) * (1.0 - abs(q.y)), exp(-abs(q.y) * 9.0) * (1.0 - abs(q.x))) + exp(-r * r * 12.0), 0.0, 1.0);
     else a = smoothstep(1.0, 0.55, r);
     a *= vColour.a;
     outColor = vec4(vColour.rgb * a, a);

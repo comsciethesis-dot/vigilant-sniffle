@@ -50,6 +50,7 @@ class EffectPassesTest {
         sources["vertex"] = EffectGlsl.VERTEX
         sources["particles-vertex"] = ParticleDrawer.VERTEX
         sources["particles-fragment"] = ParticleDrawer.FRAGMENT
+        sources["tile-scene"] = EffectTileScene.SCENE
         for ((id, passes) in EffectPasses.ALL) {
             passes.filterIsInstance<FxPass.Frag>().forEachIndexed { i, p -> sources["$id-$i"] = EffectGlsl.fragment(p.body) }
         }

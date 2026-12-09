@@ -50,7 +50,8 @@ internal object EffectCatalogC {
             listOf(pct(STRENGTH, "Strength", 70.0), pct(SPEED, "Speed", 30.0), colour(COLOUR, "Colour", 0xFFFFFF)), flashing = true) { d ->
             val period = Flashes.period(0.3 + 2.2 * d.u(SPEED))
             val (_, since) = Flashes.slot(d.seconds, period)
-            val f = d.u(STRENGTH) * Flashes.envelope(since, period)
+            // A longer fade than the default, so each flash reads as a flash (still one per slot).
+            val f = d.u(STRENGTH) * Flashes.envelope(since, period, decay = (0.45 * period).coerceAtMost(0.3))
             this[0] = f
             rgb(1, d, COLOUR)
             flash = f.toFloat()

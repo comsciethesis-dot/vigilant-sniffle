@@ -9,7 +9,7 @@ internal object PassesRetroGlitch {
 vec4 effect(vec2 c) {
     float s = uP[0];
     int line = int(floor(c.y * 288.0));
-    float jitter = (rnd(line, uStep, 1) - 0.5) * 2.0 * uP[3];
+    float jitter = (rnd(line, uStep, 1) - 0.5) * 6.0 * uP[3];
     float band = smoothstep(0.05, 0.0, abs(c.y - uP[2]));
     float tear = band * (rnd(line, uStep, 2) - 0.3) * 0.03 * s;
     float foot = smoothstep(0.965, 1.0, c.y) * 0.02 * s;
@@ -18,7 +18,7 @@ vec4 effect(vec2 c) {
     vec3 base = unpre(S(p));
     // Colour bleeds to the right: chroma is smeared, brightness stays sharp.
     vec3 smear = vec3(0.0);
-    for (int i = 0; i < 6; i++) smear += unpre(S(p - H(vec2(0.004 * s * float(i), 0.0))));
+    for (int i = 0; i < 6; i++) smear += unpre(S(p - H(vec2(0.007 * s * float(i), 0.0))));
     smear /= 6.0;
     vec3 rgb = luma(base) + (smear - luma(smear));
     rgb.r = mix(rgb.r, unpre(S(p + H(vec2(0.003 * s, 0.0)))).r, 0.6);
@@ -92,9 +92,10 @@ vec4 effect(vec2 c) {
     vec3 leak = col * exp(-pow(length(p - a) / 0.42, 2.0))
               + warm * exp(-pow(length(p - b) / 0.36, 2.0))
               + mix(col, warm, 0.5) * 0.7 * exp(-pow(length(p - e) / 0.3, 2.0));
-    leak *= uP[0] * 1.2;
+    leak *= uP[0] * 2.2;
     vec3 rgb = unpre(o);
     rgb = 1.0 - (1.0 - rgb) * (1.0 - clamp(leak, 0.0, 1.0));
+    rgb += leak * leak * 0.25;
     return pre(rgb, o.a);
 }
 """,
@@ -158,7 +159,7 @@ vec4 effect(vec2 c) {
     int slot = int(uP[1]);
     int sub = int(uP[2]);
     vec2 p = c;
-    float split = 0.0015 + uP[3] * 0.004;
+    float split = 0.002 + uP[3] * 0.02;
     bool invert = false;
     if (b > 0.001) {
         float rows = 6.0 + floor(rnd(slot, sub, 1) * 18.0);
@@ -215,7 +216,7 @@ vec4 effect(vec2 c) {
     ivec2 cell = ivec2(floor(h / uP[1]));
     ivec2 big = ivec2(floor(h / (uP[1] * 2.3)));
     float r = min(rnd2(cell, uStep), rnd2(big + 1000, uStep));
-    if (r > uP[0] * 0.4) return S(c);
+    if (r > uP[0] * 0.25) return S(c);
     vec2 jump = (vec2(rnd2(cell, uStep + 1), rnd2(cell, uStep + 2)) - 0.5) * vec2(0.25, 0.12);
     vec4 o = S(c + H(jump));
     vec3 rgb = unpre(o);

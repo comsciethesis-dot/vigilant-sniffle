@@ -62,7 +62,7 @@ object Particles {
                     val y = wrap(r(2) + fall * seconds)
                     val sway = 0.02 * sin(seconds * (0.8 + r(3)) + r(4) * 2 * PI)
                     val x = wrap(r(5) + extra * 0.08 * seconds / aspect + sway / aspect)
-                    val d = (0.004 + 0.01 * r(6).pow(2)) * big
+                    val d = (0.009 + 0.022 * r(6).pow(2)) * big
                     put(out, o, x, y * 1.1 - 0.05, d, d, 0.0, 1.0, 1.0, 1.0, 0.65 + 0.35 * r(7), Shape.SOFT_DOT)
                 }
                 ParticleKind.RAIN -> {
@@ -72,7 +72,7 @@ object Particles {
                     val travel = r(3) + v * seconds
                     val y = wrap(travel) * 1.2 - 0.1
                     val x = wrap(r(4) + (travel * sin(slant) / cos(slant).coerceAtLeast(0.2)) / aspect)
-                    put(out, o, x, y, 0.0016 * (0.7 + size), len, -slant, 0.78, 0.86, 1.0, 0.3 + 0.3 * r(5), Shape.STREAK)
+                    put(out, o, x, y, 0.004 * (0.7 + size), len, -slant, 0.8, 0.88, 1.0, 0.45 + 0.35 * r(5), Shape.STREAK)
                 }
                 ParticleKind.CONFETTI -> {
                     val fall = (0.12 + 0.2 * r(1)) * speed
@@ -83,14 +83,14 @@ object Particles {
                     // A tumbling piece shows its width shrinking and growing as it turns.
                     val flip = 0.25 + 0.75 * kotlin.math.abs(cos(seconds * (3 + 4 * r(9)) + r(10) * 6.28))
                     val c = CONFETTI_COLOURS[(r(11) * CONFETTI_COLOURS.size).toInt().coerceAtMost(CONFETTI_COLOURS.size - 1)]
-                    put(out, o, x, y, 0.016 * big * flip, 0.009 * big, spin, ((c shr 16) and 0xFF) / 255.0, ((c shr 8) and 0xFF) / 255.0, (c and 0xFF) / 255.0, 1.0, Shape.RECTANGLE)
+                    put(out, o, x, y, 0.03 * big * flip, 0.017 * big, spin, ((c shr 16) and 0xFF) / 255.0, ((c shr 8) and 0xFF) / 255.0, (c and 0xFF) / 255.0, 1.0, Shape.RECTANGLE)
                 }
                 ParticleKind.DUST -> {
                     // Film dust flickers: each speck sits still for a twelfth of a second, then jumps elsewhere.
                     val step = floor(seconds * 12).toLong()
                     val q = { k: Int -> Noise.unit(seed, (step * 997 + i) * 16L + k) }
                     if (q(0) > 0.35) continue
-                    val d = (0.002 + 0.006 * q(1).pow(3)) * (0.5 + 1.5 * size)
+                    val d = (0.004 + 0.012 * q(1).pow(2)) * (0.5 + 1.5 * size)
                     val dark = q(2) < 0.7
                     val g = if (dark) 0.08 else 0.92
                     put(out, o, q(3), q(4), d * (1 + q(5)), d, q(6) * 6.28, g, g, g, 0.55 + 0.4 * q(7), Shape.DOT)
@@ -103,7 +103,7 @@ object Particles {
                     val q = { k: Int -> Noise.unit(seed, (cycle * 131 + i) * 16L + k) }
                     val twinkle = sin(f * PI).pow(3)
                     if (twinkle < 0.02) continue
-                    val d = (0.015 + 0.04 * q(1).pow(2)) * (0.4 + 1.2 * size) * (0.5 + 0.5 * twinkle)
+                    val d = (0.04 + 0.08 * q(1).pow(2)) * (0.4 + 1.2 * size) * (0.5 + 0.5 * twinkle)
                     val c = extra.toInt()
                     put(out, o, q(2), q(3), d, d, seconds * 0.6 + q(4), ((c shr 16) and 0xFF) / 255.0, ((c shr 8) and 0xFF) / 255.0, (c and 0xFF) / 255.0, twinkle, Shape.STAR)
                 }
