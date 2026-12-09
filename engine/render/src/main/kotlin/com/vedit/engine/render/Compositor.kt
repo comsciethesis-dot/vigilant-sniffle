@@ -1,7 +1,6 @@
 package com.vedit.engine.render
 
 import android.content.ContentResolver
-import android.net.Uri
 import android.opengl.GLES30
 import android.os.Handler
 import com.vedit.core.model.MediaItem
@@ -9,22 +8,26 @@ import com.vedit.core.model.Resolution
 import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
-import com.vedit.engine.render.decode.PhotoTextures
 import com.vedit.engine.render.decode.Transfer
-import com.vedit.engine.render.decode.VideoClipDecoder
 import com.vedit.core.model.visual.BackgroundKind
 import com.vedit.core.model.visual.BlendMode
 import com.vedit.core.model.visual.ClipVisual
 import com.vedit.core.model.visual.FitMode
 import com.vedit.core.model.visual.LayerGeometry
 import com.vedit.core.model.visual.VisualGeometry
+import com.vedit.engine.render.effects.EffectRenderer
 import com.vedit.engine.render.gl.CanvasBuffers
+import com.vedit.engine.render.gl.EffectMemoryException
+import com.vedit.engine.render.gl.FramebufferPool
+import com.vedit.engine.render.gl.RenderTexture
+import com.vedit.engine.render.plan.ActiveEffect
+import com.vedit.engine.render.plan.EffectMemory
+import com.vedit.engine.render.plan.EffectPlanner
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.Shaders
 import com.vedit.engine.render.plan.DecodeBudget
 import com.vedit.engine.render.plan.DecodeLoads
-import com.vedit.engine.render.plan.Fit
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
@@ -88,23 +91,23 @@ class Compositor(
     private val budget: DecodeBudget,
     /** Lays text out the same way for preview, export and the editor (TXT-12). */
     private val text: TextRenderer,
+    /** Graphics memory effects may use, from the device's physical RAM ([EffectMemory.measure]). */
+    effectMemoryBytes: Long = EffectMemory.FALLBACK_BYTES,
 ) {
-    private val sdr = LayerProgram.external(Shaders.VIDEO_SDR)
     private val photo = LayerProgram.texture2d(Shaders.PHOTO)
-    /** HDR programs compile on first use; a missing GL_EXT_YUV_target falls back to the RGB path. */
-    private var hdrYuv: LayerProgram? = null
-    private var hdrRgb: LayerProgram? = null
-    private var hdrYuvFailed = !egl.extensions.contains("GL_EXT_YUV_target")
-    private val decoders = HashMap<String, VideoClipDecoder>()
-    private val photos = PhotoTextures(resolver)
-    /** Media that failed to decode during this session, with the decoder's reason. */
-    private val failed = HashMap<String, String>()
+    private val sources = LayerSources(egl, resolver, callbacks, budget, photo)
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
 
     private val texts = TextTextures(text)
     private val animated = AnimatedTextDrawer(text)
     private val blur = LayerProgram.texture2d(Shaders.BLUR)
     private val buffers = CanvasBuffers()
+    private val pool = FramebufferPool(effectMemoryBytes)
+    private val effects = EffectRenderer(pool)
+    /** Where layers are drawn: the canvas, or a buffer of their own while a layer gets effects (FX-02). */
+    private var home: RenderTexture? = null
+
+    private fun bindHome() = (home ?: buffers.current).bind()
 
     /**
      * Draws the timeline at [timeUs] into [target]'s viewport, whose size is the canvas size times [scale].
@@ -115,7 +118,12 @@ class Compositor(
      */
     fun renderFrame(timeline: Timeline, timeUs: Long, target: RenderTarget, scale: Float): FrameReport {
         val p = project
-        val plan = FramePlanner.plan(timeline, p.media, p.canvas, timeUs, p.unavailable + failed)
+        val aspect = p.canvas.width.toDouble() / p.canvas.height
+        // Effect clips under the playhead (FX-01): computed first, since an effect that moves a layer's
+        // picture lets the layers below it show.
+        val active = EffectPlanner.active(timeline, timeUs, aspect)
+        val revealing = EffectPlanner.revealing(timeline, active)
+        val plan = FramePlanner.plan(timeline, p.media, p.canvas, timeUs, p.unavailable + sources.failed, revealing)
         val problems = plan.problems.toMutableList()
         var layers = plan.layers
         val videos = layers.filter { it.kind == ClipKind.VIDEO }
@@ -140,34 +148,20 @@ class Compositor(
         buffers.current.bind()
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         var drawn = 0
-        var toneMapped = false
+        toneMapped = false
         // Pictures and text are stacked by track order (M3 Part B2): a text track can be under an overlay.
         val texts = TextPlanner.plan(timeline, timeUs)
-        for (item in DrawOrder.of(timeline, layers, texts, p.canvas.width, p.canvas.height)) {
-            when (item) {
-                is DrawItem.Picture -> {
-                    val layer = item.layer
-                    try {
-                        val source = sourceFor(layer, p, scale) ?: continue
-                        if (source.transfer != Transfer.SDR) toneMapped = true
-                        drawLayer(layer, source, p.canvas)
-                        drawn++
-                    } catch (e: IOException) {
-                        val reason = e.message ?: "It could not be decoded."
-                        VLog.w(TAG, "Layer ${layer.clipId} (${layer.media.displayName}) failed: $reason")
-                        failed[layer.media.id] = reason
-                        decoders.remove(layer.clipId)?.close()
-                        problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
-                    }
-                }
-                is DrawItem.Words -> try {
-                    drawText(item.layer, p.canvas, scale)
-                    drawn++
-                } catch (e: FontUnavailable) {
-                    problems += LayerProblem(item.clipId, "Text", e.message ?: "Its font can't be used.")
-                }
-            }
+        val items = DrawOrder.of(timeline, layers, texts, p.canvas.width, p.canvas.height, revealing)
+        // Effects (FX-02): on everything below their track once it is drawn, or on one track's picture alone.
+        val fxPlan = EffectPlanner.plan(timeline, active, items)
+        for ((i, item) in items.withIndex()) {
+            applyToCanvas(fxPlan.canvasAt(i), aspect.toFloat(), problems)
+            val chain = fxPlan.layers[item.trackId].orEmpty()
+            val ok = if (chain.isEmpty()) drawItem(item, p, scale, problems, neutral = false)
+            else drawWithEffects(item, chain, p, scale, aspect.toFloat(), problems)
+            if (ok) drawn++
         }
+        applyToCanvas(fxPlan.canvasAt(items.size), aspect.toFloat(), problems)
         // Copy the canvas into its rectangle on the target (GL's origin is the bottom-left corner).
         val c = buffers.current
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, c.framebuffer)
@@ -175,39 +169,109 @@ class Compositor(
         val y0 = target.height - vp.bottom
         GLES30.glBlitFramebuffer(0, 0, c.width, c.height, vp.left, y0, vp.left + vp.width, y0 + vp.height, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        val keep = layers.map { it.clipId }.toSet() + prepared
-        decoders.keys.filter { it !in keep }.forEach { decoders.remove(it)?.close() }
+        sources.retire(layers.map { it.clipId }.toSet())
         return FrameReport(timeUs, drawn, problems, overBudget, toneMapped)
     }
 
-    /** A decoded picture ready to draw: its texture, program and the matrix to its upright picture. */
-    private class LayerSource(
-        val program: LayerProgram,
-        val texture: Int,
-        /** Upright picture coordinates (0..1, y down) to texture coordinates. */
-        val uprightToTexture: FloatArray,
-        val pictureWidth: Int,
-        val pictureHeight: Int,
-        val transfer: Transfer,
-        val fullRange: Boolean,
-    )
+    /** True once a source of the frame being drawn is HDR and was tone-mapped. */
+    private var toneMapped = false
 
-    /** Decodes [layer]'s picture for this moment, or null if the decoder has no frame yet. */
-    private fun sourceFor(layer: VisualLayer, p: RenderProject, scale: Float): LayerSource? {
-        if (layer.kind == ClipKind.VIDEO) {
-            val d = decoders.getOrPut(layer.clipId) { VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks) }
-            if (!d.frameAt(layer.sourceUs)) return null
-            val m = layer.media.metadata
-            val rotation = Fit.normalizeRotation(m.rotationDegrees)
-            val (w, h) = VisualGeometry.upright(m.width ?: p.canvas.width, m.height ?: p.canvas.height, rotation)
-            return LayerSource(programFor(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange)
+    /**
+     * Draws one picture or text item where layers go ([home]); [neutral] draws it at full opacity and normal
+     * blending, for a layer that gets effects before its own opacity and blend mode apply. False if it drew
+     * nothing (no frame yet, or a problem, which is added to [problems]).
+     */
+    private fun drawItem(item: DrawItem, p: RenderProject, scale: Float, problems: MutableList<LayerProblem>, neutral: Boolean): Boolean {
+        when (item) {
+            is DrawItem.Picture -> {
+                val layer = if (neutral) item.layer.copy(visual = item.layer.visual.neutral()) else item.layer
+                try {
+                    val source = sources.sourceFor(layer, p, scale) ?: return false
+                    if (source.transfer != Transfer.SDR) toneMapped = true
+                    drawLayer(layer, source, p.canvas)
+                    return true
+                } catch (e: IOException) {
+                    val reason = e.message ?: "It could not be decoded."
+                    VLog.w(TAG, "Layer ${layer.clipId} (${layer.media.displayName}) failed: $reason")
+                    sources.fail(layer, reason)
+                    problems += LayerProblem(layer.clipId, layer.media.displayName, reason)
+                    return false
+                }
+            }
+            is DrawItem.Words -> return try {
+                val layer = if (neutral) item.layer.copy(visual = item.layer.visual.neutral()) else item.layer
+                drawText(layer, p.canvas, scale)
+                true
+            } catch (e: FontUnavailable) {
+                problems += LayerProblem(item.clipId, "Text", e.message ?: "Its font can't be used.")
+                false
+            }
         }
-        // Photos are decoded upright, at most at the size they can be shown on this canvas.
-        val zoom = maxOf(1.0, layer.visual.scale * maxOf(layer.visual.scaleX, layer.visual.scaleY))
-        val maxW = maxOf(1, (p.canvas.width * scale * zoom).toInt()).coerceAtMost(p.canvas.width * 2)
-        val maxH = maxOf(1, (p.canvas.height * scale * zoom).toInt()).coerceAtMost(p.canvas.height * 2)
-        val tex = photos.get(layer.media.id, Uri.parse(layer.media.uri), maxW, maxH, egl.maxTextureSize)
-        return LayerSource(photo, tex.texture, TexCoords.photo(), tex.width, tex.height, Transfer.SDR, false)
+    }
+
+    private fun ClipVisual.neutral() = copy(opacity = 1.0, blend = BlendMode.NORMAL)
+
+    /**
+     * "Main track only" and "One layer" (FX-02): the item is drawn alone into a transparent buffer, the effects
+     * of [chain] change it in turn (lowest Effects track first), and the result is composited onto the canvas
+     * with the item's own opacity and blend mode. Nothing else is changed.
+     */
+    private fun drawWithEffects(item: DrawItem, chain: List<ActiveEffect>, p: RenderProject, scale: Float, aspect: Float, problems: MutableList<LayerProblem>): Boolean {
+        val c = buffers.current
+        var buf = try {
+            pool.acquire(c.width, c.height)
+        } catch (e: EffectMemoryException) {
+            problems += LayerProblem(chain.first().clipId, chain.first().def.name, e.message ?: "Not enough memory for effects.")
+            return drawItem(item, p, scale, problems, neutral = false)
+        }
+        buf.bind()
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        home = buf
+        val ok = try { drawItem(item, p, scale, problems, neutral = true) } finally { home = null }
+        if (ok) {
+            for (fx in chain) {
+                var out: RenderTexture? = null
+                try {
+                    out = pool.acquire(c.width, c.height)
+                    effects.apply(fx, buf, out, aspect, opaqueEdge = false)
+                } catch (e: RuntimeException) {
+                    problems += effectProblem(fx, e)
+                    out?.let(pool::release)
+                    continue
+                }
+                pool.release(buf)
+                buf = out
+            }
+            buffers.current.bind()
+            val visual = when (item) {
+                is DrawItem.Picture -> item.layer.visual
+                is DrawItem.Words -> item.layer.visual
+            }
+            composite(buf.texture, FULL_QUAD, FBO_TEX, visual)
+        }
+        pool.release(buf)
+        buffers.current.bind()
+        return ok
+    }
+
+    /** "All layers below" (FX-02): each effect changes the whole canvas drawn so far, in order. */
+    private fun applyToCanvas(list: List<ActiveEffect>, aspect: Float, problems: MutableList<LayerProblem>) {
+        for (fx in list) {
+            try {
+                effects.apply(fx, buffers.current, buffers.spare, aspect, opaqueEdge = true)
+                buffers.swap()
+            } catch (e: RuntimeException) {
+                problems += effectProblem(fx, e)
+            }
+        }
+        buffers.current.bind()
+    }
+
+    private fun effectProblem(fx: ActiveEffect, e: RuntimeException): LayerProblem {
+        VLog.w(TAG, "Effect ${fx.def.id} on ${fx.clipId} failed: ${e.message}")
+        return LayerProblem(fx.clipId, fx.def.name, e.message ?: "The effect could not be drawn.")
     }
 
     /** Background (colour or blur), then the picture with its transform, opacity and blend mode. */
@@ -259,7 +323,7 @@ class Compositor(
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             animated.draw(anim, AnimatedTextGeometry.base(g, block.width.toDouble(), block.height.toDouble(), v, canvas.width, canvas.height), shown, egl.maxTextureSize)
-            buffers.current.bind()
+            bindHome()
             composite(target.texture, FULL_QUAD, FBO_TEX, v)
             return
         }
@@ -299,11 +363,11 @@ class Compositor(
             small.bind()
             blur.draw(other.texture, FULL_QUAD, FBO_TEX, stepX = 0f, stepY = 1f / small.height)
         }
-        buffers.current.bind()
+        bindHome()
         blur.draw(small.texture, FULL_QUAD, FBO_TEX)
     }
 
-    private var prepared: Set<String> = emptySet()
+    fun clearFailures() = sources.failed.clear()
 
     /**
      * During playback: opens decoders for videos that start within the next moment and decodes their
@@ -311,62 +375,25 @@ class Compositor(
      */
     fun prepare(timeline: Timeline, fromUs: Long, untilUs: Long) {
         val p = project
-        val soon = FramePlanner.upcoming(timeline, p.media, p.canvas, fromUs, untilUs, p.unavailable + failed)
-            .filter { it.kind == ClipKind.VIDEO && it.clipId !in decoders }
-        prepared = soon.map { it.clipId }.toSet() + prepared.filter { it in decoders }
-        for (layer in soon) {
-            if (decoders.size >= budget.maxDecoders) break
-            prepareOne(layer)
-        }
+        sources.prepare(FramePlanner.upcoming(timeline, p.media, p.canvas, fromUs, untilUs, p.unavailable + sources.failed))
     }
-
-    private fun prepareOne(layer: VisualLayer) {
-        try {
-            val d = VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks)
-            decoders[layer.clipId] = d
-            d.frameAt(layer.sourceUs)
-        } catch (e: IOException) {
-            failed[layer.media.id] = e.message ?: "It could not be decoded."
-            decoders.remove(layer.clipId)?.close()
-        }
-    }
-
-    /** Forgets decode failures, for example after a relink. */
-    fun clearFailures() = failed.clear()
 
     /** Frees decoders and photo textures (DEV-05); they are recreated when needed. */
     fun releaseCaches() {
-        decoders.values.forEach { it.close() }
-        decoders.clear()
-        prepared = emptySet()
-        photos.clear()
+        sources.releaseCaches()
         texts.clear()
         animated.clearCaches()
+        pool.clear()
     }
 
     fun release() {
         releaseCaches()
         buffers.release()
+        effects.release()
         animated.release()
         blur.release()
-        sdr.release()
+        sources.release()
         photo.release()
-        hdrYuv?.release()
-        hdrRgb?.release()
-    }
-
-    private fun programFor(transfer: Transfer): LayerProgram {
-        if (transfer == Transfer.SDR) return sdr
-        if (!hdrYuvFailed) {
-            hdrYuv?.let { return it }
-            try {
-                return LayerProgram.external(Shaders.VIDEO_HDR_YUV).also { hdrYuv = it }
-            } catch (e: IllegalStateException) {
-                VLog.w(TAG, "YUV HDR shader unavailable, using the RGB path: ${e.message}")
-                hdrYuvFailed = true
-            }
-        }
-        return hdrRgb ?: LayerProgram.external(Shaders.VIDEO_HDR_RGB).also { hdrRgb = it }
     }
 
     private companion object {

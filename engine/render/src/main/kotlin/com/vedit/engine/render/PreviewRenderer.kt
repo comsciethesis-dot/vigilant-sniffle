@@ -12,6 +12,7 @@ import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.plan.CanvasPlacement
 import com.vedit.engine.render.plan.DecodeBudget
+import com.vedit.engine.render.plan.EffectMemory
 import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.KeepUpMeter
 import com.vedit.engine.render.plan.LayerProblem
@@ -45,6 +46,8 @@ data class PreviewStatus(
 class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) {
     private val resolver = context.applicationContext.contentResolver
     private val text = TextRenderer.get(context)
+    /** Graphics memory effects may use, from physical RAM (FX-01). */
+    private val effectMemory = EffectMemory.measure(context)
     private val thread = HandlerThread("VeditRender").apply { start() }
     private val handler = Handler(thread.looper)
     private val callbackThread = HandlerThread("VeditFrames").apply { start() }
@@ -85,7 +88,7 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
             window = e.createWindowSurface(surface)
             windowW = width
             windowH = height
-            if (compositor == null) compositor = Compositor(e, resolver, callbacks, budget(), text)
+            if (compositor == null) compositor = Compositor(e, resolver, callbacks, budget(), text, effectMemory)
             lastDrawn = null
             drawLatest()
         } catch (t: Throwable) {

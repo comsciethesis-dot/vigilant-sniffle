@@ -245,8 +245,8 @@ Noise reduction and voice isolation are AI-10 and AI-11.
 
 | ID | Feature | M | Priority | Status | Notes |
 |---|---|---|---|---|---|
-| FX-01 | Effect framework: shader effects with typed, keyframable parameters | 5 | MUST | IN PROGRESS | Model done: `EffectRegistry` (52 effects, typed keyframable settings), effect clips on Effects tracks, schema v10. Render and UI in progress. |
-| FX-02 | Adjustment tracks | 5 | MUST | NOT STARTED | |
+| FX-01 | Effect framework: shader effects with typed, keyframable parameters | 5 | MUST | IN PROGRESS | Model: `EffectRegistry` (52 effects, typed keyframable settings), effect clips on Effects tracks, schema v10. Render: `EffectRenderer` runs each effect's GLSL passes (`EffectPasses`) inside `Compositor.renderFrame`, buffers from `FramebufferPool` capped by `EffectMemory` (share of physical RAM) and the GPU's max buffer size. All shaders compile with glslangValidator (`EffectPassesTest`). UI in progress. |
+| FX-02 | Adjustment tracks | 5 | MUST | IN PROGRESS | Effects tracks with Apply to (All layers below / Main track only / One layer), planned by `EffectPlanner` (`EffectPlanTest`). UI in progress. |
 | FX-03 | Searchable effects library (Effects Studio) | 5 | MUST | NOT STARTED | |
 | FX-04 | Gaussian blur, sharpen, vignette, grain/noise | 5 | MUST | NOT STARTED | Also used by color grading |
 | FX-05 | Glow, chromatic aberration / RGB split, pixelation, distortion | 5 | SHOULD | NOT STARTED | |

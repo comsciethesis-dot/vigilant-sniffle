@@ -26,11 +26,11 @@ sealed interface DrawItem {
  */
 object DrawOrder {
     /** [pictures] and [texts] (each bottom to top) merged bottom to top by their tracks' order in [t]. */
-    fun of(t: Timeline, pictures: List<VisualLayer>, texts: List<TextLayer>, canvasWidth: Int, canvasHeight: Int): List<DrawItem> {
+    fun of(t: Timeline, pictures: List<VisualLayer>, texts: List<TextLayer>, canvasWidth: Int, canvasHeight: Int, revealing: Set<String> = emptySet()): List<DrawItem> {
         val index = t.tracks.withIndex().associate { (i, track) -> track.id to i }
         fun at(item: DrawItem) = index[item.trackId] ?: Int.MAX_VALUE
         // The topmost picture that hides everything below it; nothing under its track is drawn.
-        val cover = pictures.filter { it.hidesBelow(canvasWidth, canvasHeight) }.minOfOrNull { index[it.trackId] ?: Int.MAX_VALUE }
+        val cover = pictures.filter { it.trackId !in revealing && it.hidesBelow(canvasWidth, canvasHeight) }.minOfOrNull { index[it.trackId] ?: Int.MAX_VALUE }
         val items = pictures.map { DrawItem.Picture(it) } +
             texts.map { DrawItem.Words(it) }.filter { cover == null || at(it) < cover }
         // Upper tracks come first in the timeline, so a larger index is drawn earlier.

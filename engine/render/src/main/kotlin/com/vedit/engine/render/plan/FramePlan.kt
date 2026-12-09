@@ -75,6 +75,8 @@ object FramePlanner {
         canvas: Resolution,
         timeUs: Long,
         unavailable: Map<String, String> = emptyMap(),
+        /** Tracks whose picture an effect moves, so they never hide what is below ([EffectPlanner.revealing]). */
+        revealing: Set<String> = emptySet(),
     ): FramePlan {
         val topDown = mutableListOf<VisualLayer>()
         val problems = mutableListOf<LayerProblem>()
@@ -99,7 +101,7 @@ object FramePlanner {
             }
             val layer = layerFor(track.id, clip, item, canvas, timeUs)
             topDown += layer
-            if (layer.hidesBelow(canvas.width, canvas.height)) hidden = true
+            if (track.id !in revealing && layer.hidesBelow(canvas.width, canvas.height)) hidden = true
         }
         return FramePlan(timeUs, topDown.asReversed(), problems, covered)
     }
