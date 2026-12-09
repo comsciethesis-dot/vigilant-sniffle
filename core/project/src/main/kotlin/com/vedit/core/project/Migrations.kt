@@ -18,7 +18,39 @@ object Migrations {
         Migration(4, ::v4ToV5),
         Migration(5, ::v5ToV6),
         Migration(6, ::v6ToV7),
+        Migration(7, ::v7ToV8),
     )
+
+    /**
+     * M4 Part A: v7 → v8 adds clip sound (AUD-03, AUD-04, AUD-06) and solo (TL-05). Every clip gets volume 1
+     * (100%), no fades and Stereo channels; every keyframe's values get volume 1; every track gets `solo: false`.
+     * That is exactly what v7 played. Text animations are not touched. A v7 file that already has any of these
+     * fields is refused.
+     */
+    fun v7ToV8(v7: JsonObject): JsonObject {
+        val timeline = v7["timeline"] as? JsonObject ?: error("a format 7 project has no timeline")
+        val clipFields = listOf("volume", "fadeInUs", "fadeOutUs", "channels")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            require("solo" !in t) { "a format 7 track already has solo" }
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require(clipFields.none { it in c }) { "a format 7 clip already has sound settings" }
+                val keyframes = (c["keyframes"] as? JsonArray ?: JsonArray(emptyList())).map { k ->
+                    val kf = k as JsonObject
+                    val values = kf["values"] as? JsonObject ?: error("a keyframe has no values")
+                    require("volume" !in values) { "a format 7 keyframe already has a volume" }
+                    JsonObject(kf + ("values" to JsonObject(values + ("volume" to JsonPrimitive(1.0)))))
+                }
+                JsonObject(
+                    c + ("keyframes" to JsonArray(keyframes)) + ("volume" to JsonPrimitive(1.0)) + ("fadeInUs" to JsonPrimitive(0)) +
+                        ("fadeOutUs" to JsonPrimitive(0)) + ("channels" to JsonPrimitive("STEREO")),
+                )
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)) + ("solo" to JsonPrimitive(false)))
+        }
+        return JsonObject(v7 + ("schemaVersion" to JsonPrimitive(8)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M3 Part D: v6 → v7 adds text animations (TXT-07). Every clip and every track gets `animation: null`

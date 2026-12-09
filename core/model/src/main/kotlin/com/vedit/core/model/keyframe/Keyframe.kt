@@ -1,12 +1,14 @@
 package com.vedit.core.model.keyframe
 
+import com.vedit.core.model.audio.AudioGain
 import com.vedit.core.model.visual.ClipVisual
 import com.vedit.core.model.visual.CropRect
 import kotlinx.serialization.Serializable
 
 /**
- * The animatable part of a clip's look (KF-03): position, scale, scale X/Y, rotation, opacity and crop.
- * Flip, fit, background and blend are not animated; they stay on [ClipVisual].
+ * The animatable part of a clip's look (KF-03): position, scale, scale X/Y, rotation, opacity and crop, and
+ * of its sound: [volume] (KF-04, schema v8). Flip, fit, background and blend are not animated; they stay on
+ * [ClipVisual]. Picture clips use the look values and audio clips the volume; each ignores the other.
  */
 @Serializable
 data class KeyValues(
@@ -18,13 +20,15 @@ data class KeyValues(
     val rotation: Double = 0.0,
     val opacity: Double = 1.0,
     val crop: CropRect = CropRect.FULL,
+    /** Sound volume, 1.0 = 100% (AUD-04); interpolated in decibels. Schema v8. */
+    val volume: Double = 1.0,
 ) {
     /** [v] with these values in place of its animatable ones. */
     fun applyTo(v: ClipVisual): ClipVisual =
         v.copy(x = x, y = y, scale = scale, scaleX = scaleX, scaleY = scaleY, rotation = rotation, opacity = opacity, crop = crop)
 
     companion object {
-        fun of(v: ClipVisual): KeyValues = KeyValues(v.x, v.y, v.scale, v.scaleX, v.scaleY, v.rotation, v.opacity, v.crop)
+        fun of(v: ClipVisual, volume: Double = 1.0): KeyValues = KeyValues(v.x, v.y, v.scale, v.scaleX, v.scaleY, v.rotation, v.opacity, v.crop, volume)
     }
 }
 
@@ -67,7 +71,7 @@ object Keyframes {
         return lerp(a.values, b.values, a.timing.progress(f))
     }
 
-    /** Values [p] of the way from [a] to [b]. */
+    /** Values [p] of the way from [a] to [b]; the volume in decibels ([AudioGain.lerpDb]). */
     fun lerp(a: KeyValues, b: KeyValues, p: Double): KeyValues {
         if (p <= 0.0) return a
         if (p >= 1.0) return b
@@ -77,6 +81,8 @@ object Keyframes {
             rotation = l(a.rotation, b.rotation),
             opacity = l(a.opacity, b.opacity),
             crop = CropRect(l(a.crop.left, b.crop.left), l(a.crop.top, b.crop.top), l(a.crop.right, b.crop.right), l(a.crop.bottom, b.crop.bottom)),
+            // Volume moves evenly in decibels, so a fade by keyframes sounds smooth and reaches true silence at 0% (KF-04).
+            volume = AudioGain.lerpDb(a.volume, b.volume, p),
         )
     }
 

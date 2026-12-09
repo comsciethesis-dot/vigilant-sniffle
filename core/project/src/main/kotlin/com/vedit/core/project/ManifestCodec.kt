@@ -100,7 +100,7 @@ class ManifestCodec(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION: Int = 7
+        const val CURRENT_SCHEMA_VERSION: Int = 8
 
         val json: Json = Json {
             prettyPrint = true

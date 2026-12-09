@@ -103,8 +103,10 @@ object ClipEdits {
             val (leftKeys, rightKeys) = Keyframes.cut(c.keyframes, at - c.startUs)
             // A split text keeps its In on the first half and its Out on the second (TXT-07).
             val (leftAnim, rightAnim) = TextAnimEdits.splitHalves(c.animation)
-            val left = c.copy(endUs = at, keyframes = leftKeys, animation = leftAnim)
+            // The fade in stays on the first half and the fade out on the second (AUD-03).
+            val left = c.copy(endUs = at, keyframes = leftKeys, animation = leftAnim, fadeOutUs = 0)
             val right = fm.canonicalKeyframes(c.copy(
+                fadeInUs = 0,
                 animation = rightAnim,
                 id = gen.clip(),
                 startUs = at,

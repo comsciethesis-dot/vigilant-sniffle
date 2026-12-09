@@ -70,10 +70,21 @@ object TrackEdits {
         return setFlag(t, trackId) { it.copy(hidden = hidden) }
     }
 
+    /**
+     * Mutes an audio track (TL-04), or a video track's clip sound (TL-05: the main track's speaker button,
+     * CapCut's "Mute clip audio"): the sound linked to its clips is silent. Text and subtitle tracks have no sound.
+     */
     fun setMuted(t: Timeline, trackId: String, muted: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
-        if (track.kind != TrackKind.AUDIO) return rejected("Only audio tracks can be muted; hide video tracks instead.")
+        if (track.kind.isText) return rejected("Text and subtitle tracks have no sound to mute.")
         return setFlag(t, trackId) { it.copy(muted = muted) }
+    }
+
+    /** Solo (TL-05): while any audio track is soloed, only soloed audio tracks are heard; a muted one stays silent. */
+    fun setSolo(t: Timeline, trackId: String, solo: Boolean): EditResult {
+        val track = t.track(trackId) ?: return rejected("That track no longer exists.")
+        if (track.kind != TrackKind.AUDIO) return rejected("Only audio tracks can be soloed.")
+        return setFlag(t, trackId) { it.copy(solo = solo) }
     }
 
     private fun setFlag(t: Timeline, trackId: String, change: (Track) -> Track): EditResult {

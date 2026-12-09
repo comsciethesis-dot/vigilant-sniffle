@@ -91,9 +91,30 @@ fun bigTimeline(clips: Int, fm: FrameMath = FrameMath(sampleSettings.frameRate))
  * [root] (a v6 manifest) without what v6 added: each clip's `keyframes` and its look's `scaleX` and `scaleY`,
  * with `schemaVersion` 5, so tests of earlier steps can compare with what the format 5 encoder wrote.
  */
-/** A v7 (or later) manifest's JSON without the v7 fields (text animations), as format 6. */
-fun stripV7(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+/** A v8 (or later) manifest's JSON without the v8 fields (clip sound, keyframe volume, solo), as format 7. */
+fun stripV8(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(root.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr) - "solo"
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c ->
+            val clip = obj(c) - "volume" - "fadeInUs" - "fadeOutUs" - "channels"
+            val kfs = (clip["keyframes"] as? kotlinx.serialization.json.JsonArray)?.map { k ->
+                val kf = obj(k)
+                kotlinx.serialization.json.JsonObject(kf + ("values" to kotlinx.serialization.json.JsonObject(obj(kf.getValue("values")) - "volume")))
+            }
+            kotlinx.serialization.json.JsonObject(if (kfs != null) clip + ("keyframes" to kotlinx.serialization.json.JsonArray(kfs)) else clip)
+        }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(7)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+/** A v7 (or later) manifest's JSON without the v7 fields (text animations), as format 6. */
+fun stripV7(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val root = stripV8(newer)
     val tl = obj(root.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
         val t = obj(tr) - "animation"

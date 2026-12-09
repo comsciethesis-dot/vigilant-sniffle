@@ -27,14 +27,14 @@ class ManifestV7Test {
         val v6Json = ManifestCodec.json.parseToJsonElement(v6Fixture()).jsonObject
         assertEquals(6, (v6Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v6Fixture())
-        assertEquals(7, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertTrue(m.timeline.tracks.all { it.animation == null })
         assertTrue(m.timeline.allClips().all { it.second.animation == null })
         // The keyframes written by v6 are still there.
         assertTrue(m.timeline.allClips().any { it.second.keyframes.size == 2 })
         val v7Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals(v6Json, stripV7(v7Json))
-        assertEquals(v7Json, Migrations.v6ToV7(v6Json))
+        assertEquals(stripV8(v7Json), Migrations.v6ToV7(v6Json))
     }
 
     @Test fun aV6FileThatAlreadyHasAnimationsIsRefused() {
