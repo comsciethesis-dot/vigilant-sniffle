@@ -49,6 +49,12 @@ class AudioPlayer(context: Context) {
 
     fun update(snapshot: AudioSnapshot) { session?.snapshot = snapshot }
 
+    /**
+     * Whether the timeline's sound is heard (AUD-07). Off while recording a voiceover without earphones, to avoid
+     * echo: the mix still runs and the AudioTrack still plays (silence), so the clock and the timing stay the same.
+     */
+    @Volatile var monitor: Boolean = true
+
     /** Stops playback and frees the AudioTrack and every decoder. Returns once the mixer thread has ended. */
     fun stop() {
         val s = session ?: return
@@ -81,6 +87,7 @@ class AudioPlayer(context: Context) {
             val stamp = AudioTimestamp()
             var sample = firstSample
             var started = false
+            var lastUnderruns = 0
             try {
                 while (running) {
                     mix.fill(0f)
@@ -94,6 +101,12 @@ class AudioPlayer(context: Context) {
                     if (!started) { track.play(); started = true }
                     sample += BLOCK
                     if (track.getTimestamp(stamp)) clock.onPosition(AudioPosition(stamp.framePosition, stamp.nanoTime))
+                    // Preview performance (M4 Part A): every underrun the sound output reports is logged.
+                    val underruns = track.underrunCount
+                    if (underruns > lastUnderruns) {
+                        VLog.w(TAG, "Audio underrun: ${underruns - lastUnderruns} more (total $underruns) at sample $sample, ${snapshot.timeline.tracks.count { it.kind == com.vedit.core.model.timeline.TrackKind.AUDIO }} audio tracks")
+                        lastUnderruns = underruns
+                    }
                 }
             } catch (e: Exception) {
                 if (running) VLog.e(TAG, "Audio playback stopped", e)
@@ -104,13 +117,14 @@ class AudioPlayer(context: Context) {
             }
         }
 
-        /** Sums every audible clip into [mix] for the block starting at [sample]. */
+        /** The shared mixer's block starting at [sample] (already clipped to ±1), then the monitor gain. */
         private fun mixBlock(sample: Long, mix: FloatArray) {
             for (f in mixer.mix(snapshot, sample, BLOCK, mix, _problems.value.keys)) {
                 _problems.value = _problems.value + (f.mediaId to "The sound of \"${f.displayName}\" can't be played: ${f.reason}")
                 VLog.w(TAG, "Sound of ${f.displayName} failed: ${f.reason}")
             }
-            for (i in mix.indices) mix[i] = mix[i].coerceIn(-1f, 1f)
+            // While recording a voiceover the picture plays muted (AUD-07), but the AudioTrack keeps running as the clock.
+            if (!monitor) java.util.Arrays.fill(mix, 0f)
         }
     }
 

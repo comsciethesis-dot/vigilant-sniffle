@@ -51,15 +51,26 @@ interface StereoResampler {
     fun endOfInput() = Unit
 }
 
-/** Folds input frame [i] of [input] ([channels] interleaved) to stereo: mono to both sides, centre at -3 dB. */
+/**
+ * Folds input frame [i] of [input] ([channels] interleaved, Android's channel order) to stereo (AUD-06): mono to
+ * both sides at full level, stereo as it is, and more channels by the standard ITU-R BS.775 / ATSC A/52 downmix
+ * ([Downmix]): front left and right as they are, centre and surrounds at −3 dB to their side(s), LFE left out.
+ */
 internal inline fun foldToStereo(input: FloatArray, i: Int, channels: Int, write: (Float, Float) -> Unit) {
     val base = i * channels
     when (channels) {
         1 -> write(input[base], input[base])
         2 -> write(input[base], input[base + 1])
         else -> {
-            val centre = input[base + 2] * CENTRE_GAIN
-            write((input[base] + centre) / (1 + CENTRE_GAIN), (input[base + 1] + centre) / (1 + CENTRE_GAIN))
+            val m = Downmix.matrix(channels)
+            var l = 0f
+            var r = 0f
+            for (c in 0 until minOf(channels, m.left.size)) {
+                val v = input[base + c]
+                l += v * m.left[c]
+                r += v * m.right[c]
+            }
+            write(l, r)
         }
     }
 }
@@ -67,9 +78,34 @@ internal inline fun foldToStereo(input: FloatArray, i: Int, channels: Int, write
 internal const val CENTRE_GAIN = 0.70710677f
 
 /**
- * The preview's resampler (AUD-01): linear interpolation, cheap enough for real time. Mono is copied
- * to both sides; three or more channels (front left, front right, centre, …) are folded to stereo with
- * the centre at -3 dB. Full channel mapping is AUD-06 (M4). Export uses [SincResampler].
+ * Multichannel to stereo (AUD-06). Channel order by count is Android's (`AudioFormat` channel masks, which
+ * MediaCodec decoders follow): 3 = L R C, 4 = L R Ls Rs (quad), 5 = L R C Ls Rs, 6 = 5.1 (L R C LFE Ls Rs),
+ * 7 = 6.1 (+ back centre), 8 = 7.1 (L R C LFE Ls Rs Lss Rss). Coefficients are the ITU-R BS.775 / ATSC A/52
+ * defaults with centre and surround levels of −3 dB: Lo = L + 0.707 C + 0.707 Ls (+ 0.707 Lss + 0.5 Cs), and the
+ * same for Ro; LFE is dropped. A signal in one front speaker keeps its level; the centre comes out at −3 dB in each
+ * side, which keeps its power. The sum is not scaled down; the mixer's clipper catches the rare over (Part B adds a
+ * limiter). Channels past the eighth are left out.
+ */
+object Downmix {
+    class Matrix(val left: FloatArray, val right: FloatArray)
+
+    private const val H = CENTRE_GAIN
+    private const val B = 0.5f
+    private val tables: Map<Int, Matrix> = mapOf(
+        3 to Matrix(floatArrayOf(1f, 0f, H), floatArrayOf(0f, 1f, H)),
+        4 to Matrix(floatArrayOf(1f, 0f, H, 0f), floatArrayOf(0f, 1f, 0f, H)),
+        5 to Matrix(floatArrayOf(1f, 0f, H, H, 0f), floatArrayOf(0f, 1f, H, 0f, H)),
+        6 to Matrix(floatArrayOf(1f, 0f, H, 0f, H, 0f), floatArrayOf(0f, 1f, H, 0f, 0f, H)),
+        7 to Matrix(floatArrayOf(1f, 0f, H, 0f, H, 0f, B), floatArrayOf(0f, 1f, H, 0f, 0f, H, B)),
+        8 to Matrix(floatArrayOf(1f, 0f, H, 0f, H, 0f, H, 0f), floatArrayOf(0f, 1f, H, 0f, 0f, H, 0f, H)),
+    )
+
+    fun matrix(channels: Int): Matrix = tables[channels.coerceAtMost(8)] ?: tables.getValue(8)
+}
+
+/**
+ * Linear-interpolation resampler (AUD-01). Since M4 Part A both preview and export use [SincResampler]; this
+ * one is kept for varispeed tests and as a cheap reference. Channels are folded to stereo by [foldToStereo].
  */
 class Resampler(private val inputRate: Int, private val inputChannels: Int) : StereoResampler {
     init {

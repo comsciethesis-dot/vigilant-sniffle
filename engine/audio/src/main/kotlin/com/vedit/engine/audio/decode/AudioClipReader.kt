@@ -8,7 +8,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.vedit.engine.audio.mix.Pcm
-import com.vedit.engine.audio.mix.Resampler
+import com.vedit.engine.audio.mix.SincResampler
 import com.vedit.engine.audio.mix.StereoResampler
 import java.io.IOException
 
@@ -22,8 +22,8 @@ class AudioClipReader(
     resolver: ContentResolver,
     uri: Uri,
     startSourceUs: Long,
-    /** The preview uses linear interpolation ([Resampler]); export a windowed sinc. */
-    private val resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::Resampler,
+    /** The windowed sinc ([SincResampler]) for preview and export (M4 Part A). */
+    private val resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::SincResampler,
 ) : AutoCloseable {
     private val pfd: ParcelFileDescriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("The file could not be opened.")
     private val extractor = MediaExtractor()
