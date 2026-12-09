@@ -180,7 +180,9 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         onImportSrt = { vm.pause(); pickSrt.launch(SRT_TYPES) },
         onExportSrt = { id, name -> vm.pause(); exportingSrt = id; saveSrt.launch("$name.srt") },
         onExtractSound = { vm.pause(); pickSoundOf.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+        onRecord = vm.voiceover::openPanel,
     )
+    val recordPanel by vm.voiceover.panelOpen.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -226,8 +228,10 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
+                    // Audio › Record (AUD-07) stays open, in place of the toolbar, until its check mark.
+                    if (recordPanel) RecordPanel(vm)
                     // The curve editor (KF-07) opens in place of the toolbar, like every other tool.
-                    if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
+                    else if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
                     // Transform › Advanced (M3 Part C2) opens in place of the toolbar; the control row stays above it.
                     else if (vm.visual.advancedOpen(view)) TransformPanel(vm, view)
                     // Volume and Fade (AUD-03) open in place of the toolbar too.

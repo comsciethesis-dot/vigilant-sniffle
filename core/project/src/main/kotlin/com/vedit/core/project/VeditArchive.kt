@@ -23,7 +23,8 @@ data class VeditImportResult(
 )
 
 /**
- * `.vedit` archives (PRJ-16): a zip of `project.json` plus thumbnails. Never contains media.
+ * `.vedit` archives (PRJ-16): a zip of `project.json` plus thumbnails, and the voiceovers recorded in the app
+ * (AUD-07, owner decision 2026-12-09). Never contains imported media.
  * Export writes the manifest bytes unchanged, and import of an archive whose id is free writes
  * them back unchanged, so export → delete → import reproduces the manifest exactly.
  */
@@ -47,6 +48,14 @@ class VeditArchive(private val store: ProjectStore) {
                     thumb.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
+            store.recordingsDir(id).listFiles()
+                ?.filter { it.isFile && !AtomicFileWriter.isTempFile(it) }
+                ?.sortedBy { it.name }
+                ?.forEach { rec ->
+                    zip.putNextEntry(ZipEntry("${ProjectStore.RECORDINGS}/${rec.name}"))
+                    rec.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
         }
         VLog.i(TAG, "Exported project $id")
     }
@@ -56,6 +65,8 @@ class VeditArchive(private val store: ProjectStore) {
         var sawHeader = false
         val thumbs = LinkedHashMap<String, ByteArray>()
         var total = 0L
+        // Recordings can be large: they are streamed to files, not held in memory.
+        val recordings = File(store.projectsDir, ".staging-import-${System.nanoTime()}")
         try {
             ZipInputStream(input).use { zip ->
                 var entries = 0
@@ -82,15 +93,29 @@ class VeditArchive(private val store: ProjectStore) {
                             if (total > MAX_TOTAL_BYTES) throw VeditArchiveException("The file is too large to be a VEDIT project.")
                             thumbs[name.substringAfter('/')] = bytes
                         }
+                        name.startsWith("${ProjectStore.RECORDINGS}/") && name.count { it == '/' } == 1 -> {
+                            recordings.mkdirs()
+                            copyLimited(zip, File(recordings, name.substringAfter('/')), MAX_RECORDING_BYTES)
+                        }
                         else -> VLog.w(TAG, "Ignoring unknown entry $name")
                     }
                 }
             }
         } catch (e: VeditArchiveException) {
+            recordings.deleteRecursively()
             throw e
         } catch (e: IOException) {
+            recordings.deleteRecursively()
             throw VeditArchiveException("The file is not a readable .vedit archive (${e.message}).", e)
         }
+        try {
+            return install(manifestBytes, sawHeader, thumbs, recordings)
+        } finally {
+            recordings.deleteRecursively()
+        }
+    }
+
+    private fun install(manifestBytes: ByteArray?, sawHeader: Boolean, thumbs: Map<String, ByteArray>, recordings: File): VeditImportResult {
         if (!sawHeader) throw VeditArchiveException("This is not a VEDIT Studio project file (format marker missing).")
         val original = manifestBytes ?: throw VeditArchiveException("The .vedit file has no project.json.")
         val decoded = store.codec.decode(original) // refuses newer formats, upgrades older ones
@@ -100,15 +125,20 @@ class VeditArchive(private val store: ProjectStore) {
         } catch (e: IllegalArgumentException) {
             throw VeditArchiveException("The project inside the file has an invalid id.", e)
         }
-        val manifest = if (conflict) {
+        val renamed = if (conflict) {
             decoded.copy(id = store.newProjectId(), name = ProjectStore.cleanName("${decoded.name} (imported)"))
         } else {
             decoded
         }
-        val bytes = if (conflict || wasMigrated) store.codec.encodeBytes(manifest) else original
+        // Recordings point into this phone's copy of the project folder.
+        val manifest = Recordings.relocate(renamed, store.recordingsDir(renamed.id))
+        val bytes = if (conflict || wasMigrated || manifest != renamed) store.codec.encodeBytes(manifest) else original
         store.installNew(manifest.id, bytes) { staging ->
             val dir = File(staging, ProjectStore.THUMBS).apply { mkdirs() }
             thumbs.forEach { (name, data) -> File(dir, name).writeBytes(data) }
+            if (recordings.isDirectory) {
+                java.nio.file.Files.move(recordings.toPath(), File(staging, ProjectStore.RECORDINGS).toPath())
+            }
         }
         VLog.i(TAG, "Imported project ${manifest.id} (copy=$conflict)")
         return VeditImportResult(manifest, conflict)
@@ -120,6 +150,21 @@ class VeditArchive(private val store: ProjectStore) {
         version != null && version < ManifestCodec.CURRENT_SCHEMA_VERSION
     } catch (_: Exception) {
         false
+    }
+
+    private fun copyLimited(input: InputStream, target: File, limit: Long) {
+        var written = 0L
+        val buf = ByteArray(64 * 1024)
+        target.outputStream().use { out ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                written += n
+                if (written > limit) throw VeditArchiveException("A recording in the file is larger than allowed ($limit bytes).")
+                out.write(buf, 0, n)
+            }
+            out.fd.sync()
+        }
     }
 
     private fun readLimited(input: InputStream, limit: Int): ByteArray {
@@ -144,5 +189,7 @@ class VeditArchive(private val store: ProjectStore) {
         private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
         private const val MAX_THUMB_BYTES = 8 * 1024 * 1024
         private const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
+        /** A WAV holds at most 4 GiB. */
+        private const val MAX_RECORDING_BYTES = 0xFFFF_FFFFL + 44
     }
 }

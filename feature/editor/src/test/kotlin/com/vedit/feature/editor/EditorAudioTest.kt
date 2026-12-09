@@ -114,10 +114,10 @@ class EditorAudioTest {
 
     private fun gone(tag: String) = assertEquals(0, compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size)
 
-    @Test fun audioOpensItsSubToolbarWithAddAudioAndExtract() {
+    @Test fun audioOpensItsSubToolbarWithAddAudioExtractAndRecord() {
         assertTrue("Audio is on the main level", "Audio" in tools())
         tool("Audio")
-        assertEquals(listOf("Add audio", "Extract"), tools())
+        assertEquals(listOf("Add audio", "Extract", "Record"), tools())
         compose.onNodeWithContentDescription(TOOLBAR_BACK).performClick(); compose.waitForIdle()
         assertTrue("Audio" in tools())
         assertFalse("Add audio" in tools())

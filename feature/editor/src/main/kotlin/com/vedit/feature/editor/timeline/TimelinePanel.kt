@@ -44,6 +44,7 @@ import com.vedit.core.ui.ThumbnailMemoryCache
 import com.vedit.engine.audio.mix.AudioMixPlan
 import com.vedit.engine.media.timeline.AssetState
 import com.vedit.feature.editor.EditorViewModel
+import com.vedit.feature.editor.LiveTake
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -63,13 +64,18 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     val view by vm.view.collectAsStateWithLifecycle()
     val missing by vm.missing.collectAsStateWithLifecycle()
     val waveStates by vm.assets.waveforms.collectAsStateWithLifecycle()
+    // AUD-07: a voiceover being recorded grows on the timeline, drawn as stopping now would place it.
+    val liveTake by vm.voiceover.live.collectAsStateWithLifecycle()
     val stripStates by vm.assets.filmstrips.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val dp = density.density
     val fm = remember(manifest.settings.frameRate) { FrameMath(manifest.settings.frameRate) }
-    val media = remember(manifest.media) { manifest.media.associateBy { it.id } }
-    val waveforms = remember(media, waveStates) {
-        media.mapNotNull { (id, item) -> (waveStates[vm.assets.key(item)] as? AssetState.Ready)?.value?.let { id to it } }.toMap()
+    val media = remember(manifest.media, liveTake != null) {
+        manifest.media.associateBy { it.id } + (if (liveTake != null) mapOf(LiveTake.LIVE_MEDIA_ID to liveTakeItem) else emptyMap())
+    }
+    val waveforms = remember(media, waveStates, liveTake) {
+        media.mapNotNull { (id, item) -> (waveStates[vm.assets.key(item)] as? AssetState.Ready)?.value?.let { id to it } }.toMap() +
+            (liveTake?.let { mapOf(LiveTake.LIVE_MEDIA_ID to it.waveform) } ?: emptyMap())
     }
     val strips = remember(media, stripStates) {
         media.mapNotNull { (id, item) ->
@@ -92,7 +98,8 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     // Read straight from the session: a drop is committed just before its preview is cleared, and the
     // timeline must go from the preview to the result without showing the old one for a frame.
     val base = session.manifest.value.timeline
-    val shown = (drag?.outcome?.result as? EditResult.Applied)?.timeline ?: base
+    val dragged = (drag?.outcome?.result as? EditResult.Applied)?.timeline ?: base
+    val shown = liveTake?.shownOn(dragged) ?: dragged
     val rows = remember(shown.tracks, dp) { TrackRows(shown, VIDEO_ROW_HEIGHT.value * dp, AUDIO_ROW_HEIGHT.value * dp) }
     val maxScroll = (rows.contentHeight - (heightPx - rulerPx)).coerceAtLeast(0f)
     if (scrollY > maxScroll) scrollY = maxScroll
@@ -175,6 +182,13 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
         }
     }
 }
+
+/** How the take being recorded is named on the timeline. */
+private val liveTakeItem = com.vedit.core.model.MediaItem(
+    id = LiveTake.LIVE_MEDIA_ID, uri = "", displayName = "Recording…", type = MediaType.AUDIO,
+    metadata = com.vedit.core.model.MediaMetadata(container = "WAV", sizeBytes = 0),
+    fingerprint = com.vedit.core.model.Fingerprint(0, null, "", ""), importedAtMs = 0,
+)
 
 /** A refused move or drop, outlined in red where the owner tried to put the clip. */
 private fun ghostOf(drag: ActiveDrag?, t: Timeline): Ghost? {

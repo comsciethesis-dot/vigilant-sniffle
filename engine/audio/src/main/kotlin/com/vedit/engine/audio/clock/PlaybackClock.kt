@@ -6,6 +6,12 @@ package com.vedit.engine.audio.clock
  */
 interface PlaybackClock {
     fun positionUs(nowNanos: Long): Long
+
+    /**
+     * The timeline time heard at system time [nanos] (before or after now), without holding or clamping; null
+     * while it isn't known yet (the output hasn't reported). Used to line a voiceover up with the picture (AUD-07).
+     */
+    fun timelineAt(nanos: Long): Long?
 }
 
 /** A position the audio output reported: [frames] had been played by the speaker at [nanoTime]. */
@@ -41,6 +47,13 @@ class AudioMasterClock(
     }
 
     @Synchronized
+    override fun timelineAt(nanos: Long): Long? {
+        val a = anchor ?: return null
+        val frames = a.frames + Math.floorDiv(Math.multiplyExact(nanos - a.nanoTime, sampleRate.toLong()), NANOS_PER_SECOND)
+        return startUs + Math.floorDiv(Math.multiplyExact(frames, 1_000_000L), sampleRate.toLong())
+    }
+
+    @Synchronized
     override fun positionUs(nowNanos: Long): Long {
         val a = anchor ?: return lastUs
         val elapsed = (nowNanos - a.nanoTime).coerceIn(0, maxExtrapolationNanos)
@@ -58,4 +71,5 @@ class AudioMasterClock(
 /** With no sound on the timeline, playback follows the monotonic system clock from [startNanos]. */
 class SystemPlaybackClock(private val startUs: Long, private val startNanos: Long) : PlaybackClock {
     override fun positionUs(nowNanos: Long): Long = startUs + (nowNanos - startNanos).coerceAtLeast(0) / 1_000
+    override fun timelineAt(nanos: Long): Long = startUs + Math.floorDiv(nanos - startNanos, 1_000L)
 }

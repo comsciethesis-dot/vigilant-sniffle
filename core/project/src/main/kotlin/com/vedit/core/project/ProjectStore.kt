@@ -48,6 +48,8 @@ class ProjectStore(
     fun manifestFile(id: String): File = File(projectDir(id), MANIFEST)
     fun thumbsDir(id: String): File = File(projectDir(id), THUMBS)
     fun backupsDir(id: String): File = File(projectDir(id), BACKUPS)
+    /** Voiceovers recorded in the app (AUD-07): project files, copied with the project and kept in `.vedit` files. */
+    fun recordingsDir(id: String): File = File(projectDir(id), RECORDINGS)
 
     fun exists(id: String): Boolean = manifestFile(id).isFile || backupsDir(id).isDirectory
 
@@ -130,15 +132,17 @@ class ProjectStore(
     fun setFolder(id: String, folder: String?): ProjectManifest =
         save(loadOrThrow(id).copy(folder = folder?.trim()?.takeIf { it.isNotEmpty() }))
 
-    /** Copies the manifest and thumbnails (not backups) into a new project with a new id. */
+    /** Copies the manifest, thumbnails and recordings (not backups) into a new project with a new id. */
     fun duplicate(id: String, newName: String): ProjectManifest {
         val source = loadOrThrow(id)
         val now = clock()
-        val copy = source.copy(
-            id = newId(), name = cleanName(newName), createdAtMs = now, modifiedAtMs = now, lastOpenedAtMs = null,
-        )
+        val newProjectId = newId()
+        val copy = Recordings.relocate(source.copy(
+            id = newProjectId, name = cleanName(newName), createdAtMs = now, modifiedAtMs = now, lastOpenedAtMs = null,
+        ), recordingsDir(newProjectId))
         installNew(copy.id, codec.encodeBytes(copy)) { staging ->
             thumbsDir(id).takeIf { it.isDirectory }?.copyRecursively(File(staging, THUMBS), overwrite = true)
+            recordingsDir(id).takeIf { it.isDirectory }?.copyRecursively(File(staging, RECORDINGS), overwrite = true)
         }
         VLog.i(TAG, "Duplicated project $id as ${copy.id}")
         return copy
@@ -200,6 +204,7 @@ class ProjectStore(
         const val MANIFEST = "project.json"
         const val THUMBS = "thumbs"
         const val BACKUPS = "backups"
+        const val RECORDINGS = "recordings"
         const val DAMAGED_MARKER = ".damaged-"
         const val MAX_NAME_LENGTH = 100
         private const val TAG = "ProjectStore"
