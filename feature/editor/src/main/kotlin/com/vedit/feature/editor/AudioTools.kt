@@ -12,6 +12,8 @@ import androidx.compose.material.icons.outlined.SurroundSound
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.vedit.core.model.audio.ChannelMode
+import com.vedit.core.model.timeline.AudioEdits
+import com.vedit.core.model.timeline.Timeline
 
 /** Audio › (M4 Part A): Add audio, Extract (only a video's sound) and, when it works, Record. */
 @Composable
@@ -23,13 +25,14 @@ internal fun AudioLevelTools(h: ToolbarHandlers) {
 
 /** Sound tools of a selected clip with sound (video or audio): Volume, Fade, Channels, and Extract audio on a video. */
 @Composable
-internal fun AudioClipTools(vm: EditorViewModel) {
+internal fun AudioClipTools(vm: EditorViewModel, view: EditorView, timeline: Timeline) {
+    // The selection and timeline are parameters, not read from the view model, so the tools follow a new selection.
     val a = vm.audio
-    if (a.soundClips().isEmpty()) return
+    if (AudioEdits.soundClips(timeline, view.selection).isEmpty()) return
     Tool(Icons.AutoMirrored.Outlined.VolumeUp, "Volume") { a.open(SoundPanel.VOLUME) }
     Tool(Icons.Outlined.Audiotrack, FADE_TOOL) { a.open(SoundPanel.FADE) }
     Tool(Icons.Outlined.SurroundSound, "Channels") { vm.visual.open(ClipLevel.CHANNELS) }
-    if (a.selectedVideo() != null) Tool(Icons.Outlined.CallSplit, "Extract audio", onClick = a::extract)
+    if (AudioActions.extractable(timeline, view.selection) != null) Tool(Icons.Outlined.CallSplit, "Extract audio", onClick = a::extract)
 }
 
 /** The sound sub-levels of the clip tools; false when [level] isn't one of them. */

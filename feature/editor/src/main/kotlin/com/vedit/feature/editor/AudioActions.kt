@@ -34,10 +34,7 @@ class AudioActions internal constructor(private val vm: EditorViewModel) {
         timeline?.let { AudioEdits.soundClips(it, selection) }.orEmpty()
 
     /** The one selected video clip that can give its sound (not a freeze frame), or null. */
-    fun selectedVideo(): Clip? {
-        val t = timeline ?: return null
-        return view.selection.singleOrNull()?.let { t.clip(it) }?.takeIf { it.kind == ClipKind.VIDEO && !it.frozen }
-    }
+    fun selectedVideo(): Clip? = timeline?.let { extractable(it, view.selection) }
 
     // ---- Panels -------------------------------------------------------------------------------------
 
@@ -138,5 +135,11 @@ class AudioActions internal constructor(private val vm: EditorViewModel) {
         if (vm.edit { tl, _ -> TrackEdits.setMuted(tl, id, !muted) }) {
             vm.showInfo(if (muted) "The main track's clip sound is on again." else "Muted the main track's clip sound. Tap the speaker again to hear it.")
         }
+    }
+
+    companion object {
+        /** The one selected video clip in [selection] that can give its sound (not a freeze frame), or null. */
+        fun extractable(t: Timeline, selection: Set<String>): Clip? =
+            selection.singleOrNull()?.let { t.clip(it) }?.takeIf { it.kind == ClipKind.VIDEO && !it.frozen }
     }
 }

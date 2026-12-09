@@ -54,12 +54,31 @@ jobs:
         run: |
           ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
           pid=$!
-          ( sleep 1800
-            if kill -0 $pid 2>/dev/null; then
-              echo "::error::Unit tests still running after 30 minutes; thread dumps follow"
-              for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
-              kill $pid
-            fi ) &
+          # It also watches memory and disk: a test using either up gets the runner killed with no log, so below
+          # 1.5 GB of memory or 3 GB of disk the JVMs' threads are dumped and the biggest JVM (the runaway) is stopped.
+          ( start=$(date +%s)
+            while kill -0 $pid 2>/dev/null; do
+              avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+              disk=$(df -Pm "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
+              if [ "$disk" -lt 3072 ]; then
+                echo "::error::Only ${disk} MB of disk left; the largest folders follow"
+                du -xm --max-depth=4 "$HOME" /tmp "$GITHUB_WORKSPACE" 2>/dev/null | sort -n | tail -n 12
+                avail=0
+              fi
+              if [ "$avail" -lt 1536 ]; then
+                echo "::error::Only ${avail} MB of memory left (or the disk is nearly full); thread dumps and the largest processes follow"
+                ps -eo pid,rss,args --sort=-rss | head -n 8 | cut -c1-200
+                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
+                big=$(ps -eo pid,rss,comm --sort=-rss | awk '$3=="java" {print $1; exit}')
+                kill -9 $big; sleep 30
+              fi
+              if [ $(( $(date +%s) - start )) -gt 1800 ]; then
+                echo "::error::Unit tests still running after 30 minutes; thread dumps follow"
+                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
+                kill $pid; break
+              fi
+              sleep 2
+            done ) &
           dog=$!
           wait $pid; s=$?
           kill $dog 2>/dev/null || true

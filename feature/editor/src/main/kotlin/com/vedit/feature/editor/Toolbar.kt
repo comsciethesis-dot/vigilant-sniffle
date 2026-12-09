@@ -255,7 +255,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
                     KeyframeClipTools(vm)
                     if (!text) VisualClipTools(vm, view, timeline, h)
-                    AudioClipTools(vm)
+                    AudioClipTools(vm, view, timeline)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
