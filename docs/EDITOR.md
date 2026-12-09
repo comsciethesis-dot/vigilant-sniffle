@@ -107,6 +107,7 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 - **Frame rate**: 24, 25, 30, 50 or 60 (plus the project's own rate). A different rate shows the nearest project frame for each output frame.
 - **Quality**: Auto (matches your clips' bitrate), Smaller, Standard or High. The estimated size updates as you change things.
 - **Save location**: the gallery (Movies/VEDIT Studio) by default; **Change** picks a folder and file instead.
+- **Loudness** (Milestone 4 Part B): **Off** (default), **Social media (−14 LUFS)** or **Broadcast (−23 LUFS)**. With one on, export first measures the whole mix ("Measuring loudness…" with a percentage), then applies one gain and the limiter. The measured value is saved with the project, so the preview plays at the same loudness afterwards.
 
 Defaults for all of these are in Settings › Export defaults.
 
@@ -247,7 +248,7 @@ Videos, photos and text can be animated: position, scale (and the X/Y stretch in
 
 ### Volume
 
-A ruler from 0% to 1000% (default 100%) in place of the toolbar. The value is at the right; tap it to type one. **Reset** returns to 100%; ✓ closes. 0% is true silence; above 100% the sound is clipped cleanly, never wrapped. The clip's waveform grows and shrinks with its volume. Undo takes back each change.
+A ruler from 0% to 1000% (default 100%) in place of the toolbar. The value is at the right; tap it to type one. **Reset** returns to 100%; ✓ closes. 0% is true silence. Loud mixes go through the master limiter (Part B), so even 1000% never goes above −1 dBFS and never crackles. The clip's waveform grows and shrinks with its volume. Undo takes back each change.
 
 With the Volume panel open, the **diamond** in the control row adds a volume keyframe at the playhead, or removes the one there. Once a clip has volume keyframes, the ruler, a typed value and Reset all write into the keyframe at the playhead. Between keyframes the volume moves evenly in decibels with the keyframe's easing; a 0% keyframe is true silence. A thin line over the waveform shows the volume.
 
@@ -274,3 +275,31 @@ On a selected video, **Extract audio** puts its sound on a new audio clip direct
 - If the phone runs out of space or another app takes the microphone, recording stops and everything recorded so far is kept.
 - **Re-record** replaces the last take. Takes can be played, trimmed and deleted like any clip; all of it can be undone.
 - Takes are saved as WAV files (lossless) inside the project folder and are included in `.vedit` files, so a backup keeps your voice.
+
+## Audio effects (Milestone 4 Part B)
+
+### Where the buttons are
+
+Select any clip with sound (a video with sound, an audio clip or a voiceover). Its toolbar shows **Volume**, **Fade**, **Channels**, then **Voice effects** and **Audio effects**. ✓ closes a panel; every change is one undo step; split and duplicate keep the effects. The effects play in preview and in the export the same way, and starting playback in the middle of a clip sounds the same as the export there.
+
+### Voice effects
+
+A grid of tiles, 4 per row: **None**, **Chipmunk**, **Deep Voice**, **Monster**, **Robot**, **Telephone**, **Megaphone**, **Old Radio**, **Underwater**, **Echo**, **Small Room**, **Hall**, **Cave**. The chosen tile has a white outline. Tapping a tile applies it and plays the clip from the playhead so you hear it at once (the playhead goes back afterwards). Under the grid, the **Strength** ruler (0–100%, tap the value to type) sets how much of the effect you hear. **Reset** or **None** removes it.
+
+### Audio effects
+
+Tabs across the top; rulers work like Transform › Advanced: drag the ruler, or tap the value to type one; **Reset** sets the tab back; ✓ closes.
+
+- **Equalizer**: **Bass** (180 Hz), **Middle** (1 kHz) and **Treble** (3.5 kHz), −12 to +12 dB, plus chips **Flat**, **Bass boost**, **Clear voice**, **Podcast**, **Treble boost**.
+- **Pitch**: −12 to +12 semitones. The clip keeps its speed and length.
+- **Reverb**: **Room**, **Hall** or **Church**, and **Amount**.
+- **Echo**: **Delay** (50–1000 ms) and **Amount**.
+- **Even out**: one ruler, 0–100%: quiet and loud parts come closer together (at 100% a 24 dB gap becomes about 5 dB); the level is made up automatically.
+- **Ducking**: the switch **Lower other sounds while this plays** and **Amount** (−3 to −24 dB, default −12 dB). While this clip sounds, every other sound dips by the amount, and comes back in pauses longer than about a second. New voiceover takes have it on; everything else starts off. A muted or un-soloed clip ducks nothing.
+- **Normalize**: measures the clip (ITU-R BS.1770) and sets its volume so it plays at −14 LUFS. It shows as a normal volume change (the new value is shown), which Undo takes back. Volume can't go above 1000%, so a very quiet clip may stay under −14 LUFS.
+
+Reverb and echo ring out naturally after a clip ends (up to a few seconds), in preview and export.
+
+### Master limiter
+
+Always on at the output: no sample goes above −1 dBFS, smoothly, so loud mixes don't crackle.

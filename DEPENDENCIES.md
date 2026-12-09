@@ -85,3 +85,5 @@ Emoji and scripts these fonts lack come from the phone's own system fonts (fallb
 **Milestone 3 Part B2:** no new dependencies. Saved text styles use kotlinx.serialization JSON, already on the classpath through `:core:model`; the text sheet uses Compose Foundation and Material 3 components already pinned.
 
 **Milestone 3 Part C:** no new dependencies. Keyframe easing and Bézier curves are plain Kotlin in `:core:model`; the drag-and-drop animations use Compose `Animatable` and haptics from Compose UI, already pinned through the Compose BOM.
+
+**Milestone 4 Part B:** no new dependencies. Equalizer, compressor (Even out), master limiter, pitch shift, echo, reverb, ducking, voice effects and the ITU-R BS.1770 loudness meter are our own Kotlin in `:engine:audio`. The reverb follows the published layout of Jezar's Freeverb, which is public domain; no Freeverb code was copied (no GPL code involved).
