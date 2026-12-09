@@ -81,12 +81,12 @@ fun studioRowDescription(def: EffectDef) = "Effect ${def.name}"
 
 private enum class StudioMode { GROUP, SEARCH, BOOKMARKS }
 
-/** Opens the photo picker for one video; tests pass a stand-in that answers at once. */
+/** Opens the photo picker for one video or photo; tests pass a stand-in that answers at once. */
 typealias VideoPicker = @Composable (onPicked: (Uri?) -> Unit) -> () -> Unit
 
 private val systemPicker: VideoPicker = { onPicked ->
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { onPicked(it) }
-    ({ launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) })
+    ({ launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) })
 }
 
 /**

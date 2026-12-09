@@ -303,3 +303,22 @@ Reverb and echo ring out naturally after a clip ends (up to a few seconds), in p
 ### Master limiter
 
 Always on at the output: no sample goes above −1 dBFS, smoothly, so loud mixes don't crackle.
+
+## Video effects (Milestone 5 Part A)
+
+The full list of the 52 effects, their settings and the rules they keep is in [EFFECTS.md](EFFECTS.md).
+
+### Where the buttons are
+
+- **Main toolbar › Effects:** the Effects panel replaces the timeline: search, bookmarks, group tabs and four moving
+  tiles per row. A tile adds a purple effect clip at the playhead (3 s, or to the end of the clip under the playhead)
+  and plays it; with that clip still selected, another tile replaces its effect. Long-press a tile to bookmark it. The
+  check mark closes the panel.
+- **Selected effect clip:** Replace, Adjust, Apply to, Split, Duplicate, Delete. Effect clips also trim, move, copy and
+  drag like other clips.
+  - **Adjust:** rulers (tap the value to type), colour swatches and option chips; Reset; check mark. The keyframe
+    diamond in the control row keys every setting.
+  - **Apply to:** All layers below, Main track only, One layer (chips for the layers below the Effects track).
+- **Selected video or photo clip › Effects:** adds an effect clip over that clip, applied to its layer only.
+- **Effects** in the bottom navigation: Effects Studio, with Try on my video and Add to project.
+- **Settings › Preview › Show preview speed:** frames per second in the preview's top-right corner.

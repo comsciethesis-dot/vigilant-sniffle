@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** The picked video of "Try on my video": none, being read, ready, or why it can't be used. */
+/** The picked video or photo of "Try on my video": none, being read, ready, or why it can't be used. */
 sealed interface TryOnState {
     data object None : TryOnState
     data object Reading : TryOnState
@@ -74,15 +74,15 @@ class EffectsStudioViewModel @Inject constructor(
         }
     }
 
-    /** A video picked for "Try on my video"; null when the picker was closed without one. */
+    /** A video or photo picked for "Try on my video"; null when the picker was closed without one. */
     fun tryOn(uri: Uri?) {
         uri ?: return
         _tryOn.value = TryOnState.Reading
         viewModelScope.launch {
             val probe = withContext(Dispatchers.IO) {
-                runCatching { prober(uri) }.getOrElse { ProbeResult.Unsupported("The video", it.message ?: it.javaClass.simpleName) }
+                runCatching { prober(uri) }.getOrElse { ProbeResult.Unsupported("The file", it.message ?: it.javaClass.simpleName) }
             }
-            _tryOn.value = TryOn.item(uri.toString(), probe).fold({ TryOnState.Ready(it) }, { TryOnState.Failed(it.message ?: "The video can't be used.") })
+            _tryOn.value = TryOn.item(uri.toString(), probe).fold({ TryOnState.Ready(it) }, { TryOnState.Failed(it.message ?: "The file can't be used.") })
         }
     }
 

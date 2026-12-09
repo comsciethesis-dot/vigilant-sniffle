@@ -74,7 +74,7 @@ internal fun EffectDetail(vm: EffectsStudioViewModel, def: EffectDef, bookmarked
         }
         when (val s = tryOn) {
             is TryOnState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("\"${s.item.displayName}\" with ${def.name}. Only the picture plays; the video isn't added anywhere.",
+                Text("\"${s.item.displayName}\" with ${def.name}. Only the picture plays; the file isn't added anywhere.",
                     Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = vm::clearTryOn, modifier = Modifier.heightIn(min = 48.dp)) { Text(TRY_ON_CLOSE) }
             }
@@ -101,7 +101,7 @@ internal fun EffectDetail(vm: EffectsStudioViewModel, def: EffectDef, bookmarked
     }
 }
 
-/** The picked video with the effect, drawn by the editor's renderer and looping on the frame clock. */
+/** The picked video or photo with the effect, drawn by the editor's renderer and looping on the frame clock. */
 @Composable
 private fun TryOnSurface(vm: EffectsStudioViewModel, snapshot: RenderSnapshot) {
     val player = remember { vm.player() }

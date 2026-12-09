@@ -1,0 +1,159 @@
+# Video effects (Milestone 5 Part A)
+
+VEDIT Studio has 52 video effects in 9 groups. Every effect is drawn inside `Compositor.renderFrame`, the one function
+that draws both the preview and the export, so an effect always looks the same in both.
+
+## Using effects in the editor
+
+- **Main toolbar › Effects** opens the Effects panel in place of the timeline: search (magnifier), bookmarks (bookmark
+  icon), the group tabs, and four moving tiles per row. Tapping a tile adds an effect clip at the playhead and plays
+  it once. The clip is 3 seconds long, or shorter if the clip under the playhead ends sooner. While that effect clip is
+  selected, tapping another tile replaces its effect (settings with the same name, such as Strength, are kept). Press
+  and hold a tile to bookmark it. The check mark closes the panel.
+- Effect clips are purple bars with the effect's name, on their own **Effects** tracks. They trim, move, split,
+  duplicate, delete, copy and drag like other clips. Splitting keeps the settings and keyframes on both parts, and the
+  right part carries on the effect's movement where the left part stopped.
+- **Selected effect clip:** Replace (the tiles again), Adjust, Apply to, Split, Duplicate, Delete.
+  - **Adjust:** a tick ruler for each number and angle (tap the value to type it), colour swatches, option chips,
+    and X and Y rulers for a place on the picture. Reset puts every setting back to its default. The keyframe diamond
+    in the control row animates every setting: with keyframes, a change goes into the keyframe at the playhead, or a
+    new one is added there.
+  - **Apply to:** All layers below (the default: everything under the Effects track is composited, then changed),
+    Main track only, or One layer (chosen from the layers below the Effects track). Layers above the Effects track are
+    never changed.
+- **Selected video or photo clip › Effects** adds an effect clip that spans that clip, applied to that clip's layer
+  only (Main track only when it is on the main track).
+- **Settings › Preview › Show preview speed** shows the preview's frames per second in its top-right corner while
+  playing ("Paused" otherwise). It is off by default and is never drawn into an export.
+
+## Effects Studio
+
+The **Effects** section in the bottom navigation lists every effect by group, with larger moving tiles, its
+description and its settings; search and bookmarks are shared with the editor's panel. Tap an effect to open it:
+
+- **Try on my video:** pick a video or a photo with the system photo picker. The effect plays on it, drawn by the
+  editor's own renderer (picture only, no sound). The file is not imported, not added to any project, and no
+  permission to it is kept.
+- **Add to project:** opens the editor on the last opened project and adds the effect at the playhead where you left
+  it (the start if the editor was closed since the app started).
+
+## Rules every effect keeps
+
+- 1 to 3 settings, each with a range and a default (below). Every setting can be keyframed.
+- All randomness (grain, glitches, shake, particles) depends only on the effect clip's seed and the timeline time,
+  never on the clock or the frame rate, so every playback and the export match.
+- **Flash, Strobe, Glitch, Signal Lost and Disco Lights** never make more than 3 large brightness flashes per
+  second, at any setting (photosensitive seizure safety; `EffectSafetyTest`).
+- **Sparkle, Dust, Confetti, Snow and Rain** use one shared particle system with a capped particle count.
+- Lengths are measured in parts of the picture's height, so the smaller preview and the export look the same.
+- Effects that move the picture (Motion, Distort) mirror the picture at the canvas edges instead of showing black;
+  on a single layer the edges become transparent, so the layers below show through.
+
+## The effects
+
+Generated from the app's registry; `EffectsDocFileTest` fails if this table and the app disagree.
+
+### Basic
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Blur | Softens the whole picture with a smooth Gaussian blur. | Strength: 0 to 100% (default 50%) |
+| Sharpen | Crisps up edges and fine detail (unsharp mask). | Strength: 0 to 100% (default 50%) · Radius: 0 to 100% (default 30%) |
+| Vignette | Darkens (or tints) the corners to draw the eye to the middle. | Strength: 0 to 100% (default 60%) · Size: 0 to 100% (default 50%) · Colour: any colour (default #000000) |
+| Grain | Adds moving film grain, in grey or in colour. | Strength: 0 to 100% (default 40%) · Size: 0 to 100% (default 30%) · Type: Mono, Colour (default Mono) |
+| Soft Glow | A dreamy haze: a blurred copy screened over the picture. | Strength: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) |
+| Bloom | Bright areas bleed light into their surroundings. | Strength: 0 to 100% (default 60%) · Threshold: 0 to 100% (default 60%) · Tint: any colour (default #FFFFFF) |
+
+### Lens
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Lens Blur | Shallow depth of field: sharp around the focus point, round bokeh blur elsewhere. | Strength: 0 to 100% (default 50%) · Focus: a place on the picture (default the centre) · Focus size: 0 to 100% (default 30%) |
+| Zoom Blur | Streaks rush out from a centre point, as when zooming during the exposure. | Strength: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
+| Motion Blur | Smears the picture along one direction, as if it moved fast during the exposure. | Strength: 0 to 100% (default 50%) · Direction: 0 to 360° (default 0°) |
+| Tilt Shift | Blurs above and below a sharp band, so the scene looks like a miniature. | Strength: 0 to 100% (default 60%) · Position: 0 to 100% (default 50%) · Band: 0 to 100% (default 30%) |
+| Fisheye | A wide-angle barrel lens that bends straight lines round a circle. | Strength: 0 to 100% (default 60%) |
+| Lens Flare | A sun-like light with a streak, halo and ghosts across the frame. | Brightness: 0 to 100% (default 60%) · Light position: a place on the picture (default 25% across, 22% down) · Colour: any colour (default #FFB65C) |
+| Chromatic Aberration | Red and blue fringes split apart towards the edges, like a cheap lens. | Strength: 0 to 100% (default 40%) · Mode: Radial, Horizontal (default Radial) |
+
+### Retro
+
+| Effect | What it does | Settings |
+|---|---|---|
+| VHS | A worn videotape: bleeding colour, wobbling lines, a rolling tracking band and tape noise. | Strength: 0 to 100% (default 70%) · Noise: 0 to 100% (default 40%) |
+| Old Film | Sepia film with gentle flicker, gate weave, grain and a dark edge. | Strength: 0 to 100% (default 70%) · Flicker: 0 to 100% (default 50%) |
+| Film Scratches | Thin vertical scratches that jump about, as on a damaged print. | Amount: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Light Leaks | Warm glowing patches drift in from the edges, as from light leaking into a camera. | Strength: 0 to 100% (default 60%) · Colour: any colour (default #FF6A2B) · Speed: 0 to 100% (default 40%) |
+| Dust | Specks of dust and lint flicker over the film. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) |
+| Scan Lines | Dark horizontal lines and a phosphor mask, like an old CRT screen. | Strength: 0 to 100% (default 50%) · Line size: 0 to 100% (default 30%) |
+| 8-bit | Big pixels and a few dithered colours, like an old game console. | Pixel size: 0 to 100% (default 40%) · Colours: 0 to 100% (default 30%) |
+
+### Glitch
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Glitch | Short digital breakdowns: torn slices, colour splits and shifted bands, a few times a second. (flashes at most 3 times a second) | Strength: 0 to 100% (default 60%) · Speed: 0 to 100% (default 50%) |
+| RGB Split | The red, green and blue layers slide apart along one direction. | Amount: 0 to 100% (default 40%) · Direction: 0 to 360° (default 0°) |
+| Pixelate | Turns the picture into a mosaic of square blocks. | Size: 0 to 100% (default 40%) |
+| Block Glitch | Square blocks of the picture jump out of place and change colour. | Strength: 0 to 100% (default 60%) · Block size: 0 to 100% (default 50%) |
+| Digital Noise | Coloured blocky noise, noise lines and broken compression blocks. | Amount: 0 to 100% (default 50%) · Block size: 0 to 100% (default 30%) |
+| Signal Lost | A failing broadcast: the picture rolls and fades, broken by bursts of TV static. (flashes at most 3 times a second) | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 50%) |
+
+### Motion
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Camera Shake | A handheld camera shaking: the picture jolts and twists, zoomed in to hide the edges. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Zoom Pulse | The picture punches in on a beat and eases back out. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Swing | The picture swings like a pendulum hanging from above. | Angle: 0 to 45° (default 15°) · Speed: 0 to 100% (default 40%) |
+| Wobble | The picture wobbles like jelly, squashing and stretching in waves. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Heartbeat | A double thump, lub-dub, with a red pulse at the edges. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Slow Zoom | A slow, smooth zoom in or out over the whole effect clip (Ken Burns). | Amount: 0 to 100% (default 40%) · Direction: Zoom in, Zoom out (default Zoom in) · Centre: a place on the picture (default the centre) |
+
+### Distort
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Wave | Rows of the picture sway sideways in a travelling wave. | Strength: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Ripple | Rings spread outwards from a point, as on water. | Strength: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
+| Swirl | Twists the picture round a point, strongest in the middle. | Strength: -100 to 100% (default 60%) · Size: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
+| Bulge | Swells the picture outwards round a point, like a magnifying bubble. | Strength: 0 to 100% (default 60%) · Size: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
+| Pinch | Squeezes the picture inwards towards a point. | Strength: 0 to 100% (default 60%) · Size: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
+| Kaleidoscope | Mirrored wedges repeat round the centre, slowly turning. | Segments: 2 to 12 (default 6) · Angle: 0 to 360° (default 0°) · Spin: 0 to 100% (default 20%) |
+| Mirror | One half of the picture is reflected onto the other. | Direction: Left to right, Right to left, Top to bottom, Bottom to top (default Left to right) · Position: 0 to 100% (default 50%) |
+
+### Split
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Split 2 | The picture twice, side by side or one above the other. | Layout: Side by side, Top and bottom (default Side by side) · Gap: 0 to 100% (default 0%) |
+| Split 4 | The picture four times in a 2 × 2 grid. | Gap: 0 to 100% (default 0%) |
+| Split 9 | The picture nine times in a 3 × 3 grid. | Gap: 0 to 100% (default 0%) |
+
+### Light
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Neon Edges | Outlines glow in neon colour over a darkened picture. | Strength: 0 to 100% (default 70%) · Colour: any colour (default #00E5FF) · Darkness: 0 to 100% (default 70%) |
+| Light Sweep | A band of light glides across the picture again and again. | Strength: 0 to 100% (default 60%) · Angle: 0 to 360° (default 30°) · Speed: 0 to 100% (default 50%) |
+| Flash | The picture flashes to a colour and fades back, on a steady beat. (flashes at most 3 times a second) | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 30%) · Colour: any colour (default #FFFFFF) |
+| Strobe | Hard light-and-dark pulses, like a strobe light (kept slow for comfort). (flashes at most 3 times a second) | Speed: 0 to 100% (default 50%) · Strength: 0 to 100% (default 60%) |
+| Sparkle | Little star-shaped glints twinkle all over the picture. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) · Colour: any colour (default #FFF4C2) |
+| Rainbow Light | Soft rainbow-coloured light drifts across the picture. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 40%) · Angle: 0 to 360° (default 45°) |
+
+### Party
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Confetti | Colourful paper confetti tumbles down over the picture. (particles) | Amount: 0 to 100% (default 60%) · Size: 0 to 100% (default 40%) · Speed: 0 to 100% (default 50%) |
+| Disco Lights | Coloured spotlights sweep over a dimmed picture, with a soft beat. (flashes at most 3 times a second) | Strength: 0 to 100% (default 60%) · Speed: 0 to 100% (default 40%) |
+| Snow | Soft snowflakes drift down, blown by the wind. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) · Wind: -100 to 100 (default 0) |
+| Rain | Streaks of rain fall at a slant over a darker, stormy picture. (particles) | Amount: 0 to 100% (default 60%) · Slant: -40 to 40° (default 10°) · Speed: 0 to 100% (default 50%) |
+
+
+## Memory and speed
+
+Effect passes draw into framebuffers from a reused pool. Its size limit is 1/16 of the phone's physical RAM, between
+192 MB and 768 MB, and never more than the GPU's largest texture. If an effect would need more, the frame shows (or the
+export fails with) a readable message instead of running out of memory. On the emulator, a 4K export with three stacked
+effects (Lens Blur, Glitch, Snow) is part of `EffectsRenderTest`.

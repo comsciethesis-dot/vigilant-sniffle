@@ -137,18 +137,7 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
             }
 
             SectionHeader("Preview")
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(s.showPreviewSpeed, role = Role.Switch, onValueChange = viewModel::setShowPreviewSpeed)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(SHOW_PREVIEW_SPEED, style = MaterialTheme.typography.bodyLarge)
-                    Text("Frames per second in a corner of the editor's preview. Never part of an export.", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = s.showPreviewSpeed, onCheckedChange = null)
-            }
+            PreviewSpeedSwitch(s.showPreviewSpeed, viewModel::setShowPreviewSpeed)
 
             SectionHeader("Appearance")
             ThemeMode.entries.forEach { t ->
@@ -243,5 +232,21 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+    }
+}
+
+/** Settings › Show preview speed (FX-01): frames per second in a corner of the editor's preview; off by default. */
+@Composable
+fun PreviewSpeedSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(SHOW_PREVIEW_SPEED, style = MaterialTheme.typography.bodyLarge)
+            Text("Frames per second in a corner of the editor's preview. Never part of an export.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
