@@ -77,8 +77,9 @@ val STRENGTH_SCALE = RulerScale(step = 1.0, majorEvery = 10, spacing = 6.dp, def
 @Composable
 internal fun VoiceEffectsPanel(vm: EditorViewModel) {
     val fx = vm.soundFx
-    vm.session?.manifest?.collectAsStateWithLifecycle()
-    vm.view.collectAsStateWithLifecycle()
+    // Read (not only collected) so this panel recomposes after every edit, undo and selection change.
+    val followManifest = vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    val followView = vm.view.collectAsStateWithLifecycle().value
     val current = fx.current()
     var drag by remember { mutableStateOf<Double?>(null) }
     var typing by remember { mutableStateOf(false) }

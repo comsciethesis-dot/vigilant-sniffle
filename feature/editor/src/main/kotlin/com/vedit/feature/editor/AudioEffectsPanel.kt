@@ -83,8 +83,9 @@ private class FxRuler(
 @Composable
 internal fun AudioEffectsPanel(vm: EditorViewModel) {
     val sfx = vm.soundFx
-    vm.session?.manifest?.collectAsStateWithLifecycle()
-    vm.view.collectAsStateWithLifecycle()
+    // Read (not only collected) so this panel recomposes after every edit, undo and selection change.
+    val followManifest = vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    val followView = vm.view.collectAsStateWithLifecycle().value
     val tab by sfx.tab.collectAsStateWithLifecycle()
     val fx = sfx.current()
     var typing by remember { mutableStateOf<FxRuler?>(null) }

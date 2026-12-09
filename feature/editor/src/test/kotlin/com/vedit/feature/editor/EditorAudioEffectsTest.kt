@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -271,17 +273,23 @@ class EditorAudioEffectsTest {
         assertEquals(1.0, sound().volume, 0.0)
     }
 
+    /** Scrolls the export sheet to the node where it can (the sheet doesn't always expose a scroll action). */
+    private fun SemanticsNodeInteraction.shown(): SemanticsNodeInteraction {
+        runCatching { performScrollTo() }
+        return assertExists()
+    }
+
     @Test fun theExportSheetHasALoudnessOption() {
         compose.onNodeWithText("Export").performClick()
         compose.waitForIdle()
-        waitFor { vm.export.setup.value != null }
+        waitFor { vm.export.setup.value != null && vm.export.choices.value != null }
         compose.waitForIdle()
-        compose.onNodeWithText(EXPORT_LOUDNESS).performScrollTo().assertExists()
-        for (t in LoudnessTarget.entries) compose.onNodeWithText(t.label).performScrollTo().assertExists()
+        compose.onNodeWithText(EXPORT_LOUDNESS).shown()
+        for (t in LoudnessTarget.entries) compose.onNodeWithText(t.label).shown()
         assertEquals(LoudnessTarget.OFF, session.manifest.value.master.loudness)
-        compose.onNodeWithText(LoudnessTarget.SOCIAL.label).performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText(LoudnessTarget.SOCIAL.label).shown().performSemanticsAction(SemanticsActions.OnClick); compose.waitForIdle()
         assertEquals(LoudnessTarget.SOCIAL, session.manifest.value.master.loudness)
-        compose.onNodeWithText("Measured when you export", substring = true).performScrollTo().assertExists()
+        compose.onNodeWithText("Measured when you export", substring = true).shown()
         compose.capture("m4b-export-loudness")
         compose.onNodeWithText(LoudnessTarget.OFF.label).performScrollTo().performClick(); compose.waitForIdle()
         assertNotEquals(LoudnessTarget.SOCIAL, session.manifest.value.master.loudness)

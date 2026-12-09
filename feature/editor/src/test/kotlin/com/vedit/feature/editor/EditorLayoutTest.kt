@@ -167,11 +167,11 @@ class EditorLayoutTest {
         described(TOOLBAR_BACK)
         assertEquals(MAIN, tools())
 
-        // A linked video clip selected: the clip tools, with its sound tools (M4 Part A) and Unlink; back deselects.
+        // A linked video clip selected: the clip tools, with its sound tools (M4 Part A, effects from Part B) and Unlink; back deselects.
         val video = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.first()
         vm.actions.select(video.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Volume", "Fade", "Channels", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
         described(TOOLBAR_BACK)
         assertTrue(vm.view.value.selection.isEmpty())
         assertEquals(MAIN, tools())
