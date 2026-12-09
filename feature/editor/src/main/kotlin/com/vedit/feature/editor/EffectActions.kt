@@ -174,6 +174,8 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
         if (vm.session == null) return
         val id = vm.effectRequests.take() ?: return
         val def = EffectRegistry.byId(id) ?: return vm.showMessage("That effect is unknown.")
+        // A freshly opened editor starts at 0: go back to where the playhead was when this project's editor closed.
+        vm.session?.id?.let { pid -> vm.effectRequests.playheadOf(pid) }?.let { if (view.playheadUs == 0L) vm.setPlayhead(it) }
         val at = view.playheadUs
         vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, selectedKeyframe = null, clipLevel = null, effectPanel = null) }
         if (vm.edit { t, fm -> EffectEdits.add(t, fm, at, def.id) }) {

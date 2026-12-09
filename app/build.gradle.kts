@@ -74,6 +74,7 @@ dependencies {
     implementation(project(":feature:media"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:editor"))
+    implementation(project(":feature:effects"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -432,6 +432,8 @@ class EditorViewModel @Inject constructor(
         // A voiceover still recording is kept: stopped and placed before the project closes (AUD-07).
         runCatching { voiceover.finishNow() }.onFailure { VLog.e(TAG, "Keeping the voiceover failed", it) }
         val id = savedState.get<String>(ARG_PROJECT_ID)
+        // Effects Studio's "Add to project" adds at the playhead the owner left (UI-07).
+        session?.let { effectRequests.notePlayhead(it.id, _view.value.playheadUs) }
         // Leaving the editor saves and closes its project, even though this ViewModel is gone.
         playback.shutdown()
         appScope.launch {

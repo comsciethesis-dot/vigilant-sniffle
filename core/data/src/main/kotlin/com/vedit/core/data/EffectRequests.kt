@@ -19,4 +19,12 @@ class EffectRequests @Inject constructor() {
 
     /** The waiting effect id, once; null when none waits. */
     fun take(): String? = _pending.value.also { _pending.value = null }
+
+    @Volatile private var lastPlayhead: Pair<String, Long>? = null
+
+    /** The editor noting where its playhead was when it closed, so "Add to project" lands there. */
+    fun notePlayhead(projectId: String, us: Long) { lastPlayhead = projectId to us }
+
+    /** Where [projectId]'s playhead was when the editor last closed, or null. */
+    fun playheadOf(projectId: String): Long? = lastPlayhead?.takeIf { it.first == projectId }?.second
 }

@@ -70,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     fun setExportLocation(l: ExportLocation) = viewModelScope.launch { settingsRepository.setExportLocation(l) }
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { settingsRepository.setTheme(t) }
+    fun setShowPreviewSpeed(on: Boolean) { viewModelScope.launch { settingsRepository.setShowPreviewSpeed(on) } }
 
     /** Stores the backup count and trims every project's backups to it right away (SET-02, PRJ-14). */
     fun setBackupCount(n: Int) = work("Applying backup count…") {
