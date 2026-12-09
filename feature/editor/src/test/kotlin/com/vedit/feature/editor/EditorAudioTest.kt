@@ -84,7 +84,7 @@ class EditorAudioTest {
     /** The video's own sound: the audio clip linked to it. */
     private fun sound(): Clip = clips().single { it.kind == ClipKind.AUDIO && it.linkId != null && it.linkId == video().linkId }
 
-    private fun tools(): List<String> = compose.onAllNodes(hasTestTag(TOOL_LABEL_TAG) and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)))
+    private fun tools(): List<String> = compose.onAllNodes(hasTestTag(TOOL_LABEL_TAG) and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)), useUnmergedTree = true)
         .fetchSemanticsNodes().map { n -> n.config.getOrNull(SemanticsProperties.Text)!!.joinToString { it.text } }
 
     private fun tool(label: String) {
