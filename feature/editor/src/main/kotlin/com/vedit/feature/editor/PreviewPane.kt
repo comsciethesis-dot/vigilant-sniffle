@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,7 +83,21 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
         }
         if (playing && status.cantKeepUp) Badge("Preview can't keep up", Color(0xFFFFD54F), Modifier.align(Alignment.BottomEnd).padding(6.dp))
         if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5), Modifier.align(Alignment.BottomStart).padding(6.dp))
+        // Settings › Show preview speed: a Compose label over the preview, never drawn into the picture or an export.
+        if (vm.showPreviewSpeed.collectAsStateWithLifecycle().value) PreviewSpeed(vm, playing, Modifier.align(Alignment.TopEnd).padding(6.dp))
     }
+}
+
+/** The preview's measured frames per second, read twice a second; "Paused" when nothing plays. */
+@Composable
+private fun PreviewSpeed(vm: EditorViewModel, playing: Boolean, modifier: Modifier) {
+    val fps by produceState(0, playing) {
+        while (true) {
+            value = vm.playback.framesPerSecond()
+            delay(PREVIEW_SPEED_MS)
+        }
+    }
+    Badge(if (playing) "$fps fps" else "Paused", Color.White, modifier.semantics { contentDescription = PREVIEW_SPEED_TAG })
 }
 
 /** The offline-file notice (MED-09): one line saying a file is offline, its name, and a Relink button. */
@@ -113,6 +129,8 @@ private fun Badge(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 private const val MAX_NOTICES = 3
+private const val PREVIEW_SPEED_MS = 500L
+const val PREVIEW_SPEED_TAG = "Preview speed"
 const val OFFLINE_BANNER_DESCRIPTION = "Offline file"
 
 /**

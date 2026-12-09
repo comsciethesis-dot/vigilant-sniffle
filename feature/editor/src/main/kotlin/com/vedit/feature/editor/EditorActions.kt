@@ -35,15 +35,19 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
     fun select(clipId: String) = vm.updateView {
         val same = clipId in it.selection
         it.copy(selection = setOf(clipId), selectedMarkerId = null, clipLevel = it.clipLevel.takeIf { _ -> same }, selectedKeyframe = null, curveEditor = false,
-            soundPanel = it.soundPanel.takeIf { _ -> same })
+            soundPanel = it.soundPanel.takeIf { _ -> same }, effectPanel = it.effectPanel.takeIf { p -> same || p == EffectPanel.BROWSE })
     }
 
     /** Long-press: add a clip to the selection or take it out. */
     fun toggle(clipId: String) = vm.updateView {
-        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null)
+        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null,
+            effectPanel = it.effectPanel.takeIf { p -> p == EffectPanel.BROWSE })
     }
 
-    fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null) }
+    fun clearSelection() = vm.updateView {
+        it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null,
+            effectPanel = it.effectPanel.takeIf { p -> p == EffectPanel.BROWSE })
+    }
 
     fun selectMarker(markerId: String) {
         val marker = timeline?.markers?.firstOrNull { it.id == markerId } ?: return

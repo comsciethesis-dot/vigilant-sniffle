@@ -165,6 +165,9 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
         }
     }
 
+    /** Frames drawn in the last second of playback; 0 while paused. Never drawn into the picture or an export. */
+    fun framesPerSecond(): Int = synchronized(lock) { meter.framesPerSecond(System.nanoTime()) }
+
     /** Memory pressure (DEV-05): drop decoders and photo textures; they come back when needed. */
     fun onTrimMemory(level: Int) {
         if (level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) return

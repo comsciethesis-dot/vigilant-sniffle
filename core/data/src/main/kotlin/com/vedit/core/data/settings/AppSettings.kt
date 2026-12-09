@@ -22,6 +22,10 @@ data class AppSettings(
     val exportDefaults: ExportDefaults = ExportDefaults(),
     /** Text animation presets the owner bookmarked (TXT-07), by id, in the order they were added. */
     val animationBookmarks: List<String> = emptyList(),
+    /** Video effects the owner bookmarked (FX-03), by id, oldest first; shared by the editor and Effects Studio. */
+    val effectBookmarks: List<String> = emptyList(),
+    /** Shows the preview's frames per second in a corner of the preview (never in exports); off by default. */
+    val showPreviewSpeed: Boolean = false,
 ) {
     /**
      * Where a new project starts before its media decides its size class and frame rate ([AutoFormat]):

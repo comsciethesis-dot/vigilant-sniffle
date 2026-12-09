@@ -12,6 +12,7 @@ import com.vedit.core.model.ExportLocation
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
+import com.vedit.core.model.effect.EffectRegistry
 import com.vedit.core.model.text.anim.TextAnimPresets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -74,6 +75,18 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         }
     }
 
+    /** Adds [effectId] to the bookmarked video effects, or removes it if it is there (FX-03). */
+    suspend fun toggleEffectBookmark(effectId: String) {
+        store.edit { p ->
+            val now = p[EFFECT_BOOKMARKS]?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+            p[EFFECT_BOOKMARKS] = (if (effectId in now) now - effectId else now + effectId).joinToString("\n")
+        }
+    }
+
+    suspend fun setShowPreviewSpeed(on: Boolean) {
+        store.edit { it[PREVIEW_SPEED] = if (on) 1 else 0 }
+    }
+
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
         val aspect = runCatching { AspectRatio(p[ASPECT_W]!!, p[ASPECT_H]!!) }.getOrNull()
@@ -96,6 +109,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             ),
             // Ids of presets this version doesn't have are kept in the file but not listed.
             animationBookmarks = p[BOOKMARKS]?.split('\n')?.filter { TextAnimPresets.byId(it) != null }.orEmpty(),
+            effectBookmarks = p[EFFECT_BOOKMARKS]?.split('\n')?.filter { EffectRegistry.byId(it) != null }.orEmpty(),
+            showPreviewSpeed = p[PREVIEW_SPEED] == 1,
         )
     }
 
@@ -115,5 +130,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val MIRROR = stringPreferencesKey("backup_mirror_uri")
         val SORT = stringPreferencesKey("project_sort")
         val BOOKMARKS = stringPreferencesKey("text_animation_bookmarks")
+        val EFFECT_BOOKMARKS = stringPreferencesKey("effect_bookmarks")
+        val PREVIEW_SPEED = intPreferencesKey("show_preview_speed")
     }
 }

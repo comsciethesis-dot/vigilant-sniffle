@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vedit.core.data.EffectRequests
 import com.vedit.core.data.OpenResult
 import com.vedit.core.data.ProjectRepository
 import com.vedit.core.data.ProjectSession
@@ -68,10 +69,14 @@ class EditorViewModel @Inject constructor(
     val assets: TimelineAssetCache,
     @ApplicationScope private val appScope: CoroutineScope,
     internal val settingsRepository: SettingsRepository,
+    internal val effectRequests: EffectRequests,
 ) : ViewModel() {
     /** Export sheet defaults from Settings (SET-06). */
     val exportDefaults: StateFlow<ExportDefaults> = settingsRepository.settings.map { it.exportDefaults }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ExportDefaults())
+    /** Settings › Show preview speed: frames per second in a corner of the preview, never in exports. */
+    val showPreviewSpeed: StateFlow<Boolean> = settingsRepository.settings.map { it.showPreviewSpeed }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _load = MutableStateFlow<EditorLoad>(EditorLoad.Loading)
     val load: StateFlow<EditorLoad> = _load.asStateFlow()
     private val _view = MutableStateFlow(EditorView())
@@ -113,6 +118,8 @@ class EditorViewModel @Inject constructor(
     internal val voiceover = VoiceoverActions(this)
     /** Text animations (TXT-07). */
     internal val animations = AnimationActions(this)
+    /** Video effects (FX-01..FX-07, KF-05). */
+    internal val effects = EffectActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
@@ -177,8 +184,9 @@ class EditorViewModel @Inject constructor(
     private fun startPlayback() {
         val stored = sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() }
         // The preview shows a gesture's look before it is committed, and the whole picture while cropping.
-        val manifests = combine(stored, live, _view.map { v -> v.selection.singleOrNull().takeIf { v.clipLevel == ClipLevel.CROP } }.distinctUntilChanged(), liveStyle, liveText) { m, l, cropping, style, words ->
-            LiveLook.apply(m, l, cropping, style, words)
+        val typing = combine(liveStyle, liveText, effects.live) { style, words, fx -> Triple(style, words, fx) }
+        val manifests = combine(stored, live, _view.map { v -> v.selection.singleOrNull().takeIf { v.clipLevel == ClipLevel.CROP } }.distinctUntilChanged(), typing) { m, l, cropping, (style, words, fx) ->
+            EffectActions.applyLive(LiveLook.apply(m, l, cropping, style, words), fx)
         }
         // Codec checks for every media item, before anything of it is decoded (DEV-04).
         viewModelScope.launch {
@@ -253,6 +261,8 @@ class EditorViewModel @Inject constructor(
             }
             // A voiceover cut off by a crash or force-stop is repaired and kept in the project's media (AUD-07).
             if (_load.value is EditorLoad.Ready) voiceover.recoverLeftovers()
+            // Effects Studio's "Add to project" (UI-07) waits for the editor.
+            effects.takeRequest()
         }
     }
 
@@ -265,6 +275,7 @@ class EditorViewModel @Inject constructor(
     fun onResume() {
         val ready = _load.value as? EditorLoad.Ready ?: return
         recheckMissing()
+        effects.takeRequest()
         val current = sessions.current.value
         when {
             current === ready.session -> Unit

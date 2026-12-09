@@ -224,12 +224,19 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                             }
                         },
                     )
+                    val effectPanel = vm.effects.panelShown(view)
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        TimelinePanel(vm, session, Modifier.fillMaxSize())
+                        // The Effects tiles (FX-01) open in place of the timeline and the toolbar.
+                        if (effectPanel == EffectPanel.BROWSE) EffectsPanel(vm, Modifier.fillMaxSize())
+                        else TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
+                    if (effectPanel == EffectPanel.BROWSE) Unit
+                    // Adjust and Apply to of an effect clip (FX-01, FX-02) open in place of the toolbar.
+                    else if (effectPanel == EffectPanel.ADJUST) EffectAdjustPanel(vm)
+                    else if (effectPanel == EffectPanel.APPLY_TO) EffectApplyPanel(vm)
                     // Audio › Record (AUD-07) stays open, in place of the toolbar, until its check mark.
-                    if (recordPanel) RecordPanel(vm)
+                    else if (recordPanel) RecordPanel(vm)
                     // The curve editor (KF-07) opens in place of the toolbar, like every other tool.
                     else if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
                     // Transform › Advanced (M3 Part C2) opens in place of the toolbar; the control row stays above it.

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -193,6 +194,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.LibraryMusic, "Audio") { open(ToolLevel.AUDIO) }
                     Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
                     Tool(Icons.Outlined.TextFields, "Text", onClick = vm.text::addText)
+                    Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
                     Tool(Icons.Outlined.Subtitles, "Subtitles") { open(ToolLevel.SUBTITLES) }
                     Tool(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add track") { open(ToolLevel.ADD_TRACK) }
                     Tool(Icons.Outlined.AspectRatio, "Aspect ratio") { open(ToolLevel.ASPECT) }
@@ -247,6 +249,8 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
                     if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                } else if (vm.effects.selectedEffect() != null) {
+                    EffectClipTools(vm)
                 } else {
                     val text = vm.text.selected() != null
                     if (text) TextClipTools(vm, h)

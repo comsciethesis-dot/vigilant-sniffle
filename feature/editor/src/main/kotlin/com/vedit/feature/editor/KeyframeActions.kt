@@ -21,7 +21,7 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
     val clipboard = MutableStateFlow<List<Keyframe>>(emptyList())
 
     /**
-     * The one selected clip that can be animated (video, photo, text or audio), or null. With the Volume panel
+     * The one selected clip that can be animated (video, photo, text, audio or effect), or null. With the Volume panel
      * open the diamond keys the volume (KF-04), so for a video it is the video's sound clip.
      */
     fun animatableClip(): Clip? {
@@ -38,7 +38,7 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
 
     /** The diamond button: adds a keyframe at the playhead, or removes the one there. */
     fun toggleAtPlayhead() {
-        val clip = animatableClip() ?: return vm.showMessage("Select a video, photo, text or audio clip to animate.")
+        val clip = animatableClip() ?: return vm.showMessage("Select a video, photo, text, audio or effect clip to animate.")
         val had = onKeyframe(clip)
         if (vm.edit { t, fm -> KeyframeEdits.toggle(t, fm, clip.id, view.playheadUs) } && !had && clip.keyframes.isEmpty()) {
             vm.showInfo(

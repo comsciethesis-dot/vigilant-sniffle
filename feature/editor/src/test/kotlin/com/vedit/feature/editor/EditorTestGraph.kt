@@ -17,6 +17,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import com.vedit.core.data.ProjectRepository
+import com.vedit.core.data.EffectRequests
 import com.vedit.core.data.ProjectSessionManager
 import com.vedit.core.data.db.VeditDatabase
 import com.vedit.core.data.settings.SettingsRepository
@@ -60,10 +61,12 @@ class EditorTestGraph(private val context: Context) {
     val manager = ProjectSessionManager(repo, settings, SessionMarkers(File(root, "app")), appScope)
     private val library = MediaLibrary(context, repo, Dispatchers.IO)
     private val assets = TimelineAssetCache(context, appScope)
+    /** Effects Studio's hand-over to the editor (UI-07). */
+    val effectRequests = EffectRequests()
 
     fun viewModel(projectId: String?): EditorViewModel = EditorViewModel(
         SavedStateHandle(if (projectId == null) emptyMap() else mapOf(EditorViewModel.ARG_PROJECT_ID to projectId)),
-        context, manager, repo, library, assets, appScope, settings,
+        context, manager, repo, library, assets, appScope, settings, effectRequests,
     )
 
     /**
