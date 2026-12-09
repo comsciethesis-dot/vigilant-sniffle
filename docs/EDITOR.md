@@ -1,4 +1,4 @@
-# The editor (Milestone 2 Part B)
+# The editor (Milestone 2 Part B onwards)
 
 The editor is portrait, CapCut-style. It plays the timeline with sound and exports MP4.
 
@@ -22,11 +22,11 @@ The editor is portrait, CapCut-style. It plays the timeline with sound and expor
 
 | Selected | Actions |
 |---|---|
-| Nothing | **Add media**, **Add audio**, **Add track** (video or audio), **More** |
+| Nothing | **Add media**, **Audio** (opens **Add audio**, **Extract**, **Record**), **Add track** (video or audio), **More** |
 | Clips | **Split**, **Delete**, **Duplicate**, then **Unlink** for a linked video and sound, or **Duration** for a photo, and **More** |
 | A marker (tap it on the ruler) | **Name marker**, **Delete marker**, **More** |
 
-**Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **From gallery** opens the system photo picker; the videos and photos you pick go on the timeline at the playhead in the order you picked them. **Add audio** opens the same grid filtered to audio; **From files** opens the files app in its Audio section.
+**Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **From gallery** opens the system photo picker; the videos and photos you pick go on the timeline at the playhead in the order you picked them. **Audio › Add audio** opens the same grid filtered to audio; **From files** opens the files app in its Audio section.
 
 ## More
 
@@ -71,14 +71,16 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
 - Video, text and subtitle tracks are the picture's **layers**: the top track is in front. Their icons show the layer number (1 = front). **Long-press and drag** an icon up or down to move the track among the layers (audio tracks move among audio tracks). One undo step.
 - **Lock** blocks every edit to the track's clips. Trying one shows the reason.
 - **Hide** takes a video track out of the preview: the track below shows instead.
-- **Mute** silences an audio track during playback.
+- **Mute** silences an audio track during playback and export.
+- **Solo** (audio tracks): when any track is soloed, only soloed tracks are heard. Mute always wins. A soloed track shows an **S**.
+- The **main track** (the bottom video track) has a speaker button at its start, like CapCut's **Mute clip audio**: it silences the sound of every video on that track. The same item is in its track menu.
 
 ## Preview and playback
 
 - The preview is drawn by the app's own compositor (OpenGL ES 3), the same one that export will use. Every visible clip is fit and centred over black, upright whatever the phone's rotation metadata. A portrait video in a 16:9 project therefore has black bars at the sides; that is expected.
 - Tracks are stacked: the upper video track covers the lower one. Photos show for their whole duration.
 - **Play** plays from the playhead and stops at the end (or at the out point). With **Loop playback** on, it starts again from the in point or the start.
-- Sound: every unmuted audio clip, including a video's linked sound, is mixed at 48 kHz stereo. The picture follows the sound's clock. With no sound on the timeline, it follows the system clock.
+- Sound: every audible clip, including a video's linked sound, is mixed at 48 kHz stereo by the same mixer the export uses, so volume, fades, keyframes, channels, mute and solo sound the same in both. Audio underruns are written to the log. The picture follows the sound's clock. With no sound on the timeline, it follows the system clock.
 - Touching the timeline (scrolling, tapping the ruler, stepping frames) pauses playback. While paused, the picture follows the playhead live, frame by frame.
 - **Full screen** shows only the preview, which may rotate to landscape. **Back** (or the exit button) returns to the portrait editor.
 - Notices at the top of the preview say what can't be shown or heard and why: a missing file (relink it in the project's Media), or a format this phone has no decoder for. The editor checks this with the phone's decoders before playing.
@@ -231,3 +233,44 @@ Videos, photos and text can be animated: position, scale (and the X/Y stretch in
 - **Copy keyframes** and **Paste keyframes** copy a clip's whole animation to another clip, at the same times from its start.
 - Keyframes stay with the clip: moving keeps the animation, trimming keeps hidden keyframes, splitting keeps the motion smooth across the cut, and a speed change stretches it.
 - The preview and the export draw keyframes with the same code, so they match.
+
+## Audio (Milestone 4 Part A)
+
+### Where the buttons are
+
+| Where | Buttons |
+|---|---|
+| Main toolbar › **Audio** | **Add audio** (mp3, m4a/aac, wav, flac, ogg/opus from the media grid or the files app, placed at the playhead on an audio track), **Extract** (pick a video with the photo picker; only its sound is added at the playhead), **Record** (voiceover) |
+| A selected clip with sound (video or audio) | **Volume**, **Fade**, **Channels**, and **Extract audio** on a video |
+| Main track, left of its first clip | the speaker button (**Mute clip audio** / **Unmute clip audio**) |
+| Track icon menu (audio tracks) | **Solo** / **Stop solo** next to **Mute** |
+
+### Volume
+
+A ruler from 0% to 1000% (default 100%) in place of the toolbar. The value is at the right; tap it to type one. **Reset** returns to 100%; ✓ closes. 0% is true silence; above 100% the sound is clipped cleanly, never wrapped. The clip's waveform grows and shrinks with its volume. Undo takes back each change.
+
+With the Volume panel open, the **diamond** in the control row adds a volume keyframe at the playhead, or removes the one there. Once a clip has volume keyframes, the ruler, a typed value and Reset all write into the keyframe at the playhead. Between keyframes the volume moves evenly in decibels with the keyframe's easing; a 0% keyframe is true silence. A thin line over the waveform shows the volume.
+
+### Fade
+
+Two rulers, **Fade in** and **Fade out**, in seconds, each up to half the clip. The fades are shaded ramps in the clip's corners. The curve rises as the square of the time (−12 dB halfway), which sounds even. Split keeps the fade in on the left part and the fade out on the right.
+
+### Channels
+
+**Stereo** (default), **Mono mix**, **Left only**, **Right only**. Every source is converted to 48 kHz stereo: mono plays equally in both ears, and 5.1 or more is folded down with the standard downmix (centre and surrounds at −3 dB, LFE left out).
+
+### Extract audio
+
+On a selected video, **Extract audio** puts its sound on a new audio clip directly below at the same frames and turns the video's own sound to 0% (bring it back with **Volume**).
+
+### Record (voiceover)
+
+**Audio › Record** opens the Voiceover panel with a big round button.
+
+- The first time, the app asks for the microphone with a one-line reason. If you refuse, the panel says so and **Open settings** goes to the app's settings.
+- Recording starts at the playhead. The video plays muted; turn **Hear video** on when you wear earphones.
+- The clip and its waveform grow on the timeline as you speak, on a free audio track (a new one when needed). When you stop, the clip sits exactly where recording started, corrected for the microphone's input delay.
+- A notification shows while the microphone is on, with **Stop**.
+- If the phone runs out of space or another app takes the microphone, recording stops and everything recorded so far is kept.
+- **Re-record** replaces the last take. Takes can be played, trimmed and deleted like any clip; all of it can be undone.
+- Takes are saved as WAV files (lossless) inside the project folder and are included in `.vedit` files, so a backup keeps your voice.
