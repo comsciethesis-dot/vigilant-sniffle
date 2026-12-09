@@ -27,7 +27,9 @@ _Last updated: 2026-12-09, Milestone 4 Part B (audio effects and the track icon 
 
 ## Instrumented tests
 
-Run 48287136054, emulator job: RESULT_PENDING
+Run 48287136054 (commit 779b7d4), emulator job (API 36): **29 tests, 29 passed** (28 from Part A plus the new one).
+- `AudioEffectsExportTest.equalizerPitchDuckingAndLoudnessAreHeardAsSetInTheExport` passed. It exports a project with Bass +6 dB, Pitch +12, Even out 50% and Room reverb on music, a voice that ducks it by 12 dB, and Social media loudness, decodes the AAC and asserts: 60 Hz is 5.92 ± 1 dB above 1 kHz; the pitch peak is 880 Hz ± 1%; the music is −12 ± 1 dB while the voice speaks and 0 ± 1 dB after; integrated loudness −14 ± 1 LUFS (BS.1770 on the decoded sound); no sample above −1 dBFS. Its logged values weren't in the CI log filter; the tag is added for the next run.
+- Part A's `AudioMixExportTest` values are unchanged with the limiter in place: −6.07, −12.04, −0.01, −30.02, −0.03 dB; silence peak 6.1e−5; extracted sound at 6 010 000 µs.
 
 ## Test notes
 
