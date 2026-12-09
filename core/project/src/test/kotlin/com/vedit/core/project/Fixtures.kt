@@ -92,8 +92,9 @@ fun bigTimeline(clips: Int, fm: FrameMath = FrameMath(sampleSettings.frameRate))
  * with `schemaVersion` 5, so tests of earlier steps can compare with what the format 5 encoder wrote.
  */
 /** A v8 (or later) manifest's JSON without the v8 fields (clip sound, keyframe volume, solo), as format 7. */
-fun stripV8(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+fun stripV8(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val root = stripV9(newer)
     val tl = obj(root.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
         val t = obj(tr) - "solo"
@@ -108,6 +109,19 @@ fun stripV8(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.
         kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
     }
     return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(7)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+/** A v9 (or later) manifest's JSON without the v9 fields (clip effects, master sound), as format 8. */
+fun stripV9(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(root.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c -> kotlinx.serialization.json.JsonObject(obj(c) - "effects") }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(root - "master" + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(8)) +
         ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
 }
 

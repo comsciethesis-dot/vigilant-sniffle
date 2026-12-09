@@ -52,5 +52,9 @@ tasks.withType<Test>().configureEach {
     // which then ran out of memory next to the Gradle and Kotlin daemons); a fresh JVM every 4 classes keeps it low.
     forkEvery = 4
     // Each test's start is logged, so a test that never ends is the last one named in the CI log.
-    testLogging { events("started", "failed", "skipped") }
+    testLogging {
+        events("started", "failed", "skipped")
+        // The whole failure message and stack in the CI log (the test reports aren't reachable from every machine).
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }

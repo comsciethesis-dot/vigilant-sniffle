@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.vedit.engine.audio.mix.ClipSource
 import com.vedit.engine.audio.mix.Pcm
 import com.vedit.engine.audio.mix.SincResampler
 import com.vedit.engine.audio.mix.StereoResampler
@@ -24,7 +25,7 @@ class AudioClipReader(
     startSourceUs: Long,
     /** The windowed sinc ([SincResampler]) for preview and export (M4 Part A). */
     private val resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::SincResampler,
-) : AutoCloseable {
+) : ClipSource {
     private val pfd: ParcelFileDescriptor = resolver.openFileDescriptor(uri, "r") ?: throw IOException("The file could not be opened.")
     private val extractor = MediaExtractor()
     private val codec: MediaCodec
@@ -64,7 +65,7 @@ class AudioClipReader(
     }
 
     /** Fills [frames] stereo frames of [out] from frame [offset] (adding to what is there, for mixing). */
-    fun mixInto(out: FloatArray, offset: Int, frames: Int, temp: FloatArray) {
+    override fun mixInto(out: FloatArray, offset: Int, frames: Int, temp: FloatArray) {
         var done = 0
         val deadline = System.nanoTime() + STALL_LIMIT_NS
         while (done < frames) {

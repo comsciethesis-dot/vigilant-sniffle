@@ -1,23 +1,30 @@
 package com.vedit.feature.editor
 
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vedit.core.ui.VeditTheme
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,9 +32,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Diagnostic (temporary): the same dialog as `TextInputDialog`, with every measure of its text slot, text field and
- * label recorded, opened with the long Part A Volume label and with a short one. A measure loop fails the test with
- * the last measures; either way the history is printed.
+ * Diagnostic (temporary, M4 Part B): opening the Volume typing dialog made the test JVM's native memory run away in
+ * CI. A thread dump showed the dialog's window relaying out again and again (each relayout makes a new window surface
+ * in Robolectric). This opens dialog variants, counts the dialog window's layout passes (stopping a variant after
+ * [LIMIT]) and records what changed between them, then fails with the findings so they show in the CI log.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,55 +43,96 @@ import org.robolectric.annotation.GraphicsMode
 class DialogMeasureProbeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val log = ArrayList<String>()
-    private var count = 0
+    private class Runaway(msg: String) : RuntimeException(msg)
 
-    private fun Modifier.probe(name: String) = layout { m, c ->
-        count++
-        val p = m.measure(c)
-        if (log.size < 400) log += "#$count $name in=[${c.minWidth}..${c.maxWidth} x ${c.minHeight}..${c.maxHeight}] out=${p.width}x${p.height}"
-        if (count > 3000) error("measure loop: ${log.takeLast(40).joinToString("\n")}")
-        layout(p.width, p.height) { p.place(0, 0) }
+    private val report = StringBuilder()
+    private var history = ArrayList<String>()
+    private var layouts = 0
+    private var draws = 0
+
+    @Composable
+    private fun Watch() {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val window = (view.parent as? DialogWindowProvider)?.window
+            val decor = window?.decorView ?: view.rootView
+            var last = ""
+            val onLayout = ViewTreeObserver.OnGlobalLayoutListener {
+                layouts++
+                val a = window?.attributes
+                val now = "decor=${decor.width}x${decor.height} content=${view.width}x${view.height} " +
+                    "attrs=[${a?.width}x${a?.height} flags=${a?.flags?.let { Integer.toHexString(it) }} soft=${a?.softInputMode} " +
+                    "grav=${a?.gravity} x=${a?.x} y=${a?.y}] insets=${decor.rootWindowInsets?.let { "${it.systemWindowInsetTop},${it.systemWindowInsetBottom},ime=${it.isVisible(android.view.WindowInsets.Type.ime())}" }} " +
+                    "req=${decor.isLayoutRequested}"
+                if (history.size < 12 || now != last) history += "L$layouts t=${SystemClock.uptimeMillis()} $now"
+                last = now
+                if (layouts >= LIMIT) throw Runaway("$layouts layout passes")
+            }
+            val onDraw = ViewTreeObserver.OnDrawListener { draws++ }
+            decor.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
+            decor.viewTreeObserver.addOnDrawListener(onDraw)
+            onDispose {
+                decor.viewTreeObserver.removeOnGlobalLayoutListener(onLayout)
+                decor.viewTreeObserver.removeOnDrawListener(onDraw)
+            }
+        }
     }
 
-    private fun run(label: String) {
-        log.clear(); count = 0
-        var open by mutableStateOf(false)
+    private fun rssMb(): Long = java.io.File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmRSS") }
+        ?.filter { it.isDigit() }?.toLong()?.div(1024) ?: -1
+
+    @Test fun dialogVariants() {
+        var variant by mutableStateOf(-1)
         compose.setContent {
             VeditTheme {
-                if (open) {
-                    var value by remember { mutableStateOf("100") }
+                val v = variant
+                if (v >= 0) {
+                    val props = if (v == 3) DialogProperties(usePlatformDefaultWidth = false) else DialogProperties()
                     AlertDialog(
-                        onDismissRequest = { open = false },
+                        onDismissRequest = { variant = -1 },
+                        properties = props,
                         title = { Text("Volume") },
                         text = {
-                            OutlinedTextField(
-                                value = value, onValueChange = { value = it.take(100) },
-                                label = { Text(label, Modifier.probe("label")) },
-                                singleLine = true, isError = false, supportingText = { },
-                                modifier = Modifier.fillMaxWidth().probe("field"),
-                            )
+                            Watch()
+                            var value by remember { mutableStateOf("100") }
+                            when (v) {
+                                0 -> Text("Percent, 0 to 1000")
+                                1 -> OutlinedTextField(value, { value = it }, label = { Text("Percent, 0 to 1000") }, singleLine = true, supportingText = {}, modifier = Modifier.fillMaxWidth())
+                                2, 3 -> OutlinedTextField(value, { value = it }, label = { Text("Percent: 0 is silent, 100 as recorded, up to 1000") }, singleLine = true, supportingText = {}, modifier = Modifier.fillMaxWidth())
+                                4 -> BasicTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                5 -> OutlinedTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            }
                         },
-                        confirmButton = { Button(onClick = { open = false }) { Text("Set") } },
-                        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+                        confirmButton = { Button(onClick = { variant = -1 }) { Text("Set") } },
+                        dismissButton = { TextButton(onClick = { variant = -1 }) { Text("Cancel") } },
                     )
                 }
             }
         }
         compose.waitForIdle()
-        for (round in 1..5) {
-            open = true
-            compose.waitForIdle()
-            compose.onNode(hasSetTextAction()).performTextReplacement("$round")
-            compose.waitForIdle()
-            open = false
-            compose.waitForIdle()
-            println("PROBE label=\"$label\" round $round: $count measures")
+        val names = listOf("text only", "field short label", "field long label", "field long label, full width", "basic text field", "field no label")
+        for (v in names.indices) {
+            history = ArrayList(); layouts = 0; draws = 0
+            System.gc(); System.runFinalization()
+            val before = rssMb()
+            val outcome = try {
+                variant = v
+                compose.waitForIdle()
+                compose.mainClock.advanceTimeBy(2_000)
+                compose.waitForIdle()
+                "settled"
+            } catch (e: Throwable) {
+                if (generateSequence(e) { it.cause }.any { it is Runaway }) "RUNAWAY" else "error ${e.javaClass.simpleName}: ${e.message?.take(200)}"
+            }
+            val after = rssMb()
+            report.append("\n== ${names[v]}: $outcome, $layouts layouts, $draws draws, RSS $before → $after MB\n")
+            history.take(30).forEach { report.append("   ").append(it).append('\n') }
+            runCatching { variant = -1; compose.waitForIdle() }
         }
-        println("PROBE history for \"$label\":\n${log.joinToString("\n")}")
+        fail("DIALOG PROBE$report")
     }
 
-    @Test fun longLabel() = run("Percent: 0 is silent, 100 as recorded, up to 1000")
-
-    @Test fun shortLabel() = run("Percent, 0 to 1000")
+    private companion object {
+        const val LIMIT = 25
+    }
 }

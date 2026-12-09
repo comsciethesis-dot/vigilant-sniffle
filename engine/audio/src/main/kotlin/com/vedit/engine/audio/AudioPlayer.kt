@@ -16,8 +16,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.IOException
 
-/** The sound of one moment of the project: the timeline, its media, and media that can't be decoded. */
-data class AudioSnapshot(val timeline: Timeline, val media: Map<String, MediaItem>, val unavailable: Set<String>)
+/**
+ * The sound of one moment of the project: the timeline, its media, media that can't be decoded, and the master gain
+ * (export loudness once measured, AUD-10; 0 dB otherwise).
+ */
+data class AudioSnapshot(
+    val timeline: Timeline,
+    val media: Map<String, MediaItem>,
+    val unavailable: Set<String>,
+    val masterGainDb: Double = 0.0,
+)
 
 /**
  * Preview playback of the timeline's sound (AUD-01, AUD-02, PRV-02): a mixer thread decodes every
@@ -117,7 +125,7 @@ class AudioPlayer(context: Context) {
             }
         }
 
-        /** The shared mixer's block starting at [sample] (already clipped to ±1), then the monitor gain. */
+        /** The shared mixer's block starting at [sample] (limited to −1 dBFS), then the monitor gain. */
         private fun mixBlock(sample: Long, mix: FloatArray) {
             for (f in mixer.mix(snapshot, sample, BLOCK, mix, _problems.value.keys)) {
                 _problems.value = _problems.value + (f.mediaId to "The sound of \"${f.displayName}\" can't be played: ${f.reason}")

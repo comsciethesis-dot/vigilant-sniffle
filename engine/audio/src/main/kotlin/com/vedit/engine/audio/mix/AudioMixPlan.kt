@@ -96,7 +96,7 @@ object AudioMixPlan {
         return t.tracks.any { tr -> rules.trackAudible(tr) && tr.clips.any { it.mediaId !in unavailable && rules.clipAudible(it) } }
     }
 
-    private class Rules(t: Timeline) {
+    internal class Rules(t: Timeline) {
         val anySolo = t.tracks.any { it.kind == TrackKind.AUDIO && it.solo }
         val mutedLinks: Set<String> = t.tracks.filter { it.kind == TrackKind.VIDEO && it.muted }
             .flatMap { tr -> tr.clips.mapNotNull { it.linkId } }.toSet()

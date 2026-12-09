@@ -1,5 +1,6 @@
 package com.vedit.core.model.timeline
 
+import com.vedit.core.model.audio.AudioEffects
 import com.vedit.core.model.audio.AudioGain
 import com.vedit.core.model.audio.ChannelMode
 import com.vedit.core.model.keyframe.KeyValues
@@ -86,6 +87,8 @@ data class Clip(
     val fadeOutUs: Long = 0,
     /** How an audio clip's two channels are heard (AUD-06). Schema v8. */
     val channels: ChannelMode = ChannelMode.STEREO,
+    /** An audio clip's effects (AUD-08..AUD-13, voice effects); [AudioEffects.NONE] for none. Schema v9. */
+    val effects: AudioEffects = AudioEffects.NONE,
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -95,7 +98,7 @@ data class Clip(
 
     /** The volume at timeline time [timeUs] (AUD-03, AUD-04): [volume], or the volume keyframes' value there. */
     fun volumeAt(timeUs: Long): Double =
-        if (keyframes.isEmpty()) volume else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.volume
+        if (keyframes.isEmpty()) volume else Keyframes.volumeAt(keyframes, timeUs - startUs)
 
     /**
      * The gain the mixer applies at timeline time [timeUs]: [volumeAt] times the fades ([AudioGain.fadeCurve]).
