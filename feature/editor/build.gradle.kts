@@ -48,6 +48,9 @@ dependencies {
 // The Robolectric UI tests drive real coroutines and threads; a hang must fail the build, not stall CI.
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(15))
+    // Robolectric's native graphics memory builds up across tests in one JVM (2.8 GB by the 20th class in CI,
+    // which then ran out of memory next to the Gradle and Kotlin daemons); a fresh JVM every 4 classes keeps it low.
+    forkEvery = 4
     // Each test's start is logged, so a test that never ends is the last one named in the CI log.
     testLogging { events("started", "failed", "skipped") }
 }
