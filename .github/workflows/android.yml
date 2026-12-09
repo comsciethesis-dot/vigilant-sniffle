@@ -54,9 +54,9 @@ jobs:
         run: |
           ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
           pid=$!
-          # It also watches memory and disk: a test using either up gets the runner killed with no log, so below
-          # 1.5 GB of memory or 3 GB of disk the JVMs' threads are dumped and the biggest JVM (the runaway) is stopped.
-          ( start=$(date +%s)
+          # It also watches memory and disk: a test using either up gets the runner killed with no log. Below 1.5 GB
+          # free it dumps the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the biggest JVM.
+          ( start=$(date +%s); dumped=0
             while kill -0 $pid 2>/dev/null; do
               avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
               disk=$(df -Pm "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
@@ -65,16 +65,30 @@ jobs:
                 du -xm --max-depth=4 "$HOME" /tmp "$GITHUB_WORKSPACE" 2>/dev/null | sort -n | tail -n 12
                 avail=0
               fi
-              if [ "$avail" -lt 1536 ]; then
-                echo "::error::Only ${avail} MB of memory left (or the disk is nearly full); thread dumps and the largest processes follow"
+              # Low: once, show the largest processes and the test JVMs' main threads twice, 3 s apart.
+              if [ "$avail" -lt 1536 ] && [ $dumped = 0 ]; then
+                dumped=1
+                echo "::warning::Only ${avail} MB of memory left; the largest processes and test threads follow"
                 ps -eo pid,rss,args --sort=-rss | head -n 8 | cut -c1-200
-                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
+                for round in 1 2; do
+                  for j in $(jps -l | awk '/GradleWorkerMain|worker.GradleWorker/ {print $1}'); do
+                    echo "::group::round $round: main threads of test JVM $j"
+                    jstack $j | awk '/^"/ {keep = ($0 ~ /Main Thread|Test worker/)} keep' | head -n 1500
+                    echo "::endgroup::"
+                  done
+                  sleep 3
+                done
+              fi
+              # Nearly out: stop the biggest JVM before the runner is killed.
+              if [ "$avail" -lt 500 ]; then
+                echo "::error::Only ${avail} MB of memory left; stopping the largest JVM"
+                ps -eo pid,rss,args --sort=-rss | head -n 5 | cut -c1-200
                 big=$(ps -eo pid,rss,comm --sort=-rss | awk '$3=="java" {print $1; exit}')
-                kill -9 $big; sleep 30
+                kill -9 $big; sleep 20
               fi
               if [ $(( $(date +%s) - start )) -gt 1800 ]; then
                 echo "::error::Unit tests still running after 30 minutes; thread dumps follow"
-                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
+                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 1500; echo "::endgroup::"; done
                 kill $pid; break
               fi
               sleep 2
