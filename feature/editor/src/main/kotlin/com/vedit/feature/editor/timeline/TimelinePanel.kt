@@ -103,6 +103,7 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     val rows = remember(shown.tracks, dp) { TrackRows(shown, VIDEO_ROW_HEIGHT.value * dp, AUDIO_ROW_HEIGHT.value * dp) }
     val maxScroll = (rows.contentHeight - (heightPx - rulerPx)).coerceAtLeast(0f)
     if (scrollY > maxScroll) scrollY = maxScroll
+    val maxScrollNow = rememberUpdatedState(maxScroll)
     val axis = TimeAxis(view.playheadUs, view.dpPerSecond * dp, widthPx / 2f)
 
     val env = rememberUpdatedState(
@@ -160,7 +161,13 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     val description = "Timeline, ${manifest.timeline.clipCount} clips on ${manifest.timeline.tracks.size} tracks. Playhead at ${fm.timecode(view.playheadUs)}."
 
     Row(modifier) {
-        TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight(), rowShift = rowSlides::offset)
+        // Swiping the track icons scrolls the tracks too (M4 Part B): finger down shows the tracks above.
+        TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight(), rowShift = rowSlides::offset, scrollBy = { delta ->
+            val old = scrollState.floatValue
+            val new = (old - delta).coerceIn(0f, maxScrollNow.value)
+            scrollState.floatValue = new
+            old - new
+        })
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
             Canvas(
                 // Clipped: markers, labels and clips past the left edge must not draw over the track headers.

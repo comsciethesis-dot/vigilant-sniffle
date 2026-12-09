@@ -14,6 +14,7 @@ import com.vedit.core.model.timeline.ClipPlacement
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.timeline.Track
 import com.vedit.core.model.timeline.TrackEdits
 import com.vedit.core.model.timeline.TrackKind
 import org.junit.Assert.assertEquals
@@ -26,17 +27,16 @@ import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** AUD-03, AUD-04, AUD-06, TL-05: gain, fades, keyframes, channels, downmix, solo and mute in the shared mixer. */
+/** AUD-03, AUD-04, AUD-06, TL-05: gain, fades, keyframes, channels, downmix, solo and mute in the shared mixer ([MixEngine]). */
 class ClipSoundTest {
     private val fm = FrameMath(FrameRate.FPS_30)
     private fun EditResult.ok(): Timeline = (this as EditResult.Applied).timeline
 
-    /** Runs [clip] over [frames] samples of a constant (0.5, 0.25) stereo signal from timeline sample [first]. */
+    /** Runs [clip] through the mixer (measure mode: no limiter) over [frames] samples of a constant (l, r) signal from timeline sample [first]. */
     private fun render(clip: Clip, first: Long, frames: Int, l: Float = 0.5f, r: Float = 0.25f): FloatArray {
-        val src = FloatArray(frames * 2) { if (it % 2 == 0) l else r }
-        val mix = FloatArray(frames * 2)
-        ClipSound.addInto(mix, 0, src, frames, clip, first)
-        return mix
+        val t = Timeline(tracks = listOf(Track("a", TrackKind.AUDIO, "Audio", clips = listOf(clip))))
+        return MixEngine(FakeOpener(mapOf("m" to Signals.constant(l, r))), measure = true)
+            .render(t, mapOf("m" to mediaItem("m")), first, frames)
     }
 
     private val clip = Clip("c", "m", ClipKind.AUDIO, 0, 4_000_000, 0, 10_000_000)
@@ -124,15 +124,6 @@ class ClipSoundTest {
         // The centre tone alone is -3.01 dB in each side.
         val rmsR = sqrt((4_800 until produced - 4_800).sumOf { (out[it * 2 + 1] * out[it * 2 + 1]).toDouble() } / (produced - 9_600))
         assertEquals(20 * log10(0.5 / sqrt(2.0)) - 3.0103, 20 * log10(rmsR), 0.05)
-    }
-
-    @Test fun loudClipsAreClippedCleanlyNeverWrapped() {
-        val mix = render(clip.copy(volume = 10.0), 0, 64, l = 0.5f, r = -0.9f)
-        ClipSound.clip(mix, mix.size)
-        assertTrue(mix.indices.all { mix[it] == if (it % 2 == 0) 1f else -1f })
-        val nan = floatArrayOf(Float.NaN, 2f, -3f, 0.5f)
-        ClipSound.clip(nan, 4)
-        assertTrue(floatArrayOf(0f, 1f, -1f, 0.5f).contentEquals(nan))
     }
 
     @Test fun soloAndMuteRulesMuteWins() {

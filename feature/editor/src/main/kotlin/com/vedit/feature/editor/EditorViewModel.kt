@@ -1,5 +1,8 @@
 package com.vedit.feature.editor
 
+import com.vedit.engine.export.ExportState
+import com.vedit.engine.export.ExportJobs
+import com.vedit.core.model.audio.LoudnessTarget
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
@@ -104,6 +107,8 @@ class EditorViewModel @Inject constructor(
     internal val keyframes = KeyframeActions(this)
     /** Volume, fades, channels, extract, solo and the main track's sound (M4 Part A). */
     internal val audio = AudioActions(this)
+    /** Voice effects and audio effects of clip sound (M4 Part B). */
+    internal val soundFx = AudioEffectActions(this)
     /** Voiceover recording (AUD-07). */
     internal val voiceover = VoiceoverActions(this)
     /** Text animations (TXT-07). */
@@ -153,6 +158,19 @@ class EditorViewModel @Inject constructor(
             }.distinctUntilChanged().collect { (items, _) -> assets.request(items) }
         }
         startPlayback()
+        // Export loudness (AUD-10): what an export measured becomes the preview's master gain too.
+        viewModelScope.launch {
+            ExportJobs.state.collect { s ->
+                val measured = (s as? ExportState.Done)?.measuredLufs ?: return@collect
+                val sess = session?.takeIf { it.id == s.projectId } ?: return@collect
+                sess.update { m -> if (m.master.measuredLufs == measured) m else m.copy(master = m.master.copy(measuredLufs = measured)) }
+            }
+        }
+    }
+
+    /** The export sheet's Loudness choice (AUD-10), kept with the project; the preview uses it once measured. */
+    fun setExportLoudness(target: LoudnessTarget) {
+        session?.update { m -> m.copy(master = m.master.copy(loudness = target)) }
     }
 
     /** Wires the project into the live preview and playback (PRV-01..PRV-05, DEV-04). */

@@ -3,6 +3,7 @@ package com.vedit.core.project
 import com.vedit.core.model.MediaBin
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.audio.MasterSound
 import com.vedit.core.model.text.ProjectFont
 import com.vedit.core.model.timeline.TrackKind
 import com.vedit.core.model.timeline.Timeline
@@ -31,6 +32,8 @@ data class ProjectManifest(
     val timeline: Timeline = Timeline(),
     /** Fonts imported for this project's text (TXT-02). Schema v4. */
     val fonts: List<ProjectFont> = emptyList(),
+    /** Export loudness and the mix's measured loudness (AUD-10). Schema v9. */
+    val master: MasterSound = MasterSound.DEFAULT,
 ) {
     /**
      * The media item whose thumbnail represents the project (PRJ-10): the media of the earliest video

@@ -109,6 +109,7 @@ fun ExportSheet(vm: EditorViewModel, manifest: ProjectManifest, onClose: () -> U
                     else -> setup?.let { su ->
                         ExportSetupForm(
                             manifest, su, choices, check, otherRunning = state is ExportState.Running, ctl = ctl,
+                            onLoudness = vm::setExportLoudness,
                             onChange = { pick.launch(ExportController.fileName(su.baseName)) },
                             onExport = {
                                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -130,6 +131,7 @@ private fun Running(s: ExportState.Running, onCancel: () -> Unit) {
     val text = when {
         s.phase == ExportState.Phase.SAVING -> "Saving to the chosen place…"
         p.thermalPaused -> "Paused: the phone is too hot. It continues once it cools down."
+        s.phase == ExportState.Phase.MEASURING -> "Measuring the loudness of the whole mix… ${(p.fraction * 100).toInt()}%"
         else -> "${(p.fraction * 100).toInt()}%" + (p.remainingMs?.let { " · about ${ExportService.formatRemaining(it)} left" } ?: "")
     }
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)

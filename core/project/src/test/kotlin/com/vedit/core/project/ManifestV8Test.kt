@@ -25,7 +25,7 @@ class ManifestV8Test {
         val v7Json = ManifestCodec.json.parseToJsonElement(v7Fixture()).jsonObject
         assertEquals(7, (v7Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v7Fixture())
-        assertEquals(8, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         val clips = m.timeline.allClips().map { it.second }.toList()
         assertTrue(clips.any { it.kind == ClipKind.AUDIO })
         for (c in clips) {
@@ -43,7 +43,7 @@ class ManifestV8Test {
 
         val v8Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals(v7Json, stripV8(v8Json))
-        assertEquals(v8Json, Migrations.v7ToV8(v7Json))
+        assertEquals(stripV9(v8Json), Migrations.v7ToV8(v7Json))
     }
 
     @Test fun aV7FileThatAlreadyHasSoundFieldsIsRefused() {

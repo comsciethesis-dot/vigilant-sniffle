@@ -12,6 +12,9 @@ import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.audio.AudioSnapshot
 import com.vedit.engine.audio.TimelineMixer
 import com.vedit.engine.audio.mix.AudioTime
+import com.vedit.engine.audio.mix.LoudnessScan
+import com.vedit.core.model.audio.LoudnessTarget
+import com.vedit.core.model.audio.MasterSound
 import com.vedit.engine.audio.mix.SincResampler
 import com.vedit.engine.export.plan.Eta
 import com.vedit.engine.export.plan.ExportPlan
@@ -36,10 +39,12 @@ data class ExportJob(
     val plan: ExportPlan,
     val encoderName: String,
     val budget: DecodeBudget,
+    /** Export loudness (AUD-10): the whole mix is measured first, then one gain brings it to the target. */
+    val loudness: LoudnessTarget = LoudnessTarget.OFF,
 )
 
 /** Where an export is, for the progress UI and the notification. */
-data class ExportProgress(val fraction: Double, val remainingMs: Long?, val thermalPaused: Boolean)
+data class ExportProgress(val fraction: Double, val remainingMs: Long?, val thermalPaused: Boolean, val measuring: Boolean = false)
 
 /**
  * Makes the MP4 (EXP-01..EXP-04): each frame n at `FrameMath.timeOf(n)` is drawn by the preview's own
@@ -60,6 +65,10 @@ class Exporter(
     private val thermalStatus: () -> Int,
     private val onProgress: (ExportProgress) -> Unit,
 ) {
+    /** The mix's integrated loudness before the master gain (LUFS), once the loudness pass has measured it. */
+    @Volatile var measuredLufs: Double? = null
+        private set
+
     /** Writes [output]; throws [ExportFailure] with the reason, or [CancellationException]. */
     fun run() {
         output.delete()
@@ -93,6 +102,7 @@ class Exporter(
         var window: android.opengl.EGLSurface? = null
         val mixer = TimelineMixer(resolver, ::SincResampler)
         try {
+            val sound = loudnessPass()
             video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink)
             audio = AudioEncoder(sink)
             val e = EglCore().also { egl = it }
@@ -133,7 +143,7 @@ class Exporter(
                 while (nextSample < until) {
                     val frames = minOf(AudioEncoder.MAX_FRAMES.toLong(), until - nextSample).toInt()
                     java.util.Arrays.fill(mix, 0, frames * 2, 0f)
-                    val failures = mixer.mix(job.audio, nextSample, frames, mix)
+                    val failures = mixer.mix(sound, nextSample, frames, mix)
                     failures.firstOrNull()?.let { f -> throw ExportFailure("The sound of \"${f.displayName}\" can't be exported: ${f.reason.trim()}") }
                     audio.encode(mix, frames, nextSample)
                     nextSample += frames
@@ -162,6 +172,33 @@ class Exporter(
             sink.close()
             callbackThread.quitSafely()
         }
+    }
+
+    /**
+     * Export loudness (AUD-10): with a target, the whole mix is measured first (BS.1770, through the same mixer with
+     * every effect, before the master gain and the limiter), and one gain (target − measured, at most ±30 dB) goes
+     * on the master, followed by the limiter. Returns the sound to encode. A silent mix gets no gain.
+     */
+    private fun loudnessPass(): AudioSnapshot {
+        val target = job.loudness.lufs ?: return job.audio
+        val total = AudioTime.sampleAt(job.plan.durationUs)
+        val lufs = try {
+            LoudnessScan.measure(
+                TimelineMixer.opener(resolver, ::SincResampler), job.audio.timeline, job.audio.media, job.audio.unavailable, 0, total,
+                progress = { onProgress(ExportProgress(it, null, false, measuring = true)) },
+                cancelled = isCancelled,
+            )
+        } catch (e: java.io.IOException) {
+            throw ExportFailure(e.message ?: "The sound could not be measured.", e)
+        }
+        if (!lufs.isFinite()) {
+            VLog.i(TAG, "Loudness: the mix is silent; no gain")
+            return job.audio
+        }
+        measuredLufs = lufs
+        val gain = MasterSound(job.loudness, lufs).gainDb
+        VLog.i(TAG, "Loudness: measured %.2f LUFS, target %.0f LUFS, master gain %+.2f dB".format(lufs, target, gain))
+        return job.audio.copy(masterGainDb = gain)
     }
 
     /** Pauses while the phone is too hot (ThermalGate); returns whether it paused at all. */

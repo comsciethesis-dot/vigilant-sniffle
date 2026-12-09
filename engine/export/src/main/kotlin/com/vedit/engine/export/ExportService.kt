@@ -61,10 +61,11 @@ class ExportService : Service() {
         val started = System.currentTimeMillis()
         val state = { phase: ExportState.Phase, p: ExportProgress -> ExportState.Running(job.projectId, request.displayName, phase, p) }
         try {
-            Exporter(contentResolver, TextRenderer.get(this), job, temp, { cancelled }, { power.currentThermalStatus }) { p ->
-                ExportJobs.update(state(ExportState.Phase.ENCODING, p))
+            val exporter = Exporter(contentResolver, TextRenderer.get(this), job, temp, { cancelled }, { power.currentThermalStatus }) { p ->
+                ExportJobs.update(state(if (p.measuring) ExportState.Phase.MEASURING else ExportState.Phase.ENCODING, p))
                 notifyProgress(request.displayName, p)
-            }.run()
+            }
+            exporter.run()
             ExportJobs.update(state(ExportState.Phase.SAVING, ExportProgress(1.0, null, false)))
             notifyProgress(request.displayName, null, saving = true)
             val (uri, bytes) = when (val d = request.destination) {
@@ -73,7 +74,7 @@ class ExportService : Service() {
             }
             val elapsed = System.currentTimeMillis() - started
             VLog.i(TAG, "Export saved: $bytes bytes in $elapsed ms")
-            ExportJobs.update(ExportState.Done(job.projectId, uri, request.displayName, bytes, elapsed, request.destination is ExportDestination.Gallery))
+            ExportJobs.update(ExportState.Done(job.projectId, uri, request.displayName, bytes, elapsed, request.destination is ExportDestination.Gallery, exporter.measuredLufs))
             finished("Export finished", "Saved \"${request.displayName}\".")
         } catch (e: CancellationException) {
             temp.delete()
@@ -119,6 +120,7 @@ class ExportService : Service() {
             saving -> "Saving the video…"
             p == null -> "Starting…"
             p.thermalPaused -> "Paused: the phone is too hot. It continues once it cools down."
+            p.measuring -> "Measuring loudness… $percent%"
             else -> "$percent%" + (p.remainingMs?.let { " · about ${formatRemaining(it)} left" } ?: "")
         }
         val cancel = PendingIntent.getService(this, 1, Intent(this, ExportService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE)

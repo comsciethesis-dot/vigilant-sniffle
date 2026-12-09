@@ -237,6 +237,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                     // Volume and Fade (AUD-03) open in place of the toolbar too.
                     else if (vm.audio.panelShown(view) == SoundPanel.VOLUME) VolumePanel(vm)
                     else if (vm.audio.panelShown(view) == SoundPanel.FADE) FadePanel(vm)
+                    else if (vm.audio.panelShown(view) == SoundPanel.VOICE) VoiceEffectsPanel(vm)
+                    else if (vm.audio.panelShown(view) == SoundPanel.EFFECTS) AudioEffectsPanel(vm)
                     else BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
                 }
             }

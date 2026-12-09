@@ -17,11 +17,20 @@ sealed interface ExportState {
         val progress: ExportProgress,
     ) : ExportState
     /** Saved at [uri]; [inGallery] when it went to Movies/VEDIT Studio. */
-    data class Done(val projectId: String, val uri: Uri, val displayName: String, val bytes: Long, val elapsedMs: Long, val inGallery: Boolean = false) : ExportState
+    data class Done(
+        val projectId: String,
+        val uri: Uri,
+        val displayName: String,
+        val bytes: Long,
+        val elapsedMs: Long,
+        val inGallery: Boolean = false,
+        /** The mix's loudness before the master gain, when export loudness measured it (AUD-10). */
+        val measuredLufs: Double? = null,
+    ) : ExportState
     data class Failed(val projectId: String, val message: String) : ExportState
     data class Cancelled(val projectId: String) : ExportState
 
-    enum class Phase { ENCODING, SAVING }
+    enum class Phase { MEASURING, ENCODING, SAVING }
 }
 
 /** What the owner asked for: the frozen [job], where it goes and under which name. */

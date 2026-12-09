@@ -19,6 +19,51 @@ object Migrations {
         Migration(5, ::v5ToV6),
         Migration(6, ::v6ToV7),
         Migration(7, ::v7ToV8),
+        Migration(8, ::v8ToV9),
+    )
+
+    /**
+     * M4 Part B: v8 → v9 adds audio effects (AUD-08..AUD-13, voice effects) to every clip and the master sound
+     * (AUD-10: export loudness) to the project. Every clip gets effects that change nothing (no voice effect at
+     * 100% strength, a flat equalizer, no pitch, no reverb or echo, no Even out, ducking off at −12 dB); the project
+     * gets loudness Off, never measured. That is exactly what v8 played. A v8 file that already has either is refused.
+     */
+    fun v8ToV9(v8: JsonObject): JsonObject {
+        require("master" !in v8) { "a format 8 project already has a master sound" }
+        val timeline = v8["timeline"] as? JsonObject ?: error("a format 8 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("effects" !in c) { "a format 8 clip already has effects" }
+                JsonObject(c + ("effects" to NO_EFFECTS_V9))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        val master = JsonObject(mapOf("loudness" to JsonPrimitive("OFF"), "measuredLufs" to JsonNull))
+        return JsonObject(
+            v8 + ("schemaVersion" to JsonPrimitive(9)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))) +
+                ("master" to master),
+        )
+    }
+
+    /** Version 9's "no effects", spelled out (field order as the v9 classes write it). */
+    private val NO_EFFECTS_V9 = JsonObject(
+        linkedMapOf(
+            "voice" to JsonNull,
+            "voiceStrength" to JsonPrimitive(1.0),
+            "bassDb" to JsonPrimitive(0.0),
+            "middleDb" to JsonPrimitive(0.0),
+            "trebleDb" to JsonPrimitive(0.0),
+            "pitchSemitones" to JsonPrimitive(0.0),
+            "reverbRoom" to JsonPrimitive("ROOM"),
+            "reverbAmount" to JsonPrimitive(0.0),
+            "echoDelayMs" to JsonPrimitive(300.0),
+            "echoAmount" to JsonPrimitive(0.0),
+            "evenOut" to JsonPrimitive(0.0),
+            "ducking" to JsonPrimitive(false),
+            "duckingDb" to JsonPrimitive(-12.0),
+        ),
     )
 
     /**

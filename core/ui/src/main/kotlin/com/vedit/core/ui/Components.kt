@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -205,15 +207,20 @@ fun TextInputDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it.take(100) },
-                label = { Text(label) },
-                singleLine = true,
-                isError = error != null,
-                supportingText = { error?.let { Text(it) } },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // The description is plain text above the field, not the field's floating label: Material's outlined
+            // field cuts its outline to the label's measured size, and a label too long for one line never settles,
+            // so the field measured itself again on every frame while the dialog was open (DECISIONS.md, M4 Part B).
+            Column {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.take(100) },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = { error?.let { Text(it) } },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = label },
+                )
+            }
         },
         confirmButton = { Button(onClick = { onConfirm(value.trim()) }, enabled = error == null) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

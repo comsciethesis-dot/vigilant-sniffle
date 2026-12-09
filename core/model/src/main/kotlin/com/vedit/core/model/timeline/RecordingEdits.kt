@@ -1,6 +1,7 @@
 package com.vedit.core.model.timeline
 
 import com.vedit.core.model.FrameMath
+import com.vedit.core.model.audio.AudioEffects
 
 /**
  * Voiceover (AUD-07): where a recording goes on the timeline, and the one undoable edit that puts it there.
@@ -54,6 +55,8 @@ object RecordingEdits {
         val clip = Clip(
             id = gen.clip(), mediaId = mediaId, kind = ClipKind.AUDIO, startUs = p.startUs, endUs = p.endUs,
             sourceInUs = p.sourceInUs, sourceDurationUs = fileDurationUs,
+            // A new voiceover lowers the other sounds while it plays (AUD-11, owner, M4 Part B).
+            effects = AudioEffects.VOICEOVER,
         )
         val free = t.tracksOf(TrackKind.AUDIO).filter { !it.locked && it.overlapping(p.startUs, p.endUs) == null }
         val track = free.firstOrNull { it.id == preferredTrackId } ?: free.firstOrNull()

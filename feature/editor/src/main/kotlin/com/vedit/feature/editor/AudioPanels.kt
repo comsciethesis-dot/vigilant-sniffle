@@ -62,8 +62,9 @@ internal fun VolumePanel(vm: EditorViewModel) {
     val a = vm.audio
     // Subscribed so the value follows a drag, undo, a typed value and the playhead (keyframes).
     val live by a.liveVolume.collectAsStateWithLifecycle()
-    vm.session?.manifest?.collectAsStateWithLifecycle()
-    vm.view.collectAsStateWithLifecycle()
+    // Read (not only collected) so this panel recomposes after every edit, undo and selection change.
+    val followManifest = vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    val followView = vm.view.collectAsStateWithLifecycle().value
     val percent = (live ?: a.volumeShown()) * 100
     var typing by remember { mutableStateOf(false) }
     BackHandler { a.close() }
@@ -97,8 +98,9 @@ internal fun VolumePanel(vm: EditorViewModel) {
 @Composable
 internal fun FadePanel(vm: EditorViewModel) {
     val a = vm.audio
-    vm.session?.manifest?.collectAsStateWithLifecycle()
-    vm.view.collectAsStateWithLifecycle()
+    // Read (not only collected) so this panel recomposes after every edit, undo and selection change.
+    val followManifest = vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    val followView = vm.view.collectAsStateWithLifecycle().value
     val clip = a.soundClips().firstOrNull() ?: return
     val max = clip.durationUs / 2 / 1_000_000.0
     val scale = fadeScale(max)
@@ -142,7 +144,7 @@ internal fun FadePanel(vm: EditorViewModel) {
 
 /** Reset on the left, the title, and the check mark that closes the panel, keeping the changes. */
 @Composable
-private fun PanelFooter(title: String, doneLabel: String, onReset: () -> Unit, onDone: () -> Unit) {
+internal fun PanelFooter(title: String, doneLabel: String, onReset: () -> Unit, onDone: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onReset, modifier = Modifier.width(104.dp).height(48.dp)) {
             Icon(Icons.Outlined.RestartAlt, contentDescription = null, Modifier.size(20.dp))

@@ -71,6 +71,24 @@ object Keyframes {
         return lerp(a.values, b.values, a.timing.progress(f))
     }
 
+    /**
+     * Only the volume of [valuesAt] (KF-04), without building the other values: the mixer calls this every 64 samples
+     * on the audio thread, where nothing may be allocated (M4 Part B).
+     */
+    fun volumeAt(keyframes: List<Keyframe>, localUs: Long): Double {
+        val first = keyframes.first()
+        if (localUs <= first.offsetUs) return first.values.volume
+        val last = keyframes.last()
+        if (localUs >= last.offsetUs) return last.values.volume
+        var i = keyframes.size - 1
+        while (keyframes[i].offsetUs > localUs) i--
+        val a = keyframes[i]
+        val b = keyframes[i + 1]
+        if (localUs == a.offsetUs) return a.values.volume
+        val f = (localUs - a.offsetUs).toDouble() / (b.offsetUs - a.offsetUs)
+        return AudioGain.lerpDb(a.values.volume, b.values.volume, a.timing.progress(f))
+    }
+
     /** Values [p] of the way from [a] to [b]; the volume in decibels ([AudioGain.lerpDb]). */
     fun lerp(a: KeyValues, b: KeyValues, p: Double): KeyValues {
         if (p <= 0.0) return a

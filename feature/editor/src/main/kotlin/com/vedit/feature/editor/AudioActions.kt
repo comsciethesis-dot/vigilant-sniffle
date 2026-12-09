@@ -13,8 +13,8 @@ import com.vedit.core.model.timeline.TrackEdits
 import com.vedit.core.model.timeline.TrackKind
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** The sound panels shown in place of the toolbar (AUD-03). */
-enum class SoundPanel { VOLUME, FADE }
+/** The sound panels shown in place of the toolbar (AUD-03; Voice effects and Audio effects, M4 Part B). */
+enum class SoundPanel { VOLUME, FADE, VOICE, EFFECTS }
 
 /**
  * The editor's sound commands (M4 Part A): volume, fades, channels, extract audio, solo and the main track's

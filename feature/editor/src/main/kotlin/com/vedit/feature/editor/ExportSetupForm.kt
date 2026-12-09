@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.Formatting
+import com.vedit.core.model.audio.LoudnessTarget
+import com.vedit.core.model.audio.MasterSound
 import com.vedit.core.project.ProjectManifest
 import com.vedit.engine.export.ExportDestination
 import com.vedit.engine.export.GallerySave
@@ -36,6 +38,7 @@ internal fun ExportSetupForm(
     check: ExportCheck,
     otherRunning: Boolean,
     ctl: ExportController,
+    onLoudness: (LoudnessTarget) -> Unit,
     onChange: () -> Unit,
     onExport: () -> Unit,
 ) {
@@ -100,6 +103,17 @@ internal fun ExportSetupForm(
     val plan = (check as? ExportCheck.Ready)?.plan ?: (check as? ExportCheck.Refused)?.plan
     plan?.let { Note(it.bitrateNote) }
 
+    Label(EXPORT_LOUDNESS)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LoudnessTarget.entries.forEach { target ->
+            FilterChip(
+                selected = manifest.master.loudness == target, onClick = { onLoudness(target) }, label = { Text(target.label) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    Note(loudnessNote(manifest.master))
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Estimated size", Modifier.weight(0.4f), style = MaterialTheme.typography.labelLarge)
         Text(
@@ -149,3 +163,14 @@ private fun Label(text: String) = Text(text, style = MaterialTheme.typography.la
 
 @Composable
 private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+const val EXPORT_LOUDNESS = "Loudness"
+
+/** What the Loudness choice does, and the last measurement when there is one (AUD-10). */
+internal fun loudnessNote(master: MasterSound): String {
+    val target = master.loudness.lufs ?: return "Off: the mix as you hear it in the preview, peaks kept at −1 dBFS."
+    val measured = master.measuredLufs
+    val how = "The whole mix is measured first, then one gain brings it to ${"%.0f".format(target)} LUFS (ITU-R BS.1770); peaks stay at or below −1 dBFS."
+    return if (measured == null) "$how Measured when you export; the preview then plays at the same level."
+    else "$how Last measured ${"%.1f".format(measured)} LUFS, so ${"%+.1f".format(master.gainDb)} dB, also in the preview. Measured again at every export."
+}

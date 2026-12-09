@@ -157,7 +157,7 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         val job = ExportJob(
             projectId = m.id, projectName = m.name, timeline = m.timeline, settings = m.settings,
             render = inputs.render().project, audio = inputs.audio(), plan = ready.plan,
-            encoderName = ready.encoderName, budget = playback.decodeBudget,
+            encoderName = ready.encoderName, budget = playback.decodeBudget, loudness = m.master.loudness,
         )
         val name = when (destination) {
             is ExportDestination.Gallery -> destination.fileName
