@@ -60,6 +60,12 @@ class EffectsRenderTest {
 
     private fun background(lengthUs: Long) = Timeline(listOf(Track("v", TrackKind.VIDEO, "Video 1", listOf(Clip("bg", "bg", ClipKind.IMAGE, 0, lengthUs)))), nextId = 10)
 
+    /** [count] back-to-back clips of the same picture, so an effect added at each start ends with its clip. */
+    private fun backgroundOf(count: Int, eachUs: Long) = Timeline(
+        listOf(Track("v", TrackKind.VIDEO, "Video 1", List(count) { Clip("bg$it", "bg", ClipKind.IMAGE, eachUs * it, eachUs * (it + 1)) })),
+        nextId = 100,
+    )
+
     @Test fun all52EffectsRenderChangeTheTestFrameAndDifferFromEachOther() {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 360, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
@@ -95,7 +101,8 @@ class EffectsRenderTest {
         val fm = FrameMath(settings.frameRate)
         val media = testFrame(960, 540)
         val clipUs = fm.timeOf(18) // 0.6 s each
-        var t = background(clipUs * PARITY.size)
+        // An effect lasts 3 s or until the end of the clip under the playhead, so 0.6 s clips keep all 15 on one track.
+        var t = backgroundOf(PARITY.size, clipUs)
         val clips = ArrayList<Clip>()
         for ((i, id) in PARITY.withIndex()) {
             val r = EffectEdits.add(t, fm, clipUs * i, id) as EditResult.Applied
@@ -134,12 +141,18 @@ class EffectsRenderTest {
     @Test fun a4kExportWithThreeStackedEffectsCompletes() {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 2160, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
-        val decision = EncoderSupport.choose(settings.resolution, settings.frameRate)
-        assumeTrue("This device has no 4K H.264 encoder: ${(decision as? EncoderDecision.Refuse)?.reason}", decision is EncoderDecision.Use)
         val media = testFrame(1920, 1080)
         var t = background(2_000_000)
         for (id in listOf("lens_blur", "glitch", "snow")) t = t.applied(EffectEdits.add(t, fm, 0, id))
         assertEquals(3, t.tracks.count { it.kind == TrackKind.EFFECT })
+        // The 4K frames themselves, through renderFrame with all three effects, whether or not an encoder can take them.
+        val frames = ParityHarness.render(context, media, settings.resolution, t, listOf(fm.timeOf(5), fm.timeOf(40)))
+        frames.forEach { assertEquals(3840, it.width); assertEquals(2160, it.height) }
+        Log.i(TAG, "4K frames with three stacked effects rendered: ${frames.size}")
+        frames.forEach { it.recycle() }
+        val decision = EncoderSupport.choose(settings.resolution, settings.frameRate)
+        if (decision !is EncoderDecision.Use) Log.i(TAG, "4K export skipped: ${(decision as? EncoderDecision.Refuse)?.reason}")
+        assumeTrue("This device has no 4K H.264 encoder: ${(decision as? EncoderDecision.Refuse)?.reason}", decision is EncoderDecision.Use)
         val budget = EffectMemory.measure(context)
         Log.i(TAG, "4K export, effect memory budget ${budget / (1024 * 1024)} MB")
         val out = File(dir, "effects-4k.mp4")
