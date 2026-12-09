@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -141,7 +142,8 @@ class EffectsStudioTest {
             for (d in EffectRegistry.inGroup(g)) {
                 row(d.name).assertExists()
                 compose.onNodeWithText(d.description).assertExists()
-                compose.onNodeWithText(EffectDocs.settingsLine(d)).assertExists()
+                // Some effects share a settings line (Split 4 and Split 9), so any match will do.
+                assertTrue(d.id, compose.onAllNodesWithText(EffectDocs.settingsLine(d)).fetchSemanticsNodes().isNotEmpty())
             }
         }
         group(EffectGroup.BASIC)

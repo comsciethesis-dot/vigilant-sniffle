@@ -23,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,7 +96,8 @@ private fun PreviewSpeed(vm: EditorViewModel, playing: Boolean, modifier: Modifi
     val fps by produceState(0, playing) {
         while (true) {
             value = vm.playback.framesPerSecond()
-            delay(PREVIEW_SPEED_MS)
+            // Wall-clock wait off the frame clock, like the moving tiles: nothing waiting for the screen to settle is held up.
+            withContext(Dispatchers.Default) { delay(PREVIEW_SPEED_MS) }
         }
     }
     Badge(if (playing) "$fps fps" else "Paused", Color.White, modifier.semantics { contentDescription = PREVIEW_SPEED_TAG })

@@ -31,7 +31,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +45,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.effect.EffectDef
 import com.vedit.core.model.effect.EffectDocs
 import com.vedit.engine.render.RenderSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 const val TRY_ON_PREVIEW = "Effect on your video"
 const val TRY_ON_CLOSE = "Back to the sample"
@@ -115,9 +117,16 @@ private fun TryOnSurface(vm: EffectsStudioViewModel, snapshot: RenderSnapshot) {
                 color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         }
     }
+    // Wall-clock time on a background dispatcher, not the frame clock: the renderer paces itself (the newest
+    // request wins) and nothing that waits for the screen to settle is held up.
     LaunchedEffect(snapshot) {
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { now -> player.show(snapshot, ((now - start) / 1000) % duration) }
+        withContext(Dispatchers.Default) {
+            val start = System.nanoTime()
+            while (true) {
+                player.show(snapshot, ((System.nanoTime() - start) / 1000) % duration)
+                delay(FRAME_MS)
+            }
+        }
     }
     DisposableEffect(Unit) { onDispose { player.detach() } }
 }
@@ -134,3 +143,6 @@ private class TryOnHolder(private val player: TryOnPlayer) : SurfaceHolder.Callb
         player.detach()
     }
 }
+
+/** About 60 requests a second; the renderer draws the newest. */
+private const val FRAME_MS = 16L
