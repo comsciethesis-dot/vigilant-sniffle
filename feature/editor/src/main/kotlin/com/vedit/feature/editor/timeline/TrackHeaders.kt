@@ -2,7 +2,13 @@ package com.vedit.feature.editor.timeline
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.Color
@@ -61,6 +67,9 @@ import kotlin.math.roundToInt
 val HEADER_WIDTH = 52.dp
 const val MUTE_CLIP_AUDIO = "Mute clip audio"
 const val UNMUTE_CLIP_AUDIO = "Unmute clip audio"
+
+/** Test tag of a track's header row. */
+fun trackHeaderTag(trackId: String) = "track-header-$trackId"
 private val SOLO = Color(0xFFFFD54F)
 
 /**
@@ -68,6 +77,11 @@ private val SOLO = Color(0xFFFFD54F)
  * Video, text and subtitle tracks are the picture's layers, top track in front: each shows its layer
  * number (1 = front) so the order is clear (M3 Part B2). Long-press and drag a header to move its track
  * among the layers (or among the audio tracks); the drop is one undo step.
+ *
+ * The rows are laid out at their full height whatever the space left (M4 Part B fix: they used to be measured
+ * inside the visible box, so rows below it were squeezed to nothing) and moved by [scrollY] with the timeline's
+ * rows, each exactly as tall as its row ([TrackRows]). Swiping up or down on the column scrolls the tracks through
+ * [scrollBy] (delta in px, finger down positive; returns what it used).
  */
 @Composable
 fun TrackHeaders(
@@ -76,8 +90,11 @@ fun TrackHeaders(
     scrollY: Float,
     actions: EditorActions,
     modifier: Modifier = Modifier,
+    scrollBy: (Float) -> Float = { 0f },
     rowShift: (String) -> Float = { 0f },
 ) {
+    val scrollNow by rememberUpdatedState(scrollBy)
+    val scrollable = rememberScrollableState { delta -> scrollNow(delta) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -87,18 +104,19 @@ fun TrackHeaders(
         Box(Modifier.fillMaxWidth().height(RULER_HEIGHT), contentAlignment = Alignment.CenterStart) {
             Text("Layers", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-            Column(Modifier.offset { IntOffset(0, -scrollY.roundToInt()) }) {
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().scrollable(scrollable, Orientation.Vertical)) {
+            // Unbounded: every row keeps its full height; the box clips what is out of view.
+            Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -scrollY.roundToInt()) }) {
                 val layers = timeline.tracks.filter { it.kind.isVisual }
                 val mainId = DropEdits.mainTrack(timeline)?.id
-                val heights = timeline.tracks.map { with(density) { rowHeight(it).dp.toPx() } }
+                val heights = timeline.tracks.map { t -> rows.row(t.id)?.height ?: with(density) { rowHeight(t).dp.toPx() } }
                 for ((index, track) in timeline.tracks.withIndex()) {
                     val group = timeline.tracks.filter { it.kind.isVisual == track.kind.isVisual }
                     val layer = layers.indexOf(track).takeIf { it >= 0 }?.let { it + 1 }
                     HeaderRow(
                         track,
                         main = track.id == mainId,
-                        heightDp = rowHeight(track),
+                        heightDp = with(density) { heights[index].toDp() }.value,
                         layer = layer, layerCount = layers.size,
                         canMoveUp = group.firstOrNull() != track,
                         canMoveDown = group.lastOrNull() != track,
@@ -184,7 +202,7 @@ private fun HeaderRow(
     ).joinToString()
     val lifted = dragOffset != 0f
     Box(
-        Modifier.fillMaxWidth().height(heightDp.dp).zIndex(if (lifted) 1f else 0f)
+        Modifier.testTag(trackHeaderTag(track.id)).fillMaxWidth().height(heightDp.dp).zIndex(if (lifted) 1f else 0f)
             .graphicsLayer { translationY = dragOffset + slide() }
             .background(if (lifted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
         contentAlignment = Alignment.Center,
