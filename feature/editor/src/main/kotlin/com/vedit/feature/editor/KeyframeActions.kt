@@ -20,9 +20,13 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
     /** Keyframes copied with Copy keyframes (KF-08), offsets from their clip's start; empty when nothing is copied. */
     val clipboard = MutableStateFlow<List<Keyframe>>(emptyList())
 
-    /** The one selected clip that can be animated (video, photo or text), or null. */
+    /**
+     * The one selected clip that can be animated (video, photo, text or audio), or null. With the Volume panel
+     * open the diamond keys the volume (KF-04), so for a video it is the video's sound clip.
+     */
     fun animatableClip(): Clip? {
         val t = timeline ?: return null
+        if (vm.audio.panelShown(view) == SoundPanel.VOLUME) return vm.audio.soundClips().singleOrNull()
         return view.selection.singleOrNull()?.let { t.clip(it) }?.takeIf { KeyframeEdits.animatable(it) }
     }
 
@@ -34,10 +38,13 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
 
     /** The diamond button: adds a keyframe at the playhead, or removes the one there. */
     fun toggleAtPlayhead() {
-        val clip = animatableClip() ?: return vm.showMessage("Select a video, photo or text clip to animate.")
+        val clip = animatableClip() ?: return vm.showMessage("Select a video, photo, text or audio clip to animate.")
         val had = onKeyframe(clip)
         if (vm.edit { t, fm -> KeyframeEdits.toggle(t, fm, clip.id, view.playheadUs) } && !had && clip.keyframes.isEmpty()) {
-            vm.showInfo("Keyframe added. Move the playhead and change the clip: a keyframe is added there automatically.")
+            vm.showInfo(
+                if (clip.kind == com.vedit.core.model.timeline.ClipKind.AUDIO) "Volume keyframe added. Move the playhead and change the volume: a keyframe is added there automatically."
+                else "Keyframe added. Move the playhead and change the clip: a keyframe is added there automatically.",
+            )
         }
     }
 

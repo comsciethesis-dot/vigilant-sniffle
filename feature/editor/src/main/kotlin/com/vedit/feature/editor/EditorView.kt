@@ -45,6 +45,8 @@ data class EditorView(
     val curveEditor: Boolean = false,
     /** Transform › Advanced is open on this tab (M3 Part C2), in place of the toolbar; null when closed. */
     val transformTab: TransformTab? = null,
+    /** The Volume or Fade panel (AUD-03) is open in place of the toolbar for the selected clips' sound; null when closed. */
+    val soundPanel: SoundPanel? = null,
 )
 
 /** One keyframe: its clip and its offset from the clip's start. */

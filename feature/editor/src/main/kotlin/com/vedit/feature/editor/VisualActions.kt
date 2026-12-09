@@ -39,6 +39,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     TEXT_EDIT,
     /** Subtitle cues (TXT-08, TXT-09): timing, and the track's position on the canvas. */
     TIMING, POSITION,
+    /** Channels (AUD-06): Stereo, Mono mix, Left only, Right only. */
+    CHANNELS,
 }
 
 /** Crop shapes offered in the Crop level (VID-03); null sides mean Free. */
@@ -51,6 +53,8 @@ sealed interface ImportTarget {
     data object Timeline : ImportTarget
     data object Overlay : ImportTarget
     data class Replace(val clipId: String) : ImportTarget
+    /** AUD-05: Audio › Extract, only the picked video's sound, at the playhead on an audio track. */
+    data object SoundOnly : ImportTarget
 }
 
 /** A gesture's or slider's look of [clipId] at the playhead [atUs], shown before it is committed. */
@@ -267,6 +271,7 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
                 val s = sources.first()
                 if (vm.edit { t, fm -> ReplaceEdits.replace(t, fm, target.clipId, s) }) vm.showInfo("Replaced with \"${items.first().displayName}\".")
             }
+            ImportTarget.SoundOnly -> vm.audio.placeSoundOf(items.first())
             ImportTarget.Timeline -> Unit
         }
     }

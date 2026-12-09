@@ -87,6 +87,8 @@ class TimelineScene(
     /** How far each row (by track id, pixels) and clip (by id, microseconds) is drawn from its place while sliding. */
     val rowShift: (String) -> Float = { 0f },
     val clipShiftUs: (String) -> Float = { 0f },
+    /** Audio clips that are not heard (muted track, outside the solo, 0%, or a muted main track): grey waveforms (TL-05). */
+    val silent: Set<String> = emptySet(),
 )
 
 /** The lifted clip, its track (for its look), and its top-left corner in track content coordinates. */
@@ -158,8 +160,12 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
         if (!missing) when (clip.kind) {
             ClipKind.VIDEO -> s.strips[clip.mediaId]?.let { drawStrip(s, clip, it, visL, visR, top, h, alpha) }
             ClipKind.IMAGE -> s.photos[clip.mediaId]?.let { drawPhoto(it, visL, visR, l, top, h, alpha) }
-            ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (track.muted) s.colors.waveMuted else s.colors.wave) }
+            ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (clip.id in s.silent) s.colors.waveMuted else s.colors.wave) }
             ClipKind.TEXT, ClipKind.SUBTITLE -> Unit
+        }
+        if (clip.kind == ClipKind.AUDIO) {
+            drawFades(s, clip, l, r, top, h)
+            if (clip.keyframes.isNotEmpty()) drawVolumeLine(s, clip, visL, visR, top, h)
         }
         // Text clips and cues show their words (first line), like CapCut.
         val name = if (clip.isText) clip.text.orEmpty().replace('\n', ' ') else item?.displayName ?: "Unknown media"
@@ -225,7 +231,7 @@ private fun DrawScope.drawLifted(s: TimelineScene, lift: LiftedClip) {
 
 private fun TimelineScene.copyWithSelection(id: String) = TimelineScene(
     timeline, fm, axis, rows, rulerHeight, scrollY, setOf(id), emptySet(), selectedMarkerId, media, missing, waveforms, strips, photos,
-    null, null, colors, text, dp, keyframe, null,
+    null, null, colors, text, dp, keyframe, null, silent = silent,
 )
 
 private const val LIFT_SCALE = 1.06f
@@ -263,21 +269,6 @@ private fun DrawScope.drawPhoto(image: ImageBitmap, visL: Float, visR: Float, cl
         drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset(x.roundToInt(), top.roundToInt()),
             IntSize(slotW.roundToInt(), h.roundToInt()), alpha = alpha)
         x += slotW
-    }
-}
-
-/** MED-15: one bar per few pixels, the loudest peak in the source time under it. */
-private fun DrawScope.drawWave(s: TimelineScene, clip: Clip, wave: Waveform, visL: Float, visR: Float, top: Float, h: Float, color: Color) {
-    val step = 3 * s.dp / 2
-    val mid = top + h / 2
-    val half = h / 2 - 2 * s.dp
-    var x = visL
-    while (x < visR) {
-        val from = clip.sourceTimeAt(s.axis.time(x))
-        val to = clip.sourceTimeAt(s.axis.time(x + step))
-        val p = wave.peak(from, maxOf(to, from + 1))
-        if (p > 0f) drawLine(color, Offset(x, mid - p * half), Offset(x, mid + p * half), step * 0.7f)
-        x += step
     }
 }
 

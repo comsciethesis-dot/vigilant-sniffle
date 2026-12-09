@@ -82,6 +82,14 @@ object AudioMixPlan {
         return rules.trackAudible(track) && rules.clipAudible(t.clip(clipId)!!)
     }
 
+    /** The audio clips of [t] that are not heard (muted, outside the solo, or at 0%): the timeline greys their waveform. */
+    fun silentClips(t: Timeline): Set<String> {
+        val rules = Rules(t)
+        return t.tracks.filter { it.kind == TrackKind.AUDIO }.flatMap { tr ->
+            tr.clips.filter { !rules.trackAudible(tr) || !rules.clipAudible(it) }.map { it.id }
+        }.toSet()
+    }
+
     /** True if anything on the timeline can be heard; otherwise playback runs on the system clock. */
     fun hasAudibleAudio(t: Timeline, unavailable: Set<String> = emptySet()): Boolean {
         val rules = Rules(t)

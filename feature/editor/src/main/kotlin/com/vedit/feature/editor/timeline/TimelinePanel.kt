@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.KeyframeEdits
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.ui.ThumbnailMemoryCache
+import com.vedit.engine.audio.mix.AudioMixPlan
 import com.vedit.engine.media.timeline.AssetState
 import com.vedit.feature.editor.EditorViewModel
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +129,7 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
     val colors = timelineColors()
     val text = rememberTextMeasurer(cacheSize = 64)
     val ghost = ghostOf(drag, base)
+    val silent = remember(shown) { AudioMixPlan.silentClips(shown) }
     val linked = remember(base, view.selection) { base.withLinked(view.selection) - view.selection }
     val lift = drag as? ActiveDrag.Lift
     val lifted = lift?.let { l ->
@@ -151,21 +154,24 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
 
     Row(modifier) {
         TrackHeaders(shown, rows, scrollY, vm.actions, Modifier.fillMaxHeight(), rowShift = rowSlides::offset)
-        Canvas(
-            // Clipped: markers, labels and clips past the left edge must not draw over the track headers.
-            Modifier.weight(1f).fillMaxHeight().clipToBounds()
-                .onSizeChanged { widthPx = it.width.toFloat(); heightPx = it.height.toFloat() }
-                .semantics { contentDescription = description }
-                .timelineGestures({ env.value }, input, scope, decay),
-        ) {
-            if (size.width <= 0f) return@Canvas
-            drawTimeline(
-                TimelineScene(
-                    shown, fm, axis, rows, rulerPx, scrollY, view.selection, linked, view.selectedMarkerId, media, missing.keys,
-                    waveforms, strips, photos, ghost, drag?.outcome?.snappedTo?.timeUs, colors, text, dp,
-                    keyframe, lifted, rowSlides::offset, clipSlides::offset,
-                ),
-            )
+        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            Canvas(
+                // Clipped: markers, labels and clips past the left edge must not draw over the track headers.
+                Modifier.fillMaxSize()
+                    .onSizeChanged { widthPx = it.width.toFloat(); heightPx = it.height.toFloat() }
+                    .semantics { contentDescription = description }
+                    .timelineGestures({ env.value }, input, scope, decay),
+            ) {
+                if (size.width <= 0f) return@Canvas
+                drawTimeline(
+                    TimelineScene(
+                        shown, fm, axis, rows, rulerPx, scrollY, view.selection, linked, view.selectedMarkerId, media, missing.keys,
+                        waveforms, strips, photos, ghost, drag?.outcome?.snappedTo?.timeUs, colors, text, dp,
+                        keyframe, lifted, rowSlides::offset, clipSlides::offset, silent,
+                    ),
+                )
+            }
+            MainTrackSpeaker(shown, rows, axis, rulerPx, scrollY, vm.audio::toggleMainSound)
         }
     }
 }

@@ -102,6 +102,8 @@ class EditorViewModel @Inject constructor(
     /** Text clips and subtitles (TXT-01..TXT-11). */
     internal val text = TextActions(this)
     internal val keyframes = KeyframeActions(this)
+    /** Volume, fades, channels, extract, solo and the main track's sound (M4 Part A). */
+    internal val audio = AudioActions(this)
     /** Text animations (TXT-07). */
     internal val animations = AnimationActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
