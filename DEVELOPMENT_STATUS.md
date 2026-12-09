@@ -4,7 +4,7 @@ _Last updated: 2026-12-09, Milestone 4 Part B (audio effects and the track icon 
 
 ## Where milestone work stopped
 
-**Milestone 4 Part B is complete.** The build and unit-test job of CI run 48287136054 (workflow_dispatch, commit 779b7d4) passed; for the emulator job see "Instrumented tests". Awaiting the owner's check on the GT 50 Pro.
+**Milestone 4 Part B is complete and passes CI** (run 48292694806, workflow_dispatch, commit 65708fe: both jobs success). Awaiting the owner's check on the GT 50 Pro.
 
 - **Housekeeping:** TL-05 set VERIFIED (owner, 2026-12-09). The Part A dialog memory runaway is explained and fixed (see "Fixed on the way").
 - **Track icons (TL-03, TL-04):** the header column's inner Column was measured with the clipped box's height, so rows below the box got the remaining space (none) and were squeezed to zero height; the offset then only moved squeezed rows. Every row now keeps its full height, the column scrolls with the tracks, swiping the icons scrolls the tracks, and long-press drag still moves a track. `EditorTrackHeadersTest` (10 tracks) passed in CI.
@@ -19,7 +19,7 @@ _Last updated: 2026-12-09, Milestone 4 Part B (audio effects and the track icon 
 
 - **Local:** `assembleDebug` BUILD SUCCESSFUL. `:engine:audio` unit tests (including `AudioEffectsMixTest` 12/12, `ClipSoundTest` 9/9) and `:core:model` tests (including `AudioEffectEditsTest` 6/6) passed. `:engine:export:compileDebugAndroidTestKotlin` succeeded.
 - **Not run locally:** the Robolectric editor tests (Maven Central answers 429 for a Robolectric runtime jar here); they run in CI.
-- **CI, run 48287136054 (commit 779b7d4), build job: success.** `assembleDebug testDebugUnitTest`: 557 tests, 557 passed, 0 failed, 0 skipped. Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (apksigner v2, project certificate, versionCode 14, `0.4.0-m4b`, minSdk 35, zipalign). Published to `debug-latest` as `vedit-studio-debug.apk`, 28 193 510 bytes, SHA-256 6982483591cc6628….
+- **CI, run 48287136054 (commit 779b7d4), build job: success.** `assembleDebug testDebugUnitTest`: 557 tests, 557 passed, 0 failed, 0 skipped. Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (apksigner v2, project certificate, versionCode 14, `0.4.0-m4b`, minSdk 35, zipalign). Published to `debug-latest` as `vedit-studio-debug.apk`, 28 193 510 bytes, SHA-256 6982483591cc6628… (run 48292694806 rebuilt the same bytes).
 - **Fixed on the way (CI runs 48282483679 → 48287136054):**
   - **Dialog memory runaway (Part A):** `TextInputDialog` put its description in the outlined field's floating label; a label too long for one line never settles, so the field re-measured on every frame and, under Robolectric, every window layout allocated a native surface. A diagnostic in CI showed the dialog window laying out every 15 ms with nothing changing, each pass rewriting Material's stored label size. The description is now text above the field. `TypingDialogsTest` opens Volume (5×), Fade in and out, Strength, Bass, Transform › Advanced X and Y (3× each) and a dialog with a very long description (5×), failing if a window lays out more than 8 times in a second: passed.
   - **Real bug:** the Volume, Fade, Voice effects and Audio effects panels collected the project and view state without reading it, so a chip, tile or undo didn't redraw them (CI: "+6 dB" expected, "0 dB" shown). They read it now.
@@ -27,8 +27,13 @@ _Last updated: 2026-12-09, Milestone 4 Part B (audio effects and the track icon 
 
 ## Instrumented tests
 
-Run 48287136054 (commit 779b7d4), emulator job (API 36): **29 tests, 29 passed** (28 from Part A plus the new one).
-- `AudioEffectsExportTest.equalizerPitchDuckingAndLoudnessAreHeardAsSetInTheExport` passed. It exports a project with Bass +6 dB, Pitch +12, Even out 50% and Room reverb on music, a voice that ducks it by 12 dB, and Social media loudness, decodes the AAC and asserts: 60 Hz is 5.92 ± 1 dB above 1 kHz; the pitch peak is 880 Hz ± 1%; the music is −12 ± 1 dB while the voice speaks and 0 ± 1 dB after; integrated loudness −14 ± 1 LUFS (BS.1770 on the decoded sound); no sample above −1 dBFS. Its logged values weren't in the CI log filter; the tag is added for the next run.
+Runs 48287136054 (commit 779b7d4) and 48292694806 (commit 65708fe, same code, log filter added): emulator job (API 36) **29 tests, 29 passed** both times (28 from Part A plus the new one); build job 557/557 both times.
+- `AudioEffectsExportTest.equalizerPitchDuckingAndLoudnessAreHeardAsSetInTheExport`: exports a project with Bass +6 dB, Pitch +12, Even out 50% and Room reverb on music, a voice that ducks it by 12 dB, and Social media loudness, then decodes the AAC. Measured in run 48292694806:
+  - loudness pass: −14.78 LUFS before the master gain;
+  - equalizer: 60 Hz is 5.90 dB above 1 kHz (expected 5.92 ± 1);
+  - pitch +12 on 440 Hz: peak at 877.5 Hz (expected 880 ± 1%);
+  - ducking: −11.94 dB while the voice speaks, −0.00 dB after (expected −12 ± 1, 0 ± 1);
+  - export: −14.09 LUFS integrated (expected −14 ± 1), peak 0.3275 (−9.70 dBFS, at or below −1 dBFS).
 - Part A's `AudioMixExportTest` values are unchanged with the limiter in place: −6.07, −12.04, −0.01, −30.02, −0.03 dB; silence peak 6.1e−5; extracted sound at 6 010 000 µs.
 
 ## Test notes
