@@ -1,6 +1,7 @@
 package com.vedit.engine.render.plan
 
 import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.text.anim.TextAnimation
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.visual.ClipVisual
@@ -15,6 +16,13 @@ data class TextLayer(
     val style: TextStyle,
     /** Text clips are placed like pictures; cues sit at their track's height. */
     val visual: ClipVisual,
+    /** Its animations (TXT-07): the clip's own, or for a cue its subtitle track's; null for none. */
+    val animation: TextAnimation? = null,
+    /** Time since the clip or cue started, and its length, in microseconds. */
+    val localUs: Long = 0,
+    val durationUs: Long = 0,
+    /** Fixes the random-looking presets for this clip, so every run draws the same. */
+    val seed: Int = 0,
 )
 
 /**
@@ -28,12 +36,18 @@ object TextPlanner {
             val clip = track.clips.firstOrNull { it.covers(timeUs) } ?: return@mapNotNull null
             val text = clip.text?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             if (clip.kind == ClipKind.SUBTITLE) {
-                TextLayer(clip.id, track.id, clip.kind, text, track.textStyle ?: TextStyle.SUBTITLE_DEFAULT, ClipVisual(y = track.subtitleY))
+                TextLayer(clip.id, track.id, clip.kind, text, track.textStyle ?: TextStyle.SUBTITLE_DEFAULT, ClipVisual(y = track.subtitleY),
+                    track.animation, timeUs - clip.startUs, clip.endUs - clip.startUs, seedOf(clip.id))
             } else {
                 // Text clips animate like pictures (TXT-05): the look at this moment, keyframes evaluated.
-                TextLayer(clip.id, track.id, clip.kind, text, clip.textStyle ?: TextStyle(), clip.visualAt(timeUs))
+                // Text animations are drawn on top of that look and never written into the keyframes.
+                TextLayer(clip.id, track.id, clip.kind, text, clip.textStyle ?: TextStyle(), clip.visualAt(timeUs),
+                    clip.animation, timeUs - clip.startUs, clip.endUs - clip.startUs, seedOf(clip.id))
             }
         }
         .toList()
         .asReversed()
+
+    /** The fixed seed of a clip's random-looking animations. */
+    fun seedOf(clipId: String): Int = clipId.hashCode()
 }

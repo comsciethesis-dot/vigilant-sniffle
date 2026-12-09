@@ -64,7 +64,7 @@ class EditorViewModel @Inject constructor(
     private val library: MediaLibrary,
     val assets: TimelineAssetCache,
     @ApplicationScope private val appScope: CoroutineScope,
-    settingsRepository: SettingsRepository,
+    internal val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     /** Export sheet defaults from Settings (SET-06). */
     val exportDefaults: StateFlow<ExportDefaults> = settingsRepository.settings.map { it.exportDefaults }
@@ -102,6 +102,8 @@ class EditorViewModel @Inject constructor(
     /** Text clips and subtitles (TXT-01..TXT-11). */
     internal val text = TextActions(this)
     internal val keyframes = KeyframeActions(this)
+    /** Text animations (TXT-07). */
+    internal val animations = AnimationActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
@@ -111,7 +113,7 @@ class EditorViewModel @Inject constructor(
      * straight away; it becomes one undoable edit when the finger lifts ([VisualActions.commitLive]).
      */
     internal val live = MutableStateFlow<LiveVisual?>(null)
-    private val playback = PlaybackController(context, viewModelScope)
+    internal val playback = PlaybackController(context, viewModelScope)
     /** MP4 export of this project (EXP-01..EXP-05). */
     val export = ExportController(context, viewModelScope, playback)
     val playing: StateFlow<Boolean> = playback.playing
@@ -321,7 +323,6 @@ class EditorViewModel @Inject constructor(
         _view.update { it.copy(dpPerSecond = Zoom.clamp(dpPerSecond, fm)) }
     }
 
-    /** A refusal or failure, with its reason. */
     /** Checks again which files can't be read (MED-09). */
     fun recheckMissing() { viewModelScope.launch { recheckMissingNow() } }
 

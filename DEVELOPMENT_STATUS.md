@@ -1,33 +1,31 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, Milestone 3 Part C2 (keyframe rotation fix, Transform panel). Milestone 4 (audio) not started._
+_Last updated: 2026-12-08, Milestone 3 Part D (text animations, basic set). Part E (TXT-13) not started._
 
 ## Where milestone work stopped
 
-**Milestone 3 Part C2 is complete and passes CI (run 48155557774, commit d3589d1).** Awaiting the owner's check on the GT 50 Pro.
+**Milestone 3 Part D is complete and passes CI (run 48187190979, commit 4fb9d91), both jobs.** Awaiting the owner's check on the GT 50 Pro. Part E (88 effect-heavy presets, TXT-13) is not started.
 
-- **Housekeeping:** KF-01 set to VERIFIED (owner test, 2026-12-09). `WriteV5FixtureTmp.kt` is not in the repository or its history, and no other temporary file is tracked (`DEVICE_REPORT.txt` is the owner's upload and stays).
-- **Rotation bug, cause:** a touch on the timeline stops a fling by cancelling it, and the cancelled fling skipped `settle()`, so the playhead could rest a few milliseconds before a keyframe. The diamond then looked at the previous frame (empty), and a twist or Rotate added a new keyframe there, while the look at the playhead came almost entirely from the old 0° keyframe: the angle snapped back, Rotate read 0.0, and playback showed the turn for one frame. Fixed at both ends: the fling settles in `finally`, and edits, the diamond and the shown values use the keyframe within half a frame (`KeyframeEdits.keyframeNear`, `lookAt`, `offsetNear`).
-- **Unbounded rotation:** no wrapping in `clamped()`, raw interpolation (0 → 1080 = three turns), Rotate +90, snapping to the nearest multiple of 90 of the current angle within 3°, angle readout on the preview while twisting. No schema change.
-- **Transform:** sub-toolbar Rotate / Mirror / Advanced; Advanced panel (`TransformPanel`, `TickRuler`) with Position, Zoom and Rotate tabs, live preview, haptic ticks, typed values (`RotationText`), Reset per tab, ✓ and back. Scale X/Y moved to a new **Stretch** tool. Works for main-track clips, overlays and text.
-- **Version:** versionCode 11, `0.3.0-m3c2`, same key.
+- **TXT-07** moved to Milestone 3 MUST and widened to 148 presets: 65 In, 43 Out, 30 Loop, 10 Captions, in the owner's names and order. **TXT-13** added for Part E (NOT STARTED).
+- **Panel:** text sheet tab **Animations** between Styles and Presets, also reachable from the toolbar (**Animation** on a text clip, **Track animation** on a subtitle track). Search (all tabs), bookmarks (app settings, long-press a tile or the bookmark filter), tabs In / Out / Loop / Captions, 4 moving GPU tiles per row with None first, white outline on the chosen one; tapping applies and plays that part once. Duration bar (teal In from the left, red Out from the right, value while dragging), Loop speed slider (Slow 0.5× to Fast 2×), highlight colour for Highlight Box, Simple Karaoke and Word Highlight.
+- **Model:** `TextAnimation` on clips and subtitle tracks, manifest schema v7 (`Migrations.v6ToV7`, fixture). Unknown preset id → None with a log entry. Presets, `TextAnimator`, `EstimatedWordTiming` (replaceable `WordTimingSource`), `TextAnimEdits` (split, duplicate, In+Out ≤ clip), all in `:core:model` `text.anim`. Animations sit on top of keyframes and never write into them.
+- **Engine:** drawn piece by piece (ICU grapheme clusters) inside `Compositor.renderFrame` through `AnimatedTextDrawer` and the shared `EffectProgram` / `Transform3D`; back atlas (outline, shadow, glow) and front atlas (fill, underline) cut from the real layout. Box behaviour in letter/word/line presets: drawn once behind the whole text (DECISIONS.md).
+- **Docs:** docs/TEXT_ANIMATIONS.md (one line per preset, generated and checked by `TextAnimationsDocTest`), docs/EDITOR.md "Text animations", six DECISIONS.md entries.
+- **Version:** versionCode 12, `0.3.0-m3d`, same key.
 
 ## What builds
 
-- **Local:** `assembleDebug` BUILD SUCCESSFUL. `:core:model:test` and `:core:project:test`: 253 tests, 0 failed (new: `RotationKeyframeTest` 5, `RotationTextTest` 3; updated: `KeyframeInterpolationTest`, `VisualGeometryTest`, `OverlayReplaceVisualTest`). `:feature:editor:compileDebugUnitTestKotlin` BUILD SUCCESSFUL. The Robolectric suites can't run here: Maven Central answers 429 for `nativeruntime-dist-compat-1.0.20.jar`; they run in CI.
-- **CI, run 48155557774 (workflow_dispatch, commit d3589d1): both jobs success.** `assembleDebug testDebugUnitTest`: 440 tests, 440 passed, 0 failed, 0 skipped; manifest policy OK (no INTERNET, allowBackup=false); APK gate passed (zip integrity, apksigner v2, one signer). Published to `debug-latest` as `vedit-studio-debug.apk`, 27 800 198 bytes, SHA-256 `1f6df560564eeb5ea4ccc281305e337329172709595a7f0c4ec8de125286188b`.
-- **CI fixes on the way:** run 48128441521 (commit 98c64a5) failed 3 `EditorTransformTest` tests: the Advanced panel's readout didn't refresh during a ruler drag or after Reset (the panel now collects the live look and the manifest itself; f3799d2), and the twist test's 1e-9 scale tolerance was tighter than a real two-finger turn (now 1e-3). Run 48152969737 failed 2 because the 48 dp value target hid the readout's test tag in merged semantics (tag moved to the target; 7979951). Run 48154229557 failed 1: the test expected over 30° from a 400 px Rotate drag, but the ruler is 1° per 5 dp (about 24°); threshold corrected (d3589d1).
+- **Local:** `assembleDebug testDebugUnitTest` BUILD SUCCESSFUL after the last fix (APK 27 980 410 bytes); `:core:model` + `:core:project`: 273 tests, 0 failed; `TextPiecesLayoutTest` 4/4, `EditorAnimationsTest` 6/6.
+- **CI, run 48187190979 (workflow_dispatch, commit 4fb9d91): both jobs success.** `assembleDebug testDebugUnitTest`: 471 tests, 471 passed, 0 failed, 0 skipped; manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded); APK gate passed (zip integrity, apksigner v2, one signer). Published to `debug-latest` as `vedit-studio-debug.apk`, 27 980 410 bytes, SHA-256 `b94f19ca56818630a28f628eabad4f918f409da3d1fca1f74a3a482a33c02e56`.
+- **CI fixes on the way:** run 48182828253 (commit 5b42c07): build and unit tests passed; the emulator job failed 1 of 27: `every148PresetDrawsThroughRenderFrameAndMoves` sampled one moment, and Line by Line and Basic Pop are legitimately at their normal look then (the line has faded in; the first word's pop has ended). The check now samples five moments and requires one to differ (4fb9d91).
 
 ## Instrumented tests
 
-Run 48155557774 (commit d3589d1): **success**.
-- `KeyframeParityTest.spinningMirroredOverlayExportsWhatRenderFrameDraws` (new; overlay mirrored, 0° → 720° with zoom 100% → 90%): export vs renderFrame PSNR 35.77 dB (frame 10, 144°), 44.28 (frame 25, 360°), 36.30 (frame 33, 475.2°, between keyframes past one turn), 42.04 (frame 50, 720°). Frames 10 and 33 differ (13.99 dB), so it really spins.
-- The earlier parity tests passed again with the same values (`KeyframeParityTest` 36.80–39.95 dB, `ExporterTest` 45.03–47.06, `LookParityTest` 46.99–47.41, `TextParityTest` from 40.70).
-
-Run 48112306664 (workflow_dispatch, commit 971b866): **both jobs success**, the connected tasks BUILD SUCCESSFUL.
-- `KeyframeParityTest` (new): an overlay photo (3 keyframes, ease in-out, position, scale, scale X, rotation, opacity) and a text clip (fade 0 → 100%, growing, moving, turning, ease out); export vs renderFrame PSNR 37.74 dB (frame 15, between), 39.95 (frame 30, on a keyframe), 38.21 (35, between), 37.37 (40, on a keyframe), 36.80 (50, between). Frames 15 and 50 differ (11.08 dB), so the clips really move.
-- `ExporterTest`: preview vs export PSNR 45.03, 45.22, 47.06 dB; a deleted source fails with its reason.
-- `LookParityTest`: overlay PSNR 46.99–47.41 dB. `TextParityTest`: text PSNR from 40.70 dB.
+Run 48187190979 (commit 4fb9d91): **27 tests, 27 passed.**
+- `TextAnimationParityTest.twelveFamiliesExportWhatRenderFrameDraws` (fade, wipe, slide, zoom, flip, letters, words, donut, blur, shake, karaoke, combined In+Loop+Out; 3 times each): export vs renderFrame PSNR 44.95–45.33 dB, karaoke 42.51 / 39.75 / 38.30; lowest 38.30 dB over 36 frames (threshold 30).
+- `every148PresetDrawsThroughRenderFrameAndMoves`: all 148 draw; the most different of 5 moments vs the still text: In 21.29–30.93 dB, Out 22.55–27.71, Loop 22.20–28.79, Captions 22.90–31.98 (still text would be 99).
+- `theGpuTilesDraw`: None, Fade In, Donut and Simple Karaoke tiles have their text, and the animated ones change between frames.
+- Earlier parity tests unchanged: `ExporterTest` 45.03–47.06 dB, `KeyframeParityTest` 35.77–44.28, `LookParityTest` 46.99–47.41, `TextParityTest` from 40.70.
 
 ## Test notes
 
@@ -39,14 +37,17 @@ Run 48112306664 (workflow_dispatch, commit 971b866): **both jobs success**, the 
 - `NewProjectFlowTest` replaces the system pickers with a recording `ActivityResultRegistry` and the prober with file descriptions.
 - `EditorKeyframeTest` (diamond button add/remove, timeline diamond tap → jump, easing, drag, curve editor, copy/paste, delete) and `EditorDragDropTest` (gap → new layer with layer numbers, row with space, magnetic main track with sound following, cancel on the original spot, one undo step) drive the real timeline canvas with touch input; snapping is off in the drag-and-drop tests so drop times are exact.
 - Play isn't pressed in JVM tests (Robolectric runs Choreographer callbacks back to back).
+- `EditorAnimationsTest` swaps the tile renderer for a stand-in and the play-once player for a recorder (Robolectric's audio clock never advances); the GPU tiles and real playback are covered by the emulator test and the owner checklist.
 - `ExporterTest` uses the export engine directly (the same `Exporter` the service runs); the service, notification and SAF picker are covered by the owner checklist.
 
 ## What isn't verified
 
-Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide animations, the haptic ticks, auto-scroll speed, touching timeline diamonds with a finger, the curve editor's control points, and smooth keyframed playback on the device. Part B2 rows not yet confirmed by the owner (TXT-06, VID-02, VID-07, UI-05, EXP-04) stay TESTED.
+Part D on the GT 50 Pro: smoothness with 3 animated texts, tile animation and scrolling, the feel of the duration bar and speed slider, the look of every preset next to CapCut's, and export matching the preview on the device. Earlier: Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide animations, the haptic ticks, auto-scroll speed, touching timeline diamonds with a finger, the curve editor's control points, and smooth keyframed playback on the device. Part B2 rows not yet confirmed by the owner (TXT-06, VID-02, VID-07, UI-05, EXP-04) stay TESTED.
 
 ## Known gaps
 
+- **Captions timing** is estimated from each word's share of the letters; real word timing waits for speech recognition (Milestone 7), through `WordTimingSource`.
+- **Text animations** apply to text and subtitles only; video clips and stickers are out of scope for Part D.
 - **PRV-04:** playback speed isn't built.
 - **EXP-06:** 480p isn't offered; the owner's Part D list starts at 720p.
 - **EXP-08:** HEVC is not offered; export is H.264 only.
@@ -61,5 +62,5 @@ Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide an
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3c2) from `debug-latest` over 0.3.0-m3c and work through the Part C2 checklist in airplane mode.
-2. **Milestone 4 (audio)** after the owner's report.
+1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3d) from `debug-latest` over 0.3.0-m3c2 and work through the Part D checklist in airplane mode.
+2. **Milestone 3 Part E** (TXT-13, 88 effect-heavy presets) after the owner's report.

@@ -103,6 +103,8 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     private var loopFromUs = 0L
     var loop = false
     private var onPosition: (Long) -> Unit = {}
+    private var once = false
+    private var onRangeEnd: (() -> Unit)? = null
 
     init {
         appContext.registerComponentCallbacks(trim)
@@ -147,14 +149,22 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
      * Starts playing from [fromUs] (PRV-02). Stops at the out point or the end of the timeline, or with
      * [loop] (PRV-04) starts again from the in point or the start. [position] receives each frame's time.
      */
-    fun play(fromUs: Long, position: (Long) -> Unit) {
+    fun play(fromUs: Long, position: (Long) -> Unit) = play(fromUs, null, null, position)
+
+    /**
+     * Plays [fromUs]..[untilUs] once, ignoring loop and the in and out points (a text animation tapped in
+     * the panel, TXT-07); [onEnd] runs when it reached the end (not when paused before).
+     */
+    fun play(fromUs: Long, untilUs: Long?, onEnd: (() -> Unit)?, position: (Long) -> Unit) {
         val i = inputs ?: return
         val t = i.manifest.timeline
         val fm = FrameMath(i.manifest.settings.frameRate)
         loopFromUs = t.inUs ?: 0L
-        endUs = t.outUs?.takeIf { it > fromUs } ?: t.durationUs
+        endUs = untilUs?.coerceAtMost(t.durationUs) ?: t.outUs?.takeIf { it > fromUs } ?: t.durationUs
         if (endUs <= 0) return
-        val start = if (fromUs >= endUs - fm.timeOf(1)) loopFromUs else fromUs
+        val start = if (untilUs == null && fromUs >= endUs - fm.timeOf(1)) loopFromUs else fromUs
+        once = untilUs != null
+        onRangeEnd = onEnd
         onPosition = position
         startClock(i, start)
         _playing.value = true
@@ -178,7 +188,7 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
                 clock = SystemPlaybackClock(now, System.nanoTime())
             }
             if (now >= endUs) {
-                if (loop) {
+                if (loop && !once) {
                     audio.stop()
                     startClock(i, loopFromUs)
                     now = loopFromUs
@@ -186,7 +196,9 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
                     val last = fm.timeOf((fm.frameOf(endUs) - 1).coerceAtLeast(0))
                     onPosition(last)
                     renderer.show(i.render(), last, playing = false)
+                    val end = onRangeEnd
                     pause()
+                    end?.invoke()
                     return
                 }
             }
@@ -200,6 +212,8 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     fun pause() {
         if (!_playing.value) return
         _playing.value = false
+        once = false
+        onRangeEnd = null
         choreographer.removeFrameCallback(frame)
         audio.stop()
         clock = null

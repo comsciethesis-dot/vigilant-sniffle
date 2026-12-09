@@ -12,6 +12,7 @@ import com.vedit.core.model.ExportLocation
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
+import com.vedit.core.model.text.anim.TextAnimPresets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -65,6 +66,14 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { if (uri == null) it.remove(MIRROR) else it[MIRROR] = uri }
     }
 
+    /** Adds [presetId] to the bookmarked text animations, or removes it if it is there (TXT-07). */
+    suspend fun toggleAnimationBookmark(presetId: String) {
+        store.edit { p ->
+            val now = p[BOOKMARKS]?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+            p[BOOKMARKS] = (if (presetId in now) now - presetId else now + presetId).joinToString("\n")
+        }
+    }
+
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
         val aspect = runCatching { AspectRatio(p[ASPECT_W]!!, p[ASPECT_H]!!) }.getOrNull()
@@ -85,6 +94,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 quality = p[EXPORT_QUALITY]?.let { n -> ExportQuality.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.quality,
                 location = p[EXPORT_LOCATION]?.let { n -> ExportLocation.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.location,
             ),
+            // Ids of presets this version doesn't have are kept in the file but not listed.
+            animationBookmarks = p[BOOKMARKS]?.split('\n')?.filter { TextAnimPresets.byId(it) != null }.orEmpty(),
         )
     }
 
@@ -103,5 +114,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val THEME = stringPreferencesKey("theme")
         val MIRROR = stringPreferencesKey("backup_mirror_uri")
         val SORT = stringPreferencesKey("project_sort")
+        val BOOKMARKS = stringPreferencesKey("text_animation_bookmarks")
     }
 }

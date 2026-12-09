@@ -85,7 +85,7 @@ internal class LayerProgram(fragment: String, private val textureTarget: Int) {
             return shader
         }
 
-        private fun link(vertex: String, fragment: String): Int {
+        fun link(vertex: String, fragment: String): Int {
             val vs = compile(GLES30.GL_VERTEX_SHADER, vertex)
             val fs = compile(GLES30.GL_FRAGMENT_SHADER, fragment)
             val program = GLES30.glCreateProgram()

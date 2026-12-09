@@ -53,6 +53,7 @@ internal class CanvasBuffers {
     private var b: RenderTexture? = null
     private var blurA: RenderTexture? = null
     private var blurB: RenderTexture? = null
+    private var layerBuffer: RenderTexture? = null
 
     /** The buffer the canvas currently is. */
     lateinit var current: RenderTexture
@@ -92,9 +93,22 @@ internal class CanvasBuffers {
 
     val blurBuffers: Pair<RenderTexture, RenderTexture> get() = blurA!! to blurB!!
 
+    /**
+     * A canvas-sized buffer to draw one layer in before it is composited (animated text, M3 Part D), so
+     * its own pieces overlap correctly and the layer's opacity and blend mode apply to it as a whole.
+     */
+    val layer: RenderTexture
+        get() {
+            val c = current
+            val l = layerBuffer
+            if (l != null && l.width == c.width && l.height == c.height) return l
+            l?.release()
+            return RenderTexture(c.width, c.height).also { layerBuffer = it }
+        }
+
     fun release() {
-        listOfNotNull(a, b, blurA, blurB).forEach { it.release() }
-        a = null; b = null; blurA = null; blurB = null
+        listOfNotNull(a, b, blurA, blurB, layerBuffer).forEach { it.release() }
+        a = null; b = null; blurA = null; blurB = null; layerBuffer = null
     }
 
     companion object {

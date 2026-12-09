@@ -17,7 +17,27 @@ object Migrations {
         Migration(3, ::v3ToV4),
         Migration(4, ::v4ToV5),
         Migration(5, ::v5ToV6),
+        Migration(6, ::v6ToV7),
     )
+
+    /**
+     * M3 Part D: v6 → v7 adds text animations (TXT-07). Every clip and every track gets `animation: null`
+     * (none), which is what v6 drew. A v6 file that already has the field is refused.
+     */
+    fun v6ToV7(v6: JsonObject): JsonObject {
+        val timeline = v6["timeline"] as? JsonObject ?: error("a format 6 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            require("animation" !in t) { "a format 6 track already has animations" }
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("animation" !in c) { "a format 6 clip already has animations" }
+                JsonObject(c + ("animation" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)) + ("animation" to JsonNull))
+        }
+        return JsonObject(v6 + ("schemaVersion" to JsonPrimitive(7)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M3 Part C: v5 → v6 adds keyframes (KF-01) and the scale X/Y stretch (KF-03). Every clip gets an empty

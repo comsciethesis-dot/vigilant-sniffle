@@ -101,8 +101,11 @@ object ClipEdits {
             val leftFrames = fm.frameOf(at) - fm.startFrame(c)
             // Each half keeps the keyframes in its range plus one at the cut, so the motion carries on (KF-06).
             val (leftKeys, rightKeys) = Keyframes.cut(c.keyframes, at - c.startUs)
-            val left = c.copy(endUs = at, keyframes = leftKeys)
+            // A split text keeps its In on the first half and its Out on the second (TXT-07).
+            val (leftAnim, rightAnim) = TextAnimEdits.splitHalves(c.animation)
+            val left = c.copy(endUs = at, keyframes = leftKeys, animation = leftAnim)
             val right = fm.canonicalKeyframes(c.copy(
+                animation = rightAnim,
                 id = gen.clip(),
                 startUs = at,
                 sourceInUs = fm.advanceSource(c, leftFrames),

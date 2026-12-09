@@ -1,5 +1,6 @@
 package com.vedit.core.project
 
+import com.vedit.core.model.text.anim.TextAnimation
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -62,7 +63,20 @@ class ManifestCodec(
             throw ManifestException.Corrupt(e.message ?: "invalid values", e)
         }
         if (manifest.id.isBlank()) throw ManifestException.Corrupt("the project id is empty")
-        return manifest
+        return withKnownAnimations(manifest)
+    }
+
+    /** Text animations whose preset this version doesn't know become None, with a log entry (TXT-07). */
+    private fun withKnownAnimations(m: ProjectManifest): ProjectManifest {
+        val t = m.timeline
+        if (t.tracks.none { tr -> tr.animation != null || tr.clips.any { it.animation != null } }) return m
+        val tracks = t.tracks.map { tr ->
+            tr.copy(
+                animation = TextAnimation.normalized(tr.animation?.sanitized()),
+                clips = tr.clips.map { c -> c.animation?.let { a -> c.copy(animation = TextAnimation.normalized(a.sanitized())) } ?: c },
+            )
+        }
+        return m.copy(timeline = t.copy(tracks = tracks))
     }
 
     private fun migrate(root: JsonObject, fromVersion: Int): JsonObject {
@@ -86,7 +100,7 @@ class ManifestCodec(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION: Int = 6
+        const val CURRENT_SCHEMA_VERSION: Int = 7
 
         val json: Json = Json {
             prettyPrint = true
