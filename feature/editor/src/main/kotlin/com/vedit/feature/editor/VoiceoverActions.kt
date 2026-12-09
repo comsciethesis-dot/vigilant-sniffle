@@ -73,6 +73,8 @@ class VoiceoverActions internal constructor(private val vm: EditorViewModel) {
     var micFactory: () -> MicInput = { AndroidMic(vm.context) }
     /** Starts and ends the microphone foreground service; replaced in tests. */
     var service: Pair<() -> Unit, () -> Unit> = { VoiceoverJobs.start(vm.context) } to { VoiceoverJobs.end(vm.context) }
+    /** Plays the video while recording; replaced in JVM tests, where real playback never lets the UI go idle. */
+    var playVideo: () -> Unit = { vm.play() }
 
     /** The Record panel is open in place of the toolbar. */
     val panelOpen = MutableStateFlow(false)
@@ -129,7 +131,7 @@ class VoiceoverActions internal constructor(private val vm: EditorViewModel) {
         service.first()
         VoiceoverJobs.onStopRequested = { vm.launch { stop() } }
         vm.playback.monitor = hearVideo.value
-        vm.play()
+        playVideo()
         ticker = vm.launchJob {
             while (recorder === r) {
                 val frames = r.frames

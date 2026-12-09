@@ -63,6 +63,7 @@ class EditorRecordTest {
     private var asked = 0
     private var serviceStarts = 0
     private var serviceEnds = 0
+    private var plays = 0
 
     /** A microphone giving a quiet tone, without timestamps. */
     private class TestMic : MicInput {
@@ -96,6 +97,8 @@ class EditorRecordTest {
         vm = graph.viewModel(graph.sampleProject())
         vm.voiceover.micFactory = { TestMic() }
         vm.voiceover.service = { serviceStarts++; Unit } to { serviceEnds++; Unit }
+        // Real playback keeps Robolectric's frame clock busy forever; the test checks the video is asked to play.
+        vm.voiceover.playVideo = { plays++ }
         compose.setContent { CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) { VeditTheme { EditorScreen({}, {}, {}, vm) } } }
         waitFor { vm.load.value is EditorLoad.Ready && vm.missing.value.isNotEmpty() }
         session = (vm.load.value as EditorLoad.Ready).session
@@ -131,6 +134,7 @@ class EditorRecordTest {
         assertEquals("asked once, with the reason shown", 1, asked)
         assertTrue(vm.voiceover.recording)
         assertEquals(1, serviceStarts)
+        assertEquals("the video is played", 1, plays)
         assertFalse("the video plays muted", vm.playback.monitor)
         // It grows on the timeline while recording.
         waitFor { (vm.voiceover.live.value?.frames ?: 0) > 48_000 }
