@@ -3,6 +3,7 @@ package com.vedit.core.model.timeline
 import com.vedit.core.model.audio.AudioEffects
 import com.vedit.core.model.audio.AudioGain
 import com.vedit.core.model.audio.ChannelMode
+import com.vedit.core.model.effect.VideoEffect
 import com.vedit.core.model.keyframe.KeyValues
 import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.keyframe.Keyframes
@@ -17,12 +18,17 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class TrackKind {
-    VIDEO, AUDIO, TEXT, SUBTITLE;
+    VIDEO, AUDIO, TEXT, SUBTITLE,
+    /** Effects tracks (FX-01, FX-02, schema v10) hold effect clips; they sit among the layers and change what is below. */
+    EFFECT;
 
     /** Text and subtitle tracks: drawn over every video track. */
     val isText: Boolean get() = this == TEXT || this == SUBTITLE
 
-    /** Tracks with a picture: video, text and subtitles (they can be hidden; their clips can be selected on the preview). */
+    /**
+     * Layers: video, text, subtitle and effects tracks. They stack in any order above the audio tracks and can be
+     * hidden (a hidden effects track changes nothing).
+     */
     val isVisual: Boolean get() = this != AUDIO
 }
 
@@ -33,6 +39,8 @@ enum class ClipKind(val trackKind: TrackKind) {
     AUDIO(TrackKind.AUDIO),
     TEXT(TrackKind.TEXT),
     SUBTITLE(TrackKind.SUBTITLE),
+    /** A video effect over a span of time (FX-01): no media, a [Clip.videoEffect]. Schema v10. */
+    EFFECT(TrackKind.EFFECT),
 }
 
 /**
@@ -89,6 +97,8 @@ data class Clip(
     val channels: ChannelMode = ChannelMode.STEREO,
     /** An audio clip's effects (AUD-08..AUD-13, voice effects); [AudioEffects.NONE] for none. Schema v9. */
     val effects: AudioEffects = AudioEffects.NONE,
+    /** An effect clip's video effect (FX-01); null for every other clip. Its settings are animated by [keyframes] (KF-05). Schema v10. */
+    val videoEffect: VideoEffect? = null,
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -129,7 +139,10 @@ data class Clip(
 
     /** The animated values at [timeUs]: the look's ([visualAt] without the rest of the look) and the volume. */
     fun valuesAt(timeUs: Long): KeyValues =
-        if (keyframes.isEmpty()) KeyValues.of(visual, volume) else Keyframes.valuesAt(keyframes, timeUs - startUs)!!
+        if (keyframes.isEmpty()) KeyValues.of(visual, volume, videoEffect?.values.orEmpty()) else Keyframes.valuesAt(keyframes, timeUs - startUs)!!
+
+    /** An effect clip (FX-01). */
+    val isEffect: Boolean get() = kind == ClipKind.EFFECT
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs

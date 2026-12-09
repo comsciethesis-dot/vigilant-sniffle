@@ -78,7 +78,8 @@ object KeyframeEdits {
      * True for clips that can be animated: videos, photos and text clips (subtitle cues follow their track), and
      * audio clips, whose keyframes animate their volume (KF-04).
      */
-    fun animatable(clip: Clip): Boolean = clip.kind.trackKind == TrackKind.VIDEO || clip.kind == ClipKind.TEXT || clip.kind == ClipKind.AUDIO
+    fun animatable(clip: Clip): Boolean =
+        clip.kind.trackKind == TrackKind.VIDEO || clip.kind == ClipKind.TEXT || clip.kind == ClipKind.AUDIO || (clip.isEffect && clip.videoEffect?.def != null)
 
     /**
      * The volume the editor shows and edits at [atUs] (KF-04): the keyframe's own volume when the playhead is on
@@ -147,7 +148,10 @@ object KeyframeEdits {
         val rest = clip.keyframes - kf
         // Without keyframes the clip shows its plain look, so it keeps the values of the last one removed.
         return if (rest.isNotEmpty()) clip.copy(keyframes = rest)
-        else clip.copy(keyframes = rest, visual = kf.values.applyTo(clip.visual), volume = kf.values.volume)
+        else clip.copy(
+            keyframes = rest, visual = kf.values.applyTo(clip.visual), volume = kf.values.volume,
+            videoEffect = clip.videoEffect?.let { fx -> fx.copy(values = fx.def?.normalized(kf.values.params) ?: fx.values) },
+        )
     }
 
     /**
@@ -217,7 +221,7 @@ object KeyframeEdits {
 
     private inline fun withClip(t: Timeline, clipId: String, change: (Clip) -> Clip): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        if (!animatable(clip)) return rejected("Only video, photo, text and audio clips can be animated.")
+        if (!animatable(clip)) return rejected("Only video, photo, text, audio and effect clips can be animated.")
         t.lockedReason(t.trackIdsOf(listOf(clipId)))?.let { return rejected(it) }
         val updated = change(clip)
         return if (updated == clip) applied(t) else applied(ClipEdits.mapClips(t, setOf(clipId)) { updated })

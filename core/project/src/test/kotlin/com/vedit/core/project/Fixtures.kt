@@ -113,8 +113,9 @@ fun stripV8(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization
 }
 
 /** A v9 (or later) manifest's JSON without the v9 fields (clip effects, master sound), as format 8. */
-fun stripV9(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+fun stripV9(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val root = stripV10(newer)
     val tl = obj(root.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
         val t = obj(tr)
@@ -153,5 +154,25 @@ fun stripV6(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization
         kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
     }
     return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(5)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+/** A v10 (or later) manifest's JSON without the v10 fields (clip video effects, keyframed effect settings), as format 9. */
+fun stripV10(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(root.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c ->
+            val clip = obj(c) - "videoEffect"
+            val kfs = (clip["keyframes"] as? kotlinx.serialization.json.JsonArray)?.map { k ->
+                val kf = obj(k)
+                kotlinx.serialization.json.JsonObject(kf + ("values" to kotlinx.serialization.json.JsonObject(obj(kf.getValue("values")) - "params")))
+            }
+            kotlinx.serialization.json.JsonObject(if (kfs == null) clip else clip + ("keyframes" to kotlinx.serialization.json.JsonArray(kfs)))
+        }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(9)) +
         ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
 }

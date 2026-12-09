@@ -7,7 +7,7 @@ object TimelineValidator {
     fun problems(t: Timeline, fm: FrameMath): List<String> = buildList {
         // Visual tracks (video, text, subtitles) stack in any order (M3 Part B2); audio tracks come after them all.
         val firstAudio = t.tracks.indexOfFirst { it.kind == TrackKind.AUDIO }
-        if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind.isVisual }) add("a video, text or subtitle track is below an audio track")
+        if (firstAudio >= 0 && t.tracks.drop(firstAudio).any { it.kind.isVisual }) add("a video, text, subtitle or effects track is below an audio track")
         val trackIds = t.tracks.map { it.id }
         if (trackIds.size != trackIds.toSet().size) add("duplicate track ids")
         val clipIds = t.allClips().map { it.second.id }.toList()
@@ -36,7 +36,8 @@ object TimelineValidator {
                 if (c.sourceInUs < 0) add("${c.id} starts before its source")
                 if (c.keyframes.zipWithNext().any { (a, b) -> a.offsetUs >= b.offsetUs }) add("${c.id} has keyframes out of order or on one frame")
                 if (c.keyframes.any { !fm.isBoundary(c.startUs + it.offsetUs) }) add("${c.id} has a keyframe off the frame grid")
-                if (c.keyframes.isNotEmpty() && !(c.kind.trackKind == TrackKind.VIDEO || c.kind == ClipKind.TEXT)) add("${c.id} has keyframes but no picture to animate")
+                if (c.keyframes.isNotEmpty() && c.kind == ClipKind.SUBTITLE) add("${c.id} is a subtitle cue with keyframes")
+                if (c.isEffect != (c.videoEffect != null)) add("${c.id} is an effect clip without an effect, or the other way round")
                 val limit = fm.maxFramesFrom(c)
                 if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")
             }
