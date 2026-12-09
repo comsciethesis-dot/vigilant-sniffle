@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.CallSplit
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicVideo
@@ -23,7 +25,7 @@ internal fun AudioLevelTools(h: ToolbarHandlers) {
     h.onRecord?.let { Tool(Icons.Outlined.GraphicEq, "Record", onClick = it) }
 }
 
-/** Sound tools of a selected clip with sound (video or audio): Volume, Fade, Channels, and Extract audio on a video. */
+/** Sound tools of a selected clip with sound (video or audio): Volume, Fade, Channels, Voice effects, Audio effects, and Extract audio on a video. */
 @Composable
 internal fun AudioClipTools(vm: EditorViewModel, view: EditorView, timeline: Timeline) {
     // The selection and timeline are parameters, not read from the view model, so the tools follow a new selection.
@@ -32,6 +34,8 @@ internal fun AudioClipTools(vm: EditorViewModel, view: EditorView, timeline: Tim
     Tool(Icons.AutoMirrored.Outlined.VolumeUp, "Volume") { a.open(SoundPanel.VOLUME) }
     Tool(Icons.Outlined.Audiotrack, FADE_TOOL) { a.open(SoundPanel.FADE) }
     Tool(Icons.Outlined.SurroundSound, "Channels") { vm.visual.open(ClipLevel.CHANNELS) }
+    Tool(Icons.Outlined.RecordVoiceOver, VOICE_EFFECTS_TOOL) { a.open(SoundPanel.VOICE) }
+    Tool(Icons.Outlined.Equalizer, AUDIO_EFFECTS_TOOL) { a.open(SoundPanel.EFFECTS) }
     if (AudioActions.extractable(timeline, view.selection) != null) Tool(Icons.Outlined.CallSplit, "Extract audio", onClick = a::extract)
 }
 
@@ -47,3 +51,5 @@ internal fun AudioClipLevelTools(vm: EditorViewModel, level: ClipLevel): Boolean
 private fun channelIcon(mode: ChannelMode): ImageVector = if (mode == ChannelMode.STEREO) Icons.Outlined.SurroundSound else Icons.Outlined.Speaker
 
 const val FADE_TOOL = "Fade"
+const val VOICE_EFFECTS_TOOL = "Voice effects"
+const val AUDIO_EFFECTS_TOOL = "Audio effects"

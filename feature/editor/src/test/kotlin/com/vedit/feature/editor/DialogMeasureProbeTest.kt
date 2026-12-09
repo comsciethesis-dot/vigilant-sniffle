@@ -6,6 +6,9 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +52,18 @@ class DialogMeasureProbeTest {
     private var history = ArrayList<String>()
     private var layouts = 0
     private var draws = 0
+    private var writesSinceLayout = 0
+    private val writeStacks = LinkedHashMap<String, Int>()
+
+    private fun rootFields(root: Any?): String = if (root == null) "null" else buildString {
+        var c: Class<*>? = root.javaClass
+        while (c != null && c != Any::class.java) {
+            for (f in c.declaredFields) {
+                if (f.name in ROOT_FIELDS) runCatching { f.isAccessible = true; append(f.name).append('=').append(f.get(root)).append(' ') }
+            }
+            c = c.superclass
+        }
+    }
 
     @Composable
     private fun Watch() {
@@ -63,7 +78,9 @@ class DialogMeasureProbeTest {
                 val now = "decor=${decor.width}x${decor.height} content=${view.width}x${view.height} " +
                     "attrs=[${a?.width}x${a?.height} flags=${a?.flags?.let { Integer.toHexString(it) }} soft=${a?.softInputMode} " +
                     "grav=${a?.gravity} x=${a?.x} y=${a?.y}] insets=${decor.rootWindowInsets?.let { "${it.systemWindowInsetTop},${it.systemWindowInsetBottom},ime=${it.isVisible(android.view.WindowInsets.Type.ime())}" }} " +
-                    "req=${decor.isLayoutRequested}"
+                    "req=${decor.isLayoutRequested} mws=${Integer.toHexString(decor.measuredWidthAndState)} mhs=${Integer.toHexString(decor.measuredHeightAndState)} " +
+                    "root=${rootFields(decor.parent)} writes=$writesSinceLayout"
+                writesSinceLayout = 0
                 if (history.size < 12 || now != last) history += "L$layouts t=${SystemClock.uptimeMillis()} $now"
                 last = now
                 if (layouts >= LIMIT) throw Runaway("$layouts layout passes")
@@ -87,7 +104,7 @@ class DialogMeasureProbeTest {
             VeditTheme {
                 val v = variant
                 if (v >= 0) {
-                    val props = if (v == 3) DialogProperties(usePlatformDefaultWidth = false) else DialogProperties()
+                    val props = if (v == 99) DialogProperties(usePlatformDefaultWidth = false) else DialogProperties()
                     AlertDialog(
                         onDismissRequest = { variant = -1 },
                         properties = props,
@@ -96,11 +113,12 @@ class DialogMeasureProbeTest {
                             Watch()
                             var value by remember { mutableStateOf("100") }
                             when (v) {
-                                0 -> Text("Percent, 0 to 1000")
+                                0 -> BasicTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 1 -> OutlinedTextField(value, { value = it }, label = { Text("Percent, 0 to 1000") }, singleLine = true, supportingText = {}, modifier = Modifier.fillMaxWidth())
-                                2, 3 -> OutlinedTextField(value, { value = it }, label = { Text("Percent: 0 is silent, 100 as recorded, up to 1000") }, singleLine = true, supportingText = {}, modifier = Modifier.fillMaxWidth())
-                                4 -> BasicTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                5 -> OutlinedTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                2 -> BasicTextField(value, { value = it }, singleLine = true, modifier = Modifier.width(120.dp))
+                                3 -> OutlinedTextField(value, { value = it }, label = { Text("Percent: 0 is silent, 100 as recorded, up to 1000") }, singleLine = true, supportingText = {}, modifier = Modifier.fillMaxWidth())
+                                4 -> BasicTextField(value, { value = it }, singleLine = false, modifier = Modifier.fillMaxWidth())
+                                5 -> Text("Percent, 0 to 1000")
                             }
                         },
                         confirmButton = { Button(onClick = { variant = -1 }) { Text("Set") } },
@@ -110,9 +128,18 @@ class DialogMeasureProbeTest {
             }
         }
         compose.waitForIdle()
-        val names = listOf("text only", "field short label", "field long label", "field long label, full width", "basic text field", "field no label")
+        val observer = Snapshot.registerGlobalWriteObserver { obj ->
+            writesSinceLayout++
+            if (layouts >= 5) {
+                val key = obj.javaClass.simpleName + " " + Throwable().stackTrace.drop(1)
+                    .filterNot { it.className.startsWith("androidx.compose.runtime.snapshots") }
+                    .take(14).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+                writeStacks[key] = (writeStacks[key] ?: 0) + 1
+            }
+        }
+        val names = listOf("basic field first", "field short label", "basic field 120dp", "field long label", "basic field multiline", "text only")
         for (v in names.indices) {
-            history = ArrayList(); layouts = 0; draws = 0
+            history = ArrayList(); layouts = 0; draws = 0; writeStacks.clear(); writesSinceLayout = 0
             System.gc(); System.runFinalization()
             val before = rssMb()
             val outcome = try {
@@ -126,13 +153,18 @@ class DialogMeasureProbeTest {
             }
             val after = rssMb()
             report.append("\n== ${names[v]}: $outcome, $layouts layouts, $draws draws, RSS $before → $after MB\n")
-            history.take(30).forEach { report.append("   ").append(it).append('\n') }
+            history.take(8).forEach { report.append("   ").append(it).append('\n') }
+            writeStacks.entries.take(6).forEach { (k, n) -> report.append("   WRITE x$n $k\n") }
             runCatching { variant = -1; compose.waitForIdle() }
         }
+        observer.dispose()
         fail("DIALOG PROBE$report")
     }
 
     private companion object {
         const val LIMIT = 25
+        val ROOT_FIELDS = setOf("mWidth", "mHeight", "mForceNextWindowRelayout", "mWindowAttributesChanged", "mLayoutRequested",
+            "mFullRedrawNeeded", "mWinFrame", "mPendingBackDropFrame", "mRelayoutRequested", "mFirst", "mSyncSeqId", "mLastSyncSeqId",
+            "mWindowAttributesChangesFlag", "mViewVisibility", "mAppVisible", "mStopped", "mPendingTransaction", "mSurfaceSize")
     }
 }

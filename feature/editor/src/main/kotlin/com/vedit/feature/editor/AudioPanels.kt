@@ -142,7 +142,7 @@ internal fun FadePanel(vm: EditorViewModel) {
 
 /** Reset on the left, the title, and the check mark that closes the panel, keeping the changes. */
 @Composable
-private fun PanelFooter(title: String, doneLabel: String, onReset: () -> Unit, onDone: () -> Unit) {
+internal fun PanelFooter(title: String, doneLabel: String, onReset: () -> Unit, onDone: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onReset, modifier = Modifier.width(104.dp).height(48.dp)) {
             Icon(Icons.Outlined.RestartAlt, contentDescription = null, Modifier.size(20.dp))

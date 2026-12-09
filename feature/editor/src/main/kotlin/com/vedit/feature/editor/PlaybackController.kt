@@ -49,7 +49,7 @@ data class PlaybackInputs(
     val soundUnavailable: Set<String> = missing.keys + checks.filterValues { it.soundProblem != null }.keys
 
     fun render() = RenderSnapshot(manifest.timeline, RenderProject(media, manifest.settings.resolution, pictureUnavailable))
-    fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable)
+    fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable, manifest.master.gainDb)
 
     companion object {
         /** The picture reason for an offline file; the preview shows [OfflineNotice] for these instead. */

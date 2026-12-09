@@ -23,14 +23,7 @@ class TimelineMixer(
     resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::SincResampler,
     measure: Boolean = false,
 ) : AutoCloseable {
-    private val engine = MixEngine(
-        ClipSourceOpener { item, sourceUs, speedPercent, keepPitch ->
-            AudioClipReader(resolver, Uri.parse(item.uri), sourceUs) { rate, channels ->
-                SpeedStage.wrap(resamplerFor(rate, channels), speedPercent, keepPitch)
-            }
-        },
-        measure,
-    )
+    private val engine = MixEngine(opener(resolver, resamplerFor), measure)
 
     /**
      * Writes the mix of [snapshot] for the block of `frames` stereo frames starting at 48 kHz frame [firstSample]
@@ -42,4 +35,16 @@ class TimelineMixer(
         engine.mix(snapshot.timeline, snapshot.media, snapshot.unavailable, snapshot.masterGainDb, firstSample, frames, mix, skip)
 
     override fun close() = engine.close()
+
+    companion object {
+        /** Clip sound decoded from the project's media: MediaCodec, the resampler and the speed stage. */
+        fun opener(
+            resolver: ContentResolver,
+            resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::SincResampler,
+        ): ClipSourceOpener = ClipSourceOpener { item, sourceUs, speedPercent, keepPitch ->
+            AudioClipReader(resolver, Uri.parse(item.uri), sourceUs) { rate, channels ->
+                SpeedStage.wrap(resamplerFor(rate, channels), speedPercent, keepPitch)
+            }
+        }
+    }
 }
