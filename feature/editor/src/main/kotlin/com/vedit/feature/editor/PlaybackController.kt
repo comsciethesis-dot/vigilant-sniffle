@@ -98,7 +98,7 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     suspend fun awaitInputs(): PlaybackInputs = inputsState.filterNotNull().first()
     /** The decoder budget measured for this device (DEV-01). */
     val decodeBudget: DecodeBudget get() = budget
-    private var clock: PlaybackClock? = null
+    @Volatile private var clock: PlaybackClock? = null
     private var endUs = 0L
     private var loopFromUs = 0L
     var loop = false
@@ -208,6 +208,14 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
             choreographer.postFrameCallback(this)
         }
     }
+
+    /** The timeline time heard at system time [nanos] while playing (AUD-07); null when not playing or not known yet. */
+    fun timelineAt(nanos: Long): Long? = clock?.timelineAt(nanos)
+
+    /** Whether the timeline's sound is heard while playing; off while recording without earphones (AUD-07). */
+    var monitor: Boolean
+        get() = audio.monitor
+        set(value) { audio.monitor = value }
 
     fun pause() {
         if (!_playing.value) return

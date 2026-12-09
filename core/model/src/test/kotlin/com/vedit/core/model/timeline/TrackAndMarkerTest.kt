@@ -38,7 +38,10 @@ class TrackEditsTest {
         t = TrackEdits.setMuted(t, a, true).ok()
         assertTrue(t.named("Video 1").locked && t.named("Video 1").hidden && t.named("Audio 1").muted)
         assertTrue(TrackEdits.setHidden(t, a, true).refusal().contains("Only video, text and subtitle tracks"))
-        assertTrue(TrackEdits.setMuted(t, v, true).refusal().contains("Only audio tracks"))
+        // M4: a video track's mute silences its clips' sound (the main track's speaker); text has no sound.
+        assertTrue(TrackEdits.setMuted(t, v, true).ok().named("Video 1").muted)
+        val text = TrackEdits.add(t, TrackKind.TEXT).ok()
+        assertTrue(TrackEdits.setMuted(text, text.tracks.first().id, true).refusal().contains("no sound"))
         assertTrue(TrackEdits.delete(t, v).refusal().contains("locked"))
         // Renaming and unlocking a locked track is allowed.
         t = TrackEdits.rename(t, v, "Main").ok()

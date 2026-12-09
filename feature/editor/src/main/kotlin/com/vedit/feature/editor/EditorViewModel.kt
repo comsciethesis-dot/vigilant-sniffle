@@ -102,6 +102,10 @@ class EditorViewModel @Inject constructor(
     /** Text clips and subtitles (TXT-01..TXT-11). */
     internal val text = TextActions(this)
     internal val keyframes = KeyframeActions(this)
+    /** Volume, fades, channels, extract, solo and the main track's sound (M4 Part A). */
+    internal val audio = AudioActions(this)
+    /** Voiceover recording (AUD-07). */
+    internal val voiceover = VoiceoverActions(this)
     /** Text animations (TXT-07). */
     internal val animations = AnimationActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
@@ -229,6 +233,8 @@ class EditorViewModel @Inject constructor(
                 }
                 is OpenResult.Failed -> EditorLoad.Failed(r.message)
             }
+            // A voiceover cut off by a crash or force-stop is repaired and kept in the project's media (AUD-07).
+            if (_load.value is EditorLoad.Ready) voiceover.recoverLeftovers()
         }
     }
 
@@ -385,11 +391,17 @@ class EditorViewModel @Inject constructor(
 
     /** Runs [block] in this editor's scope (for the tool controllers). */
     internal fun launch(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) { viewModelScope.launch(block = block) }
+    internal fun launchJob(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit): kotlinx.coroutines.Job = viewModelScope.launch(block = block)
+
+    /** The open project's recordings folder (AUD-07). */
+    internal fun recordingsDir(): File? = session?.let { repository.recordingsDir(it.id) }
 
     /** The project's thumbnail of a media item (photos use it on the timeline). */
     fun thumbnailFile(mediaId: String): File? = session?.let { repository.thumbnailFile(it.id, mediaId) }
 
     override fun onCleared() {
+        // A voiceover still recording is kept: stopped and placed before the project closes (AUD-07).
+        runCatching { voiceover.finishNow() }.onFailure { VLog.e(TAG, "Keeping the voiceover failed", it) }
         val id = savedState.get<String>(ARG_PROJECT_ID)
         // Leaving the editor saves and closes its project, even though this ViewModel is gone.
         playback.shutdown()

@@ -107,7 +107,8 @@ class AudioMixTest {
         six.push(floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f), 1)
         val o2 = FloatArray(2)
         assertEquals(1, six.pull(o2, 0, 1))
-        assertTrue(o2[0] > 0.5f && o2[1] == 0f)
+        // M4: the standard downmix keeps a front-left signal at its level.
+        assertTrue(o2[0] == 1f && o2[1] == 0f)
     }
 
     @Test fun fortyFourPointOneKhzBecomesFortyEightWithTheSamePitchAndLength() {

@@ -1,66 +1,71 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-08, Milestone 3 Part D (text animations, basic set). Part E (TXT-13) not started._
+_Last updated: 2026-12-09, Milestone 4 Part A (audio mixing and voiceover). Part B not started._
 
 ## Where milestone work stopped
 
-**Milestone 3 Part D is complete and passes CI (run 48187190979, commit 4fb9d91), both jobs.** Awaiting the owner's check on the GT 50 Pro. Part E (88 effect-heavy presets, TXT-13) is not started.
+**Milestone 4 Part A is complete and passes CI (run 48257299027, commit 5e33746), both jobs.** Awaiting the owner's check on the GT 50 Pro. Part B (equalizer, compressor and limiter, loudness, ducking, reverb and echo, pitch and voice effects) is not started, as the owner asked.
 
-- **TXT-07** moved to Milestone 3 MUST and widened to 148 presets: 65 In, 43 Out, 30 Loop, 10 Captions, in the owner's names and order. **TXT-13** added for Part E (NOT STARTED).
-- **Panel:** text sheet tab **Animations** between Styles and Presets, also reachable from the toolbar (**Animation** on a text clip, **Track animation** on a subtitle track). Search (all tabs), bookmarks (app settings, long-press a tile or the bookmark filter), tabs In / Out / Loop / Captions, 4 moving GPU tiles per row with None first, white outline on the chosen one; tapping applies and plays that part once. Duration bar (teal In from the left, red Out from the right, value while dragging), Loop speed slider (Slow 0.5× to Fast 2×), highlight colour for Highlight Box, Simple Karaoke and Word Highlight.
-- **Model:** `TextAnimation` on clips and subtitle tracks, manifest schema v7 (`Migrations.v6ToV7`, fixture). Unknown preset id → None with a log entry. Presets, `TextAnimator`, `EstimatedWordTiming` (replaceable `WordTimingSource`), `TextAnimEdits` (split, duplicate, In+Out ≤ clip), all in `:core:model` `text.anim`. Animations sit on top of keyframes and never write into them.
-- **Engine:** drawn piece by piece (ICU grapheme clusters) inside `Compositor.renderFrame` through `AnimatedTextDrawer` and the shared `EffectProgram` / `Transform3D`; back atlas (outline, shadow, glow) and front atlas (fill, underline) cut from the real layout. Box behaviour in letter/word/line presets: drawn once behind the whole text (DECISIONS.md).
-- **Docs:** docs/TEXT_ANIMATIONS.md (one line per preset, generated and checked by `TextAnimationsDocTest`), docs/EDITOR.md "Text animations", six DECISIONS.md entries.
-- **Version:** versionCode 12, `0.3.0-m3d`, same key.
+- **Postponed by the owner:** TXT-13 (M3 Part E, 88 effect-heavy text animations) waits until after Milestone 4 (2026-12-09).
+- **Owner test 2026-12-09 (0.3.0-m3d, Part D checklist):** TXT-07, PRJ-12 and KF-01 set VERIFIED.
+- **Model (`:core:model`):** clip `volume` (0–10 = 0–1000%), `fadeInUs` / `fadeOutUs`, `channels`, volume keyframes (`KeyValues.volume`), `Track.solo`; `AudioGain` (dB, p² fade curve, dB keyframe interpolation with a −60 dB floor), `AudioEdits` (volume, fades, channels, extract, solo, diamond), `RecordingEdits` (voiceover placement). Manifest schema v8 (`Migrations.v7ToV8`, fixture, `ManifestV8Test`).
+- **Engine (`:engine:audio`):** one mixer for preview and export (`TimelineMixer` + `ClipSound` + `AudioMixPlan`); windowed-sinc resampler in both; ITU downmix; hard clip above full scale; underruns logged. Voiceover: `AndroidMic` (AudioRecord, timestamps), `WavWriter` (synced about once a second, repairable), `VoiceoverRecorder`, `VoiceoverService` (foreground type microphone).
+- **Project (`:core:project`):** recordings in `projects/<id>/recordings/`, written into `.vedit` files and relocated on open, duplicate and import (owner decision 2026-12-09, DECISIONS.md).
+- **Editor:** main toolbar **Audio** (Add audio, Extract, Record); clip tools **Volume**, **Fade**, **Channels**, **Extract audio**; Volume and Fade panels; diamond keys volume while Volume is open; volume line, fade ramps and volume-scaled waveforms on the timeline; Solo in the audio track menu; main-track speaker button; Record panel with live take.
+- **Docs:** docs/EDITOR.md "Audio", nine DECISIONS.md entries dated 2026-12-09.
+- **Version:** versionCode 13, `0.4.0-m4a`, same key.
 
 ## What builds
 
-- **Local:** `assembleDebug testDebugUnitTest` BUILD SUCCESSFUL after the last fix (APK 27 980 410 bytes); `:core:model` + `:core:project`: 273 tests, 0 failed; `TextPiecesLayoutTest` 4/4, `EditorAnimationsTest` 6/6.
-- **CI, run 48187190979 (workflow_dispatch, commit 4fb9d91): both jobs success.** `assembleDebug testDebugUnitTest`: 471 tests, 471 passed, 0 failed, 0 skipped; manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded); APK gate passed (zip integrity, apksigner v2, one signer). Published to `debug-latest` as `vedit-studio-debug.apk`, 27 980 410 bytes, SHA-256 `b94f19ca56818630a28f628eabad4f918f409da3d1fca1f74a3a482a33c02e56`.
-- **CI fixes on the way:** run 48182828253 (commit 5b42c07): build and unit tests passed; the emulator job failed 1 of 27: `every148PresetDrawsThroughRenderFrameAndMoves` sampled one moment, and Line by Line and Basic Pop are legitimately at their normal look then (the line has faded in; the first word's pop has ended). The check now samples five moments and requires one to differ (4fb9d91).
+- **Local:** `assembleDebug` BUILD SUCCESSFUL; merged manifest: RECORD_AUDIO and FOREGROUND_SERVICE_MICROPHONE added, no INTERNET, manifest policy OK. `:core:model` 240 tests and `:core:project` 63 tests, 0 failed; `:engine:audio` `VoiceoverRecorderTest` 7/7. `:engine:export:compileDebugAndroidTestKotlin` succeeded.
+- **Not run locally:** the Robolectric editor tests; Maven Central answered 429 for a Robolectric runtime jar in this environment all session. They ran in CI (above).
+- **CI, run 48257299027 (workflow_dispatch, commit 5e33746): both jobs success.** `assembleDebug testDebugUnitTest`: 528 tests, 528 passed, 0 failed, 0 skipped (`EditorAudioTest` 8, `EditorRecordTest` 3, `EditorLayoutTest` 4 among them); manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded); APK gate passed (apksigner v2, versionCode 13, `0.4.0-m4a`). Published to `debug-latest` (`vedit-studio-debug.apk`, 28 078 822 bytes).
+- **Fixed on the way (CI runs 48234885871 → 48256056349):**
+  - `EditorAudioTest` read toolbar labels from the merged semantics tree (always empty); now the unmerged tree.
+  - **Real bug:** the clip sound tools read the selection from the view model's StateFlow, which Compose doesn't observe, so after selecting a video's sound the toolbar still showed the video's Extract audio. They now take the view and timeline as parameters.
+  - **Likely bug:** in three runs the editor test JVM's memory climbed until the CI runner was killed, each time in the test that first opens the Volume typing dialog, with the main thread measuring that dialog's label (the only label long enough to wrap: "Percent: 0 is silent, …"). It is now "Percent, 0 to 1000", and the next run passed with no runaway. That points at the label but doesn't prove it; typing a volume on the phone is on the checklist.
+  - `EditorRecordTest`: recording played the video, and with real playback (and the live take updating every tick) Robolectric never went idle; the test counts the play request and holds the Compose clock while recording.
+  - `EditorLayoutTest` now expects the sound tools on a video clip.
+  - CI memory: the runner has 7.9 GB; Kotlin daemon capped at 2 GB, `--max-workers=2`, a fresh editor test JVM every 4 classes, and a watchdog that dumps the test threads when memory runs low and stops only a test JVM below 500 MB (DECISIONS.md).
 
 ## Instrumented tests
 
-Run 48187190979 (commit 4fb9d91): **27 tests, 27 passed.**
-- `TextAnimationParityTest.twelveFamiliesExportWhatRenderFrameDraws` (fade, wipe, slide, zoom, flip, letters, words, donut, blur, shake, karaoke, combined In+Loop+Out; 3 times each): export vs renderFrame PSNR 44.95–45.33 dB, karaoke 42.51 / 39.75 / 38.30; lowest 38.30 dB over 36 frames (threshold 30).
-- `every148PresetDrawsThroughRenderFrameAndMoves`: all 148 draw; the most different of 5 moments vs the still text: In 21.29–30.93 dB, Out 22.55–27.71, Loop 22.20–28.79, Captions 22.90–31.98 (still text would be 99).
-- `theGpuTilesDraw`: None, Fade In, Donut and Simple Karaoke tiles have their text, and the animated ones change between frames.
-- Earlier parity tests unchanged: `ExporterTest` 45.03–47.06 dB, `KeyframeParityTest` 35.77–44.28, `LookParityTest` 46.99–47.41, `TextParityTest` from 40.70.
+Run 48257299027 (commit 5e33746): **28 tests, 28 passed.**
+- `AudioMixExportTest.volumeFadesKeyframesMuteSoloAndExtractAreHeardAsSetInTheExport` (1 kHz tone at 44.1 kHz through the resampler, exported by `Exporter`, AAC decoded back), relative to the tone at 100%:
+  - 1.0 s, 50%: −6.07 dB (expected −6.02);
+  - 2.5 s, fade-in midpoint: −12.04 dB (−12.04);
+  - 3.5 s, after the fade: −0.01 dB (0);
+  - 4.5 s, 100%→0% keyframe ramp midpoint: −30.02 dB (−30.14);
+  - 7.0 s, extracted clip: −0.03 dB (0);
+  - 5.1–5.95 s, after the 0% keyframe, with a muted+soloed track and an un-soloed track playing the tone: peak 6.1e−5 (−84 dBFS, the AAC noise floor), RMS below −60 dB;
+  - the extracted sound starts at 6 010 000 µs for its picture at 6 000 000 µs (10 ms, under one frame at 30 fps).
+- Earlier parity and export tests unchanged and passing (`ExporterTest`, `LookParityTest`, `TextParityTest`, `KeyframeParityTest`, `TextAnimationParityTest`).
 
 ## Test notes
 
 - The editor UI tests run on Robolectric at `w403dp-h881dp-port-xxhdpi` (≈1208×2644 px).
-- Toolbar buttons are found inside the toolbar and scrolled into view. Going back to the main level from clip tools deselects, so the tests reselect a clip before dragging it.
-- `EditorTextTest` covers text, tap-to-select, the relink banner (the preview stays touchable under it), labels at every level, SRT and font import. `EditorLargeFontTest` checks labels at 130% font size (Android's non-linear font scaling).
-- `EditorTextSheetTest` (handle, tabs, every Styles sub-tab, presets, full-screen field), `EditorLayerGestureTest` (Layer moves and undo, header drag, pinch/twist/drag away from a small text clip, taps), `ToolbarAlignmentTest` (85%, 100%, 130%: icon centres level, labels whole, targets ≥ 48 dp).
-- Slider changes in tests use the SetProgress semantics action, which ends with the release callback, so each is one undo step as on the phone.
-- `NewProjectFlowTest` replaces the system pickers with a recording `ActivityResultRegistry` and the prober with file descriptions.
-- `EditorKeyframeTest` (diamond button add/remove, timeline diamond tap → jump, easing, drag, curve editor, copy/paste, delete) and `EditorDragDropTest` (gap → new layer with layer numbers, row with space, magnetic main track with sound following, cancel on the original spot, one undo step) drive the real timeline canvas with touch input; snapping is off in the drag-and-drop tests so drop times are exact.
-- Play isn't pressed in JVM tests (Robolectric runs Choreographer callbacks back to back).
-- `EditorAnimationsTest` swaps the tile renderer for a stand-in and the play-once player for a recorder (Robolectric's audio clock never advances); the GPU tiles and real playback are covered by the emulator test and the owner checklist.
-- `ExporterTest` uses the export engine directly (the same `Exporter` the service runs); the service, notification and SAF picker are covered by the owner checklist.
+- `EditorRecordTest` swaps the microphone for a test input, the foreground service for a stub and video playback for a counter, and grants or refuses the permission through a fake `ActivityResultRegistry`. Real recording, the notification and delay compensation on the phone are on the owner checklist.
+- `VoiceoverRecorderTest` uses a fake microphone with a 47 ms input delay and timestamps; the take lands within one frame of the picture.
+- `AudioMixExportTest` (emulator) checks levels within 1 dB at five times plus silence at a sixth (RMS below −60 dB, peak below 1e−3), and the extracted sound's start against its picture within one frame.
+- Earlier notes still apply: toolbar buttons are scrolled into view inside the toolbar; Play isn't pressed in JVM tests; slider changes use SetProgress (one undo step).
 
 ## What isn't verified
 
-Part D on the GT 50 Pro: smoothness with 3 animated texts, tile animation and scrolling, the feel of the duration bar and speed slider, the look of every preset next to CapCut's, and export matching the preview on the device. Earlier: Everything in Part C needs the GT 50 Pro: the feel of the lift, gap and slide animations, the haptic ticks, auto-scroll speed, touching timeline diamonds with a finger, the curve editor's control points, and smooth keyframed playback on the device. Part B2 rows not yet confirmed by the owner (TXT-06, VID-02, VID-07, UI-05, EXP-04) stay TESTED.
+All of Part A on the GT 50 Pro: the sound of volume, fades and keyframes, the downmix of a real 5.1 file, A/V sync on the speaker, wired earphones and Bluetooth, smoothness with 6 sounding tracks, voiceover alignment with the real microphone delay, the permission flow, the notification, and recordings surviving a `.vedit` export and import.
 
 ## Known gaps
 
-- **Captions timing** is estimated from each word's share of the letters; real word timing waits for speech recognition (Milestone 7), through `WordTimingSource`.
-- **Text animations** apply to text and subtitles only; video clips and stickers are out of scope for Part D.
-- **PRV-04:** playback speed isn't built.
-- **EXP-06:** 480p isn't offered; the owner's Part D list starts at 720p.
-- **EXP-08:** HEVC is not offered; export is H.264 only.
+- **Above 100%** the mix is clipped hard; Part B adds a limiter.
+- **Voiceover** is mono 16-bit WAV at 48 kHz. Without input timestamps from the phone the take is placed at the playhead uncompensated (logged).
+- **Solo** is for audio tracks; the main track's sound is muted with its speaker button instead.
+- **Captions timing** is estimated from each word's share of the letters; real word timing waits for speech recognition (Milestone 7).
+- **PRV-04:** playback speed isn't built. **EXP-06:** 480p isn't offered. **EXP-08:** export is H.264 only.
 - **Thermal:** export only pauses at SEVERE; it doesn't slow down at MODERATE.
 - **HDR:** static metadata (MaxCLL) isn't read; sources are assumed to peak at 1000 nits.
-- **Subtitles:** a cue can't be dragged on the preview (Position sets the track's height); cue edits on the timeline use the Timing row or trim/move.
-- **Space Mono** has no category chip (the brief lists All, Imported, Sans, Serif, Handwriting, Display); it shows under All and in search.
-- **Text sheet and undo:** the control row (with undo/redo) is hidden while the sheet is open; undo is available again after ✓.
-- **Keyframe diamonds** are touchable only on a selected clip, in the lower half of its row; the upper half keeps the trim handles.
-- **Drag-and-drop:** a lifted clip's filmstrip or waveform is drawn approximately while it slides; a subtitle cue can't be lifted onto a new track (its track style belongs to the track).
+- **Keyframe diamonds** are touchable only on a selected clip, in the lower half of its row.
 - **AAC start:** up to half an AAC frame (10.7 ms) of the measured delay can remain, under one frame.
 
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.3.0-m3d) from `debug-latest` over 0.3.0-m3c2 and work through the Part D checklist in airplane mode.
-2. **Milestone 3 Part E** (TXT-13, 88 effect-heavy presets) after the owner's report.
+1. **Owner:** install `vedit-studio-debug.apk` (0.4.0-m4a) from `debug-latest` over 0.3.0-m3d and work through the Part A checklist in airplane mode.
+2. **Milestone 4 Part B** (equalizer, compressor and limiter, loudness, ducking, reverb and echo, pitch and voice effects) after the owner's report; then TXT-13 (M3 Part E).

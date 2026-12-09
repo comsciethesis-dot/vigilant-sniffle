@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -143,6 +144,10 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         replacing?.let { id -> if (uri != null) vm.import(listOf(uri), ImportTarget.Replace(id)) }
         replacing = null
     }
+    // AUD-05: Audio › Extract picks one video in the photo picker and adds only its sound.
+    val pickSoundOf = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) vm.import(listOf(uri), ImportTarget.SoundOnly)
+    }
     val busy by vm.busy.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
@@ -174,7 +179,10 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
         onImportFont = { vm.pause(); pickFont.launch(FONT_TYPES) },
         onImportSrt = { vm.pause(); pickSrt.launch(SRT_TYPES) },
         onExportSrt = { id, name -> vm.pause(); exportingSrt = id; saveSrt.launch("$name.srt") },
+        onExtractSound = { vm.pause(); pickSoundOf.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+        onRecord = vm.voiceover::openPanel,
     )
+    val recordPanel by vm.voiceover.panelOpen.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -220,10 +228,15 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
+                    // Audio › Record (AUD-07) stays open, in place of the toolbar, until its check mark.
+                    if (recordPanel) RecordPanel(vm)
                     // The curve editor (KF-07) opens in place of the toolbar, like every other tool.
-                    if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
+                    else if (view.curveEditor && view.selectedKeyframe != null) CurveEditorPanel(vm)
                     // Transform › Advanced (M3 Part C2) opens in place of the toolbar; the control row stays above it.
                     else if (vm.visual.advancedOpen(view)) TransformPanel(vm, view)
+                    // Volume and Fade (AUD-03) open in place of the toolbar too.
+                    else if (vm.audio.panelShown(view) == SoundPanel.VOLUME) VolumePanel(vm)
+                    else if (vm.audio.panelShown(view) == SoundPanel.FADE) FadePanel(vm)
                     else BottomToolbar(vm, view, manifest.timeline, manifest.settings, clipboard.isNotEmpty(), handlers)
                 }
             }

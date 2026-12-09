@@ -32,14 +32,18 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
 
     // ---- Selection (TL-16) -------------------------------------------------------------------
 
-    fun select(clipId: String) = vm.updateView { it.copy(selection = setOf(clipId), selectedMarkerId = null, clipLevel = it.clipLevel.takeIf { _ -> clipId in it.selection }, selectedKeyframe = null, curveEditor = false) }
+    fun select(clipId: String) = vm.updateView {
+        val same = clipId in it.selection
+        it.copy(selection = setOf(clipId), selectedMarkerId = null, clipLevel = it.clipLevel.takeIf { _ -> same }, selectedKeyframe = null, curveEditor = false,
+            soundPanel = it.soundPanel.takeIf { _ -> same })
+    }
 
     /** Long-press: add a clip to the selection or take it out. */
     fun toggle(clipId: String) = vm.updateView {
-        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false)
+        it.copy(selection = if (clipId in it.selection) it.selection - clipId else it.selection + clipId, selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null)
     }
 
-    fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false) }
+    fun clearSelection() = vm.updateView { it.copy(selection = emptySet(), selectedMarkerId = null, clipLevel = null, selectedKeyframe = null, curveEditor = false, soundPanel = null) }
 
     fun selectMarker(markerId: String) {
         val marker = timeline?.markers?.firstOrNull { it.id == markerId } ?: return
@@ -120,6 +124,7 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
     fun setLocked(trackId: String, locked: Boolean) = vm.edit { t, _ -> TrackEdits.setLocked(t, trackId, locked) }
     fun setHidden(trackId: String, hidden: Boolean) = vm.edit { t, _ -> TrackEdits.setHidden(t, trackId, hidden) }
     fun setMuted(trackId: String, muted: Boolean) = vm.edit { t, _ -> TrackEdits.setMuted(t, trackId, muted) }
+    fun setSolo(trackId: String, solo: Boolean) = vm.audio.setSolo(trackId, solo)
 
     // ---- Markers and in/out (TL-21, TL-22) ---------------------------------------------------
 

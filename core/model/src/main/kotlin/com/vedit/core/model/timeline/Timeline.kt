@@ -1,5 +1,7 @@
 package com.vedit.core.model.timeline
 
+import com.vedit.core.model.audio.AudioGain
+import com.vedit.core.model.audio.ChannelMode
 import com.vedit.core.model.keyframe.KeyValues
 import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.keyframe.Keyframes
@@ -77,8 +79,37 @@ data class Clip(
      * null for none and for media clips and cues (their track has them). Schema v7.
      */
     val animation: TextAnimation? = null,
+    /** Sound volume of an audio clip, 1.0 = 100%, 0..10 (AUD-03); with volume keyframes they decide instead. Schema v8. */
+    val volume: Double = 1.0,
+    /** Fade in and fade out of an audio clip in timeline microseconds (AUD-03); each acts on at most half the clip. Schema v8. */
+    val fadeInUs: Long = 0,
+    val fadeOutUs: Long = 0,
+    /** How an audio clip's two channels are heard (AUD-06). Schema v8. */
+    val channels: ChannelMode = ChannelMode.STEREO,
 ) {
     val durationUs: Long get() = endUs - startUs
+
+    /** The fade in that is heard: [fadeInUs], at most half the clip (a trim can make the clip shorter than its fades). */
+    val fadeInHeardUs: Long get() = fadeInUs.coerceIn(0, durationUs / 2)
+    val fadeOutHeardUs: Long get() = fadeOutUs.coerceIn(0, durationUs / 2)
+
+    /** The volume at timeline time [timeUs] (AUD-03, AUD-04): [volume], or the volume keyframes' value there. */
+    fun volumeAt(timeUs: Long): Double =
+        if (keyframes.isEmpty()) volume else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.volume
+
+    /**
+     * The gain the mixer applies at timeline time [timeUs]: [volumeAt] times the fades ([AudioGain.fadeCurve]).
+     * Preview and export both use this, through the shared mixer.
+     */
+    fun gainAt(timeUs: Long): Double {
+        var g = volumeAt(timeUs)
+        if (g == 0.0) return 0.0
+        val fin = fadeInHeardUs
+        if (fin > 0 && timeUs < startUs + fin) g *= AudioGain.fadeCurve((timeUs - startUs).toDouble() / fin)
+        val fout = fadeOutHeardUs
+        if (fout > 0 && timeUs > endUs - fout) g *= AudioGain.fadeCurve((endUs - timeUs).toDouble() / fout)
+        return g
+    }
 
     /** True if the clip reads its source as time passes (not a photo or freeze frame). */
     val isMoving: Boolean get() = (kind == ClipKind.VIDEO || kind == ClipKind.AUDIO) && !frozen
@@ -93,8 +124,9 @@ data class Clip(
     fun visualAt(timeUs: Long): ClipVisual =
         if (keyframes.isEmpty()) visual else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.applyTo(visual)
 
-    /** The animated values at [timeUs] ([visualAt] without the rest of the look). */
-    fun valuesAt(timeUs: Long): KeyValues = KeyValues.of(visualAt(timeUs))
+    /** The animated values at [timeUs]: the look's ([visualAt] without the rest of the look) and the volume. */
+    fun valuesAt(timeUs: Long): KeyValues =
+        if (keyframes.isEmpty()) KeyValues.of(visual, volume) else Keyframes.valuesAt(keyframes, timeUs - startUs)!!
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs
@@ -140,7 +172,10 @@ data class Track(
     val locked: Boolean = false,
     /** Hidden video tracks are skipped by the preview (TL-04). */
     val hidden: Boolean = false,
-    /** Muted audio tracks are silent in preview and export (TL-04). */
+    /**
+     * Muted audio tracks are silent in preview and export (TL-04). On the main video track it mutes the sound
+     * linked to its clips, CapCut's "Mute clip audio" (TL-05, M4).
+     */
     val muted: Boolean = false,
     /** A subtitle track's style, shared by all its cues (TXT-09). Schema v4. */
     val textStyle: TextStyle? = null,
@@ -148,6 +183,8 @@ data class Track(
     val subtitleY: Double = DEFAULT_SUBTITLE_Y,
     /** A subtitle track's animations, applied to every cue (TXT-07). Schema v7. */
     val animation: TextAnimation? = null,
+    /** Solo (TL-05): while any audio track is soloed, only soloed tracks are heard; mute still wins. Schema v8. */
+    val solo: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_SUBTITLE_Y = 0.36

@@ -74,8 +74,47 @@ object KeyframeEdits {
         return clip.visualAt(clip.startUs + offset)
     }
 
-    /** True for clips that can be animated: videos, photos and text clips (subtitle cues follow their track). */
-    fun animatable(clip: Clip): Boolean = clip.kind.trackKind == TrackKind.VIDEO || clip.kind == ClipKind.TEXT
+    /**
+     * True for clips that can be animated: videos, photos and text clips (subtitle cues follow their track), and
+     * audio clips, whose keyframes animate their volume (KF-04).
+     */
+    fun animatable(clip: Clip): Boolean = clip.kind.trackKind == TrackKind.VIDEO || clip.kind == ClipKind.TEXT || clip.kind == ClipKind.AUDIO
+
+    /**
+     * The volume the editor shows and edits at [atUs] (KF-04): the keyframe's own volume when the playhead is on
+     * one, else the animated volume on the frame where a new keyframe would go, else the clip's volume.
+     */
+    fun volumeAt(fm: FrameMath, clip: Clip, atUs: Long): Double {
+        if (clip.keyframes.isEmpty()) return clip.volume
+        keyframeNear(fm, clip, atUs)?.let { return it.values.volume }
+        val offset = offsetNear(fm, clip, atUs) ?: return clip.volumeAt(atUs)
+        return clip.volumeAt(clip.startUs + offset)
+    }
+
+    /**
+     * Sets the volume of the audio clips [clipIds] at the playhead [atUs] (AUD-03, KF-04), the way [setVisualAt]
+     * sets a look: a clip without keyframes just takes [volume]; a clip with keyframes gets it in the keyframe
+     * within half a frame of the playhead, or in a new one on the nearest frame. Refused when the playhead is
+     * outside an animated clip.
+     */
+    fun setVolumeAt(t: Timeline, fm: FrameMath, clipIds: Collection<String>, atUs: Long, volume: Double): EditResult {
+        val ids = clipIds.filter { t.clip(it)?.kind == ClipKind.AUDIO }.toSet()
+        if (ids.isEmpty()) return rejected("Select a clip with sound first.")
+        t.lockedReason(t.trackIdsOf(ids))?.let { return rejected(it) }
+        val v = com.vedit.core.model.audio.AudioGain.clampVolume(volume)
+        val changed = HashMap<String, Clip>()
+        for (id in ids) {
+            val clip = t.clip(id)!!
+            changed[id] = if (clip.keyframes.isEmpty()) clip.copy(volume = v) else {
+                val offset = keyframeNear(fm, clip, atUs)?.offsetUs ?: offsetNear(fm, clip, atUs) ?: return rejected(OUTSIDE_ANIMATED_SOUND)
+                val existing = clip.keyframes.firstOrNull { it.offsetUs == offset }
+                val kfs = if (existing != null) clip.keyframes.map { if (it === existing) it.copy(values = it.values.copy(volume = v)) else it }
+                else (clip.keyframes + Keyframe(offset, clip.valuesAt(clip.startUs + offset).copy(volume = v))).sortedBy { it.offsetUs }
+                clip.copy(keyframes = kfs, volume = v)
+            }
+        }
+        return applied(ClipEdits.mapClips(t, ids) { changed[it.id] ?: it })
+    }
 
     /** The diamond button: adds a keyframe of the look at the playhead, or removes the one on that frame. */
     fun toggle(t: Timeline, fm: FrameMath, clipId: String, atUs: Long): EditResult {
@@ -107,7 +146,8 @@ object KeyframeEdits {
     private fun removeKeyframe(clip: Clip, kf: Keyframe): Clip {
         val rest = clip.keyframes - kf
         // Without keyframes the clip shows its plain look, so it keeps the values of the last one removed.
-        return clip.copy(keyframes = rest, visual = if (rest.isEmpty()) kf.values.applyTo(clip.visual) else clip.visual)
+        return if (rest.isNotEmpty()) clip.copy(keyframes = rest)
+        else clip.copy(keyframes = rest, visual = kf.values.applyTo(clip.visual), volume = kf.values.volume)
     }
 
     /**
@@ -177,7 +217,7 @@ object KeyframeEdits {
 
     private inline fun withClip(t: Timeline, clipId: String, change: (Clip) -> Clip): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        if (!animatable(clip)) return rejected("Only video, photo and text clips can be animated.")
+        if (!animatable(clip)) return rejected("Only video, photo, text and audio clips can be animated.")
         t.lockedReason(t.trackIdsOf(listOf(clipId)))?.let { return rejected(it) }
         val updated = change(clip)
         return if (updated == clip) applied(t) else applied(ClipEdits.mapClips(t, setOf(clipId)) { updated })
@@ -185,4 +225,5 @@ object KeyframeEdits {
 
     const val OUTSIDE = "Move the playhead over the clip to add a keyframe."
     const val OUTSIDE_ANIMATED = "This clip is animated. Move the playhead over it to change its look at that moment."
+    const val OUTSIDE_ANIMATED_SOUND = "This clip's volume has keyframes. Move the playhead over it to change the volume at that moment."
 }

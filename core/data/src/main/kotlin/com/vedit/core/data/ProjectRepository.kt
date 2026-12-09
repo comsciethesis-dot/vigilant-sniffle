@@ -101,6 +101,8 @@ class ProjectRepository @Inject constructor(
 
     fun thumbnailFile(projectId: String, mediaId: String): File = File(store.thumbsDir(projectId), "$mediaId.jpg")
     fun thumbsDir(projectId: String): File = store.thumbsDir(projectId)
+    /** Where the project's voiceovers are recorded (AUD-07). */
+    fun recordingsDir(projectId: String): File = store.recordingsDir(projectId)
 
     private suspend fun index(m: ProjectManifest) = dao.upsert(ProjectIndexing.toEntity(m))
 

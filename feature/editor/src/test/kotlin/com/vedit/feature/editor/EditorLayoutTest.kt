@@ -167,11 +167,11 @@ class EditorLayoutTest {
         described(TOOLBAR_BACK)
         assertEquals(MAIN, tools())
 
-        // A linked video clip selected: the clip tools, with Unlink; back deselects.
+        // A linked video clip selected: the clip tools, with its sound tools (M4 Part A) and Unlink; back deselects.
         val video = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.first()
         vm.actions.select(video.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Unlink", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Volume", "Fade", "Channels", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
         described(TOOLBAR_BACK)
         assertTrue(vm.view.value.selection.isEmpty())
         assertEquals(MAIN, tools())
@@ -232,9 +232,9 @@ class EditorLayoutTest {
     }
 
     private companion object {
-        val MAIN = listOf("Add media", "Add audio", "Overlay", "Text", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
+        val MAIN = listOf("Add media", "Audio", "Overlay", "Text", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
         /** The look sub-levels of a selected video or photo clip (M3 Part A). */
         val LOOK = listOf("Transform", "Stretch", "Crop", "Flip", "Opacity", "Canvas")
-        val GROUPS = listOf("Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
+        val GROUPS = listOf("Audio", "Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
     }
 }

@@ -49,7 +49,57 @@ jobs:
         run: ./gradlew -p buildSrc test
 
       - name: Assemble debug APK and run unit tests
-        run: ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace
+        # A watchdog: if the build runs past 30 minutes, every JVM's threads are dumped (so a hung test names
+        # itself in the log) and the build is stopped, instead of the job timing out with no log at all.
+        run: |
+          free -m
+          ./gradlew --max-workers=2 assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
+          pid=$!
+          # It also watches memory and disk: a test using either up gets the runner killed with no log. Below 1.5 GB
+          # free it dumps the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the biggest test JVM.
+          ( start=$(date +%s); dumped=0
+            while kill -0 $pid 2>/dev/null; do
+              avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+              disk=$(df -Pm "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
+              if [ "$disk" -lt 3072 ]; then
+                echo "::error::Only ${disk} MB of disk left; the largest folders follow"
+                du -xm --max-depth=4 "$HOME" /tmp "$GITHUB_WORKSPACE" 2>/dev/null | sort -n | tail -n 12
+                avail=0
+              fi
+              # Low while tests run: up to 3 times, show the largest processes and the test JVMs' main threads twice, 3 s apart.
+              testjvms=$(jps -l | awk '/GradleWorkerMain|worker.GradleWorker/' | wc -l)
+              if [ "$avail" -lt 1536 ] && [ "$testjvms" -gt 0 ] && [ $dumped -lt 3 ] && [ $(( $(date +%s) - ${lastdump:-0} )) -gt 45 ]; then
+                dumped=$((dumped + 1)); lastdump=$(date +%s)
+                echo "::warning::Only ${avail} MB of memory left; the largest processes and test threads follow"
+                ps -eo pid,rss,args --sort=-rss | head -n 8 | cut -c1-200
+                for round in 1 2; do
+                  for j in $(jps -l | awk '/GradleWorkerMain|worker.GradleWorker/ {print $1}'); do
+                    echo "::group::round $round: main threads of test JVM $j"
+                    jstack $j | awk '/^"/ {keep = ($0 ~ /Main Thread|Test worker/)} keep' | head -n 1500
+                    echo "::endgroup::"
+                  done
+                  sleep 3
+                done
+              fi
+              # Nearly out: stop the biggest test JVM (never Gradle or Kotlin) before the runner is killed.
+              if [ "$avail" -lt 500 ]; then
+                tests=$(jps -l | awk '/GradleWorkerMain|worker.GradleWorker/ {print $1}' | tr '\n' ',')
+                big=$(ps -o pid=,rss= -p "${tests%,}" 2>/dev/null | sort -k2 -n | tail -n 1 | awk '{print $1}')
+                echo "::error::Only ${avail} MB of memory left; stopping test JVM ${big:-none}"
+                ps -eo pid,rss,args --sort=-rss | head -n 5 | cut -c1-200
+                [ -n "$big" ] && kill -9 $big; sleep 20
+              fi
+              if [ $(( $(date +%s) - start )) -gt 1800 ]; then
+                echo "::error::Unit tests still running after 30 minutes; thread dumps follow"
+                for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 1500; echo "::endgroup::"; done
+                kill $pid; break
+              fi
+              sleep 2
+            done ) &
+          dog=$!
+          wait $pid; s=$?
+          kill $dog 2>/dev/null || true
+          exit $s
 
       - name: Check the built APK has no INTERNET permission (INF-05)
         run: |
@@ -188,7 +238,7 @@ jobs:
           # The device log is printed into the job log (crashes, and the PSNR and AAC delay lines), because the
           # uploaded artifacts can't be read from every environment. The tests' own result decides the step.
           script: |
-            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I | tail -n 400; echo "::endgroup::"; exit $s
+            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I | tail -n 400; echo "::endgroup::"; exit $s
 
       - name: Summarise instrumented tests
         if: always()

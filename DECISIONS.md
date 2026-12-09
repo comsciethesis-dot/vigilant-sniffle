@@ -313,3 +313,30 @@ The panel's tiles are drawn by the same GPU drawer as the preview, on their own 
 
 ### 2026-12-08 — Version code 12
 0.3.0-m3d, same key. Manifest schema v7.
+
+### 2026-12-09 — One shared mixer for preview and export (owner, M4 Part A)
+Clip sound is mixed by one function for preview (AudioTrack) and export (AAC encoder): `TimelineMixer`, which runs every audible clip through `ClipSound` (channel mode, then gain from volume, volume keyframes and fades via `Clip.gainAt`) and sums them. Which tracks and clips are heard is decided once by `AudioMixPlan`. Preview and export both convert sources to 48 kHz stereo float with the same windowed-sinc resampler (`SincResampler`); on the development machine six 44.1 kHz streams resampled 5 s of sound in 1.34 s, so it is cheap enough for preview. The gain is computed at the exact timeline time every 64 samples (1.3 ms) and interpolated in between. Above 100% the sum is clipped hard to ±1 (no wraparound); Part B's limiter will replace that.
+
+### 2026-12-09 — Fade curve and volume keyframes in decibels
+Fades use gain = p² (p = fraction of the fade done; a fade out uses the fraction still to come): it starts at true silence with no step, and since loudness grows roughly with amplitude^0.6, a square rise sounds close to even; the midpoint is −12.04 dB. Each fade is at most half the clip; split keeps the fade in on the left part and the fade out on the right; a trim keeps the stored fade and the heard fade is capped at half the clip, so lengthening the clip again restores it. Volume keyframes interpolate in decibels with the keyframe's easing. Since 0% is −∞ dB, values below −60 dB count as −60 dB while interpolating, and a straight correction of at most 0.1% brings a 0% end exactly to silence, so a ramp to 0% is continuous and silent at the keyframe. When a clip has volume keyframes, every volume input (ruler, typed value, Reset) writes into the keyframe at the playhead, adding one if needed, as for the visual properties.
+
+### 2026-12-09 — Channels and downmix
+Every source becomes 48 kHz stereo float. Mono goes to both sides at full level. 3 to 8 channels use the ITU-R BS.775 / ATSC A/52 downmix in Android's channel order: front left and right as they are, centre and surrounds at −3 dB (0.7071) to their side(s), back centre at 0.5, LFE left out, no normalisation (the clipper catches the rare over). Per-clip Channels: Stereo (default), Mono mix ((L+R)/2 to both), Left only and Right only (that side copied to both).
+
+### 2026-12-09 — Mute, solo and the main track's sound
+When any audio track is soloed, only soloed tracks are heard; a muted track is never heard, soloed or not. A video's sound is its linked audio clip; muting the main (bottom) video track with the speaker at its start, or "Mute clip audio" in its menu, mutes the sound of every clip on it (`Track.muted` on the video track), like CapCut. Solo is offered on audio tracks only.
+
+### 2026-12-09 — Extract audio
+On a video clip, Extract audio copies its sound to a new audio clip at the same frames on the top audio track if it is free there (otherwise on a new audio track at the top of the audio tracks), keeping the sound's volume, fades, keyframes and channels. It is a separate clip, not linked to the video. The video's own sound is set to 0% (its volume keyframes removed), so the owner can bring it back from Volume. Audio > Extract picks a video with the system photo picker and adds only its sound at the playhead. Nothing new is written to disk: the extracted clip reads the same video file.
+
+### 2026-12-09 — Voiceover recording (AUD-07)
+The microphone is read with AudioRecord (48 kHz mono 16-bit), in a foreground service of type `microphone` with a Stop button in its notification. Takes are written as WAV, lossless and cheap to write live, to `projects/<id>/recordings/`; the header is updated and the file synced about once a second, so a crash loses at most a second, and leftover files are repaired and added to the media library the next time the project opens. If storage fills, the microphone is taken by another app or silenced, recording stops and everything recorded so far is kept, with a message. Input delay: the first AudioRecord timestamp (`TIMEBASE_MONOTONIC`) gives the time the first sample was captured; the playback clock maps that time to a timeline position, and the clip is placed so the first sample sits there, cut to whole frames. Without timestamps the take is placed at the playhead where recording started, uncompensated, and that is logged. The video plays muted while recording, with a Hear video switch for earphones.
+
+### 2026-12-09 — Recordings are part of .vedit files (owner, M4 Part A)
+The locked rule says a `.vedit` file holds the manifest and thumbnails, never media. The owner's Part A brief asks that recordings be part of .vedit backups, so recordings made by the app (and only those; imported media stays out) are stored inside the project folder and written into `.vedit` files under `recordings/`. On import, open and duplicate their links are rewritten to the new project folder. Owner request, 2026-12-09.
+
+### 2026-12-09 — Version code 13
+0.4.0-m4a, same key. Manifest schema v8 (`Migrations.v7ToV8`, fixture): old projects open with 100% volume, no fades, no solo and Stereo.
+
+### 2026-12-09 — CI memory limits and watchdog
+The CI runner has 7.9 GB. With the M4 Part A tests the Gradle daemon, a Kotlin daemon at the Gradle heap size and the Robolectric editor tests together ran it out of memory, and GitHub then kills the runner without a log. The Kotlin daemon is capped at 2 GB (`kotlin.daemon.jvmargs`), CI builds with `--max-workers=2`, and the editor tests start a fresh JVM every 4 classes (Robolectric's native graphics memory builds up). The unit-test step runs a watchdog: below 1.5 GB free it prints the largest processes and the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the largest test JVM, never Gradle or Kotlin; after 30 minutes it dumps every JVM and stops the build, so a hang names its test instead of timing out silently. The editor tests log each test's start.

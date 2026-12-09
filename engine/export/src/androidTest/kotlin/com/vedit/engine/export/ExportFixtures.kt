@@ -115,6 +115,22 @@ object ExportFixtures {
         file.writeBytes(buf.array())
     }
 
+    /** PCM WAV, 16-bit stereo at [sampleRate] Hz: a [freq] Hz sine of peak [amplitude] (0..1) for [durationMs] (M4 Part A). */
+    fun tone(file: File, sampleRate: Int, durationMs: Int, freq: Int, amplitude: Double) {
+        val frames = sampleRate.toLong() * durationMs / 1000
+        val dataBytes = (frames * 4).toInt()
+        val buf = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVE".toByteArray())
+        buf.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(2).putInt(sampleRate)
+            .putInt(sampleRate * 4).putShort(4).putShort(16)
+        buf.put("data".toByteArray()).putInt(dataBytes)
+        for (i in 0 until frames) {
+            val s = Math.round(Math.sin(2 * Math.PI * freq * i / sampleRate) * amplitude * 32767).toInt().toShort()
+            buf.putShort(s).putShort(s)
+        }
+        file.writeBytes(buf.array())
+    }
+
     /** A PNG with four coloured quadrants and a white disc. */
     fun photo(file: File, width: Int, height: Int) {
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

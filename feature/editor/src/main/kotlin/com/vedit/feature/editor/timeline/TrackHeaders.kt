@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.vedit.core.model.timeline.DropEdits
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.Track
 import com.vedit.core.model.timeline.TrackKind
@@ -58,6 +59,9 @@ import com.vedit.feature.editor.EditorActions
 import kotlin.math.roundToInt
 
 val HEADER_WIDTH = 52.dp
+const val MUTE_CLIP_AUDIO = "Mute clip audio"
+const val UNMUTE_CLIP_AUDIO = "Unmute clip audio"
+private val SOLO = Color(0xFFFFD54F)
 
 /**
  * Compact track headers (TL-03, TL-04): an icon per track showing its state; a tap opens its options.
@@ -86,12 +90,14 @@ fun TrackHeaders(
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             Column(Modifier.offset { IntOffset(0, -scrollY.roundToInt()) }) {
                 val layers = timeline.tracks.filter { it.kind.isVisual }
+                val mainId = DropEdits.mainTrack(timeline)?.id
                 val heights = timeline.tracks.map { with(density) { rowHeight(it).dp.toPx() } }
                 for ((index, track) in timeline.tracks.withIndex()) {
                     val group = timeline.tracks.filter { it.kind.isVisual == track.kind.isVisual }
                     val layer = layers.indexOf(track).takeIf { it >= 0 }?.let { it + 1 }
                     HeaderRow(
                         track,
+                        main = track.id == mainId,
                         heightDp = rowHeight(track),
                         layer = layer, layerCount = layers.size,
                         canMoveUp = group.firstOrNull() != track,
@@ -153,6 +159,7 @@ internal fun dropPlace(tracks: List<Track>, heights: List<Float>, from: Int, dy:
 @Composable
 private fun HeaderRow(
     track: Track,
+    main: Boolean,
     heightDp: Float,
     layer: Int?,
     layerCount: Int,
@@ -171,7 +178,10 @@ private fun HeaderRow(
     // Video, text and subtitle tracks can be hidden; audio tracks muted.
     val video = track.kind.isVisual
     val off = if (video) track.hidden else track.muted
-    val state = listOfNotNull("locked".takeIf { track.locked }, (if (video) "hidden" else "muted").takeIf { off }).joinToString()
+    val state = listOfNotNull(
+        "locked".takeIf { track.locked }, (if (video) "hidden" else "muted").takeIf { off },
+        "solo".takeIf { track.solo }, "clip sound muted".takeIf { video && track.muted },
+    ).joinToString()
     val lifted = dragOffset != 0f
     Box(
         Modifier.fillMaxWidth().height(heightDp.dp).zIndex(if (lifted) 1f else 0f)
@@ -212,6 +222,16 @@ private fun HeaderRow(
                 )
                 if (track.locked) Icon(Icons.Outlined.Lock, contentDescription = null, Modifier.size(11.dp).align(Alignment.BottomEnd).offset(4.dp, 2.dp),
                     tint = MaterialTheme.colorScheme.tertiary)
+                // TL-05: a soloed audio track shows an S; only soloed tracks are heard.
+                if (track.solo) {
+                    Text(
+                        "S", Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)
+                            .background(SOLO, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
+                        fontSize = 9.sp, lineHeight = 10.sp, color = Color.Black,
+                    )
+                }
+                if (video && track.muted) Icon(Icons.AutoMirrored.Outlined.VolumeOff, contentDescription = null,
+                    Modifier.size(11.dp).align(Alignment.TopEnd).offset(6.dp, (-2).dp), tint = MaterialTheme.colorScheme.tertiary)
                 if (layer != null) {
                     Text(
                         "$layer", Modifier.align(Alignment.TopStart).offset((-12).dp, (-4).dp)
@@ -227,7 +247,12 @@ private fun HeaderRow(
             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
             DropdownMenuItem(text = { Text(if (track.locked) "Unlock" else "Lock") }, onClick = { menu = false; actions.setLocked(track.id, !track.locked) })
             if (video) DropdownMenuItem(text = { Text(if (track.hidden) "Show" else "Hide") }, onClick = { menu = false; actions.setHidden(track.id, !track.hidden) })
-            else DropdownMenuItem(text = { Text(if (track.muted) "Unmute" else "Mute") }, onClick = { menu = false; actions.setMuted(track.id, !track.muted) })
+            else {
+                DropdownMenuItem(text = { Text(if (track.muted) "Unmute" else "Mute") }, onClick = { menu = false; actions.setMuted(track.id, !track.muted) })
+                DropdownMenuItem(text = { Text(if (track.solo) "Stop solo" else "Solo") }, onClick = { menu = false; actions.setSolo(track.id, !track.solo) })
+            }
+            // TL-05: the main track's clip sound, also on the speaker at the track's start.
+            if (main) DropdownMenuItem(text = { Text(if (track.muted) UNMUTE_CLIP_AUDIO else MUTE_CLIP_AUDIO) }, onClick = { menu = false; actions.setMuted(track.id, !track.muted) })
             if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; actions.moveTrack(track.id, up = true) })
             if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { menu = false; actions.moveTrack(track.id, up = false) })
             DropdownMenuItem(text = { Text("Delete track") }, onClick = { menu = false; onDelete() })

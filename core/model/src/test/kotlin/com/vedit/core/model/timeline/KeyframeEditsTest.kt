@@ -92,9 +92,9 @@ class KeyframeEditsTest {
         val none = KeyframeEdits.toggle(one, fm25, id, f(110)).ok().valid()
         assertTrue(none.clip(id)!!.keyframes.isEmpty())
         assertEquals(0.4, none.clip(id)!!.visual.x, 0.0)
-        // Only clips with a picture can be animated.
+        // M4: audio clips are animated too; their keyframes hold the volume (KF-04).
         val audio = t.allClips().first { it.second.kind == ClipKind.AUDIO }.second
-        assertTrue(KeyframeEdits.add(t, fm25, audio.id, audio.startUs).refusal().contains("Only video, photo and text"))
+        assertEquals(1.0, KeyframeEdits.add(t, fm25, audio.id, audio.startUs).ok().clip(audio.id)!!.keyframes.single().values.volume, 0.0)
     }
 
     @Test fun movingTheClipKeepsItsAnimationOnEveryFrameRate() {

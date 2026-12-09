@@ -1,5 +1,6 @@
 package com.vedit.core.data
 
+import com.vedit.core.project.Recordings
 import com.vedit.core.data.di.ApplicationScope
 import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.SettingsRepository
@@ -55,7 +56,9 @@ class ProjectSessionManager @Inject constructor(
         } catch (e: Exception) {
             VLog.w(TAG, "Backup on open failed for $id", e)
         }
-        val opened = repository.save(loaded.manifest.copy(lastOpenedAtMs = System.currentTimeMillis()))
+        // Voiceovers point at this project's own recordings folder (AUD-07), wherever the project came from.
+        val relocated = Recordings.relocate(loaded.manifest, repository.recordingsDir(id))
+        val opened = repository.save(relocated.copy(lastOpenedAtMs = System.currentTimeMillis()))
         markers.markOpen(id)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = ProjectSession(

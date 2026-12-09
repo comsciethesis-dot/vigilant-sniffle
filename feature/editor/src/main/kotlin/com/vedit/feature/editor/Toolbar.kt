@@ -112,7 +112,7 @@ const val TOOL_LABEL_TAG = "tool-label"
 const val TOOL_ICON_TAG = "tool-icon"
 
 /** The bar's levels (UI-05). A group button opens its level in place; the back arrow returns to MAIN. */
-enum class ToolLevel { MAIN, ADD_TRACK, ASPECT, PLAYHEAD, MARKERS, IN_OUT, EDIT_OPTIONS, SUBTITLES }
+enum class ToolLevel { MAIN, ADD_TRACK, ASPECT, PLAYHEAD, MARKERS, IN_OUT, EDIT_OPTIONS, SUBTITLES, AUDIO }
 
 /** What the bar shows: the main level or a group, or tools for the selected clips or marker. */
 sealed interface ToolbarMode {
@@ -146,6 +146,10 @@ class ToolbarHandlers(
     val onImportSrt: () -> Unit = {},
     /** TXT-10: create-document for a subtitle track's SRT (track id, track name). */
     val onExportSrt: (String, String) -> Unit = { _, _ -> },
+    /** AUD-05: the photo picker for one video, adding only its sound. */
+    val onExtractSound: () -> Unit = {},
+    /** AUD-07: the voiceover panel; null where recording isn't offered. */
+    val onRecord: (() -> Unit)? = null,
 )
 
 /** The aspect ratios offered by the Aspect ratio tool, null meaning Original. */
@@ -186,7 +190,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
             when (mode) {
                 ToolbarMode.Level(ToolLevel.MAIN) -> {
                     Tool(Icons.Outlined.AddPhotoAlternate, "Add media", onClick = h.onAddMedia)
-                    Tool(Icons.Outlined.LibraryMusic, "Add audio", onClick = h.onAddAudio)
+                    Tool(Icons.Outlined.LibraryMusic, "Audio") { open(ToolLevel.AUDIO) }
                     Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
                     Tool(Icons.Outlined.TextFields, "Text", onClick = vm.text::addText)
                     Tool(Icons.Outlined.Subtitles, "Subtitles") { open(ToolLevel.SUBTITLES) }
@@ -199,6 +203,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.AutoMirrored.Outlined.Login, "In/Out") { open(ToolLevel.IN_OUT) }
                     Tool(Icons.Outlined.Tune, "Edit options") { open(ToolLevel.EDIT_OPTIONS) }
                 }
+                ToolbarMode.Level(ToolLevel.AUDIO) -> AudioLevelTools(h)
                 ToolbarMode.Level(ToolLevel.ADD_TRACK) -> {
                     Tool(Icons.Outlined.VideoLibrary, "Video track") { a.addTrack(TrackKind.VIDEO) }
                     Tool(Icons.Outlined.Audiotrack, "Audio track") { a.addTrack(TrackKind.AUDIO) }
@@ -241,7 +246,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
-                    if (!TextLevelTools(vm, view, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                    if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else {
                     val text = vm.text.selected() != null
                     if (text) TextClipTools(vm, h)
@@ -250,6 +255,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
                     KeyframeClipTools(vm)
                     if (!text) VisualClipTools(vm, view, timeline, h)
+                    AudioClipTools(vm, view, timeline)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
