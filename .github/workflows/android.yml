@@ -66,9 +66,10 @@ jobs:
                 du -xm --max-depth=4 "$HOME" /tmp "$GITHUB_WORKSPACE" 2>/dev/null | sort -n | tail -n 12
                 avail=0
               fi
-              # Low: once, show the largest processes and the test JVMs' main threads twice, 3 s apart.
-              if [ "$avail" -lt 1536 ] && [ $dumped = 0 ]; then
-                dumped=1
+              # Low while tests run: up to 3 times, show the largest processes and the test JVMs' main threads twice, 3 s apart.
+              testjvms=$(jps -l | awk '/GradleWorkerMain|worker.GradleWorker/' | wc -l)
+              if [ "$avail" -lt 1536 ] && [ "$testjvms" -gt 0 ] && [ $dumped -lt 3 ] && [ $(( $(date +%s) - ${lastdump:-0} )) -gt 45 ]; then
+                dumped=$((dumped + 1)); lastdump=$(date +%s)
                 echo "::warning::Only ${avail} MB of memory left; the largest processes and test threads follow"
                 ps -eo pid,rss,args --sort=-rss | head -n 8 | cut -c1-200
                 for round in 1 2; do

@@ -76,7 +76,7 @@ internal fun VolumePanel(vm: EditorViewModel) {
         PanelFooter("Volume", VOLUME_DONE, onReset = a::resetVolume, onDone = a::close)
     }
     if (typing) TextInputDialog(
-        title = RULER_VOLUME, label = "Percent: 0 is silent, 100 as recorded, up to 1000", initial = "${percent.roundToLong()}", confirmLabel = "Set",
+        title = RULER_VOLUME, label = "Percent, 0 to 1000", initial = "${percent.roundToLong()}", confirmLabel = "Set",
         onConfirm = { text -> typing = false; parsePercent(text)?.let { a.setVolume(it / 100) } },
         onDismiss = { typing = false },
         validate = { text ->
