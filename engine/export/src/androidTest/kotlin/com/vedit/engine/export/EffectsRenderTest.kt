@@ -97,7 +97,8 @@ class EffectsRenderTest {
     }
 
     @Test fun fifteenEffectsExportWhatRenderFrameDrawsIncludingKeyframedStrength() {
-        val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 360, FrameRate.FPS_30)
+        // 720p: the smallest export size offered, so the export is the size renderFrame draws here.
+        val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 720, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
         val media = testFrame(960, 540)
         val clipUs = fm.timeOf(18) // 0.6 s each
