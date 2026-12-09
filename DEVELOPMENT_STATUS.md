@@ -4,7 +4,7 @@ _Last updated: 2026-12-09, Milestone 4 Part A (audio mixing and voiceover). Part
 
 ## Where milestone work stopped
 
-**Milestone 4 Part A is built.** CI results are below. Part B (equalizer, compressor and limiter, loudness, ducking, reverb and echo, pitch and voice effects) is not started, as the owner asked.
+**Milestone 4 Part A is complete and passes CI (run 48257299027, commit 5e33746), both jobs.** Awaiting the owner's check on the GT 50 Pro. Part B (equalizer, compressor and limiter, loudness, ducking, reverb and echo, pitch and voice effects) is not started, as the owner asked.
 
 - **Postponed by the owner:** TXT-13 (M3 Part E, 88 effect-heavy text animations) waits until after Milestone 4 (2026-12-09).
 - **Owner test 2026-12-09 (0.3.0-m3d, Part D checklist):** TXT-07, PRJ-12 and KF-01 set VERIFIED.
@@ -12,25 +12,41 @@ _Last updated: 2026-12-09, Milestone 4 Part A (audio mixing and voiceover). Part
 - **Engine (`:engine:audio`):** one mixer for preview and export (`TimelineMixer` + `ClipSound` + `AudioMixPlan`); windowed-sinc resampler in both; ITU downmix; hard clip above full scale; underruns logged. Voiceover: `AndroidMic` (AudioRecord, timestamps), `WavWriter` (synced about once a second, repairable), `VoiceoverRecorder`, `VoiceoverService` (foreground type microphone).
 - **Project (`:core:project`):** recordings in `projects/<id>/recordings/`, written into `.vedit` files and relocated on open, duplicate and import (owner decision 2026-12-09, DECISIONS.md).
 - **Editor:** main toolbar **Audio** (Add audio, Extract, Record); clip tools **Volume**, **Fade**, **Channels**, **Extract audio**; Volume and Fade panels; diamond keys volume while Volume is open; volume line, fade ramps and volume-scaled waveforms on the timeline; Solo in the audio track menu; main-track speaker button; Record panel with live take.
-- **Docs:** docs/EDITOR.md "Audio", eight DECISIONS.md entries dated 2026-12-09.
+- **Docs:** docs/EDITOR.md "Audio", nine DECISIONS.md entries dated 2026-12-09.
 - **Version:** versionCode 13, `0.4.0-m4a`, same key.
 
 ## What builds
 
 - **Local:** `assembleDebug` BUILD SUCCESSFUL; merged manifest: RECORD_AUDIO and FOREGROUND_SERVICE_MICROPHONE added, no INTERNET, manifest policy OK. `:core:model` 240 tests and `:core:project` 63 tests, 0 failed; `:engine:audio` `VoiceoverRecorderTest` 7/7. `:engine:export:compileDebugAndroidTestKotlin` succeeded.
-- **Not run locally:** the Robolectric editor tests (`EditorAudioTest`, `EditorRecordTest`, `EditorLayoutTest`). Maven Central answered 429 for a Robolectric runtime jar in this environment; they run in CI.
-- **CI:** run 48234885871 (workflow_dispatch, commit 2cc1de3) in progress.
+- **Not run locally:** the Robolectric editor tests; Maven Central answered 429 for a Robolectric runtime jar in this environment all session. They ran in CI (above).
+- **CI, run 48257299027 (workflow_dispatch, commit 5e33746): both jobs success.** `assembleDebug testDebugUnitTest`: 528 tests, 528 passed, 0 failed, 0 skipped (`EditorAudioTest` 8, `EditorRecordTest` 3, `EditorLayoutTest` 4 among them); manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded); APK gate passed (apksigner v2, versionCode 13, `0.4.0-m4a`). Published to `debug-latest` (`vedit-studio-debug.apk`, 28 078 822 bytes).
+- **Fixed on the way (CI runs 48234885871 → 48256056349):**
+  - `EditorAudioTest` read toolbar labels from the merged semantics tree (always empty); now the unmerged tree.
+  - **Real bug:** the clip sound tools read the selection from the view model's StateFlow, which Compose doesn't observe, so after selecting a video's sound the toolbar still showed the video's Extract audio. They now take the view and timeline as parameters.
+  - **Likely bug:** in three runs the editor test JVM's memory climbed until the CI runner was killed, each time in the test that first opens the Volume typing dialog, with the main thread measuring that dialog's label (the only label long enough to wrap: "Percent: 0 is silent, …"). It is now "Percent, 0 to 1000", and the next run passed with no runaway. That points at the label but doesn't prove it; typing a volume on the phone is on the checklist.
+  - `EditorRecordTest`: recording played the video, and with real playback (and the live take updating every tick) Robolectric never went idle; the test counts the play request and holds the Compose clock while recording.
+  - `EditorLayoutTest` now expects the sound tools on a video clip.
+  - CI memory: the runner has 7.9 GB; Kotlin daemon capped at 2 GB, `--max-workers=2`, a fresh editor test JVM every 4 classes, and a watchdog that dumps the test threads when memory runs low and stops only a test JVM below 500 MB (DECISIONS.md).
 
 ## Instrumented tests
 
-Pending: run 48234885871 includes the emulator job with `AudioMixExportTest`.
+Run 48257299027 (commit 5e33746): **28 tests, 28 passed.**
+- `AudioMixExportTest.volumeFadesKeyframesMuteSoloAndExtractAreHeardAsSetInTheExport` (1 kHz tone at 44.1 kHz through the resampler, exported by `Exporter`, AAC decoded back), relative to the tone at 100%:
+  - 1.0 s, 50%: −6.07 dB (expected −6.02);
+  - 2.5 s, fade-in midpoint: −12.04 dB (−12.04);
+  - 3.5 s, after the fade: −0.01 dB (0);
+  - 4.5 s, 100%→0% keyframe ramp midpoint: −30.02 dB (−30.14);
+  - 7.0 s, extracted clip: −0.03 dB (0);
+  - 5.1–5.95 s, after the 0% keyframe, with a muted+soloed track and an un-soloed track playing the tone: peak 6.1e−5 (−84 dBFS, the AAC noise floor), RMS below −60 dB;
+  - the extracted sound starts at 6 010 000 µs for its picture at 6 000 000 µs (10 ms, under one frame at 30 fps).
+- Earlier parity and export tests unchanged and passing (`ExporterTest`, `LookParityTest`, `TextParityTest`, `KeyframeParityTest`, `TextAnimationParityTest`).
 
 ## Test notes
 
 - The editor UI tests run on Robolectric at `w403dp-h881dp-port-xxhdpi` (≈1208×2644 px).
-- `EditorRecordTest` swaps the microphone for a test input and the foreground service for a stub, and grants or refuses the permission through a fake `ActivityResultRegistry`. Real recording, the notification and delay compensation on the phone are on the owner checklist.
+- `EditorRecordTest` swaps the microphone for a test input, the foreground service for a stub and video playback for a counter, and grants or refuses the permission through a fake `ActivityResultRegistry`. Real recording, the notification and delay compensation on the phone are on the owner checklist.
 - `VoiceoverRecorderTest` uses a fake microphone with a 47 ms input delay and timestamps; the take lands within one frame of the picture.
-- `AudioMixExportTest` (emulator) exports a 1 kHz tone through `Exporter` with 50%, a 1 s fade in, a 100%→0% keyframe ramp, a muted+soloed track, an un-soloed track and an extracted clip, then decodes it and checks levels within 1 dB at five times, silence after the 0% keyframe and the extracted sound's start against its picture within one frame.
+- `AudioMixExportTest` (emulator) checks levels within 1 dB at five times plus silence at a sixth (RMS below −60 dB, peak below 1e−3), and the extracted sound's start against its picture within one frame.
 - Earlier notes still apply: toolbar buttons are scrolled into view inside the toolbar; Play isn't pressed in JVM tests; slider changes use SetProgress (one undo step).
 
 ## What isn't verified

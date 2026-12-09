@@ -337,3 +337,6 @@ The locked rule says a `.vedit` file holds the manifest and thumbnails, never me
 
 ### 2026-12-09 — Version code 13
 0.4.0-m4a, same key. Manifest schema v8 (`Migrations.v7ToV8`, fixture): old projects open with 100% volume, no fades, no solo and Stereo.
+
+### 2026-12-09 — CI memory limits and watchdog
+The CI runner has 7.9 GB. With the M4 Part A tests the Gradle daemon, a Kotlin daemon at the Gradle heap size and the Robolectric editor tests together ran it out of memory, and GitHub then kills the runner without a log. The Kotlin daemon is capped at 2 GB (`kotlin.daemon.jvmargs`), CI builds with `--max-workers=2`, and the editor tests start a fresh JVM every 4 classes (Robolectric's native graphics memory builds up). The unit-test step runs a watchdog: below 1.5 GB free it prints the largest processes and the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the largest test JVM, never Gradle or Kotlin; after 30 minutes it dumps every JVM and stops the build, so a hang names its test instead of timing out silently. The editor tests log each test's start.
