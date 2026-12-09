@@ -10,7 +10,9 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -108,8 +110,30 @@ class EditorRecordTest {
     }
 
     @After fun tearDown() {
-        if (vm.voiceover.recording) compose.onNodeWithContentDescription(RECORD_STOP).performClick()
+        if (vm.voiceover.recording) { vm.voiceover.stop(); waitFor { !vm.voiceover.recording } }
         graph.close()
+    }
+
+    /**
+     * While recording, the live take changes on every tick of the clock, so with the clock advancing on its own
+     * the UI is never idle and every node lookup would wait forever. The clock is held between [startRecording]
+     * and [stopped]; a frame is drawn on request ([frame]), and the ticks run in [waitFor].
+     */
+    private fun startRecording(button: SemanticsMatcher = hasContentDescription(RECORD_START)) {
+        compose.mainClock.autoAdvance = false
+        compose.onNode(button and hasClickAction()).performClick()
+        frame()
+    }
+
+    private fun frame() { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
+
+    /** Stops with the big button and waits for the take; the clock runs freely again. */
+    private fun stopped(done: () -> Boolean = { vm.voiceover.lastTake.value != null }) {
+        frame()
+        compose.onNodeWithContentDescription(RECORD_STOP).performClick()
+        waitFor { !vm.voiceover.recording && done() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
     }
 
     private fun tool(label: String) {
@@ -130,7 +154,7 @@ class EditorRecordTest {
         vm.setPlayhead(playhead); vm.settlePlayhead()
         openRecord()
         compose.onNodeWithText(MIC_REASON).assertExists()
-        compose.onNodeWithContentDescription(RECORD_START).performClick(); compose.waitForIdle()
+        startRecording()
         assertEquals("asked once, with the reason shown", 1, asked)
         assertTrue(vm.voiceover.recording)
         assertEquals(1, serviceStarts)
@@ -138,14 +162,12 @@ class EditorRecordTest {
         assertFalse("the video plays muted", vm.playback.monitor)
         // It grows on the timeline while recording.
         waitFor { (vm.voiceover.live.value?.frames ?: 0) > 48_000 }
-        compose.waitForIdle()
+        frame()
         val growing = checkNotNull(vm.voiceover.live.value?.placement)
         assertEquals(playhead, growing.startUs)
         compose.onNodeWithContentDescription(RECORD_STOP).assertExists()
 
-        compose.onNodeWithContentDescription(RECORD_STOP).performClick()
-        waitFor { vm.voiceover.lastTake.value != null }
-        compose.waitForIdle()
+        stopped()
         assertFalse(vm.voiceover.recording)
         assertNull(vm.voiceover.live.value)
         assertEquals(1, serviceEnds)
@@ -161,13 +183,11 @@ class EditorRecordTest {
         assertEquals("WAV", item.metadata.container)
 
         // Re-record: the take is replaced by a new one from the same place.
-        compose.onNode(hasText(RE_RECORD) and hasClickAction()).performClick(); compose.waitForIdle()
+        startRecording(hasText(RE_RECORD))
         assertTrue(vm.voiceover.recording)
         assertTrue("the first take is gone", takes().none { it.id == take.id })
         waitFor { (vm.voiceover.live.value?.frames ?: 0) > 24_000 }
-        compose.onNodeWithContentDescription(RECORD_STOP).performClick()
-        waitFor { !vm.voiceover.recording && vm.voiceover.lastTake.value != null && takes().isNotEmpty() }
-        compose.waitForIdle()
+        stopped { vm.voiceover.lastTake.value != null && takes().isNotEmpty() }
         assertEquals(playhead, takes().single().startUs)
         // Undo: the second take, then the delete of the first.
         vm.undo(); compose.waitForIdle()
@@ -183,11 +203,10 @@ class EditorRecordTest {
         shadowOf(context as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         openRecord()
         compose.onNodeWithContentDescription(HEAR_VIDEO).performClick(); compose.waitForIdle()
-        compose.onNodeWithContentDescription(RECORD_START).performClick(); compose.waitForIdle()
+        startRecording()
         assertEquals("already allowed: not asked", 0, asked)
         assertTrue(vm.playback.monitor)
-        compose.onNodeWithContentDescription(RECORD_STOP).performClick()
-        waitFor { !vm.voiceover.recording }
+        stopped()
     }
 
     @Test fun refusedThePanelSaysSoAndOffersTheAppSettings() {

@@ -49,7 +49,21 @@ jobs:
         run: ./gradlew -p buildSrc test
 
       - name: Assemble debug APK and run unit tests
-        run: ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace
+        # A watchdog: if the build runs past 30 minutes, every JVM's threads are dumped (so a hung test names
+        # itself in the log) and the build is stopped, instead of the job timing out with no log at all.
+        run: |
+          ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
+          pid=$!
+          ( sleep 1800
+            if kill -0 $pid 2>/dev/null; then
+              echo "::error::Unit tests still running after 30 minutes; thread dumps follow"
+              for j in $(jps -q); do echo "::group::jstack $j $(jps -l | grep "^$j ")"; jstack $j | head -n 400; echo "::endgroup::"; done
+              kill $pid
+            fi ) &
+          dog=$!
+          wait $pid; s=$?
+          kill $dog 2>/dev/null || true
+          exit $s
 
       - name: Check the built APK has no INTERNET permission (INF-05)
         run: |
