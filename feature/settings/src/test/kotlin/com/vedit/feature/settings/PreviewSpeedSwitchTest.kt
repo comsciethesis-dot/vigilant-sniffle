@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.isToggleable
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
@@ -53,7 +52,7 @@ class PreviewSpeedSwitchTest {
                 PreviewSpeedSwitch(s.showPreviewSpeed) { on -> scope.launch { settings.setShowPreviewSpeed(on) } }
             }
         }
-        val switch = compose.onNode(isToggleable() and hasAnyDescendant(hasText(SHOW_PREVIEW_SPEED)))
+        val switch = compose.onNode(isToggleable() and hasText(SHOW_PREVIEW_SPEED, substring = true))
         assertEquals(ToggleableState.Off, switch.fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         assertEquals(true, switch.fetchSemanticsNode().boundsInRoot.height / compose.density.density >= 55.5f)
         switch.performClick()
