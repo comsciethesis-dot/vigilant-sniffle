@@ -25,7 +25,7 @@ internal class VideoEncoder(
     /** Seconds between sync frames: 1 for exports, shorter for proxies so they seek fast (PRV-08). */
     keyFrameIntervalS: Float = 1f,
     /** H.264 or HEVC (EXP-08). */
-    codec: VideoCodec = VideoCodec.H264,
+    videoCodec: VideoCodec = VideoCodec.H264,
 ) : AutoCloseable {
     private val codec: MediaCodec = MediaCodec.createByCodecName(name)
     val inputSurface: Surface
@@ -34,7 +34,7 @@ internal class VideoEncoder(
         private set
 
     init {
-        val format = MediaFormat.createVideoFormat(codec.mime, size.width, size.height).apply {
+        val format = MediaFormat.createVideoFormat(videoCodec.mime, size.width, size.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setFloat(MediaFormat.KEY_FRAME_RATE, rate.numerator.toFloat() / rate.denominator)
@@ -50,7 +50,7 @@ internal class VideoEncoder(
             codec.start()
         } catch (e: Exception) {
             codec.release()
-            throw ExportFailure("The ${codec.label} encoder $name refused ${size.width}×${size.height} at ${rate.label} fps: ${e.message ?: e.javaClass.simpleName}", e)
+            throw ExportFailure("The ${videoCodec.label} encoder $name refused ${size.width}×${size.height} at ${rate.label} fps: ${e.message ?: e.javaClass.simpleName}", e)
         }
     }
 

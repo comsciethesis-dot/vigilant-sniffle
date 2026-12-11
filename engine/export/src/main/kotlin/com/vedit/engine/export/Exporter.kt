@@ -115,7 +115,7 @@ class Exporter(
         val mixer = TimelineMixer(resolver, ::SincResampler)
         try {
             val sound = loudnessPass()
-            video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink, codec = plan.codec)
+            video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink, videoCodec = plan.codec)
             audio = AudioEncoder(sink)
             val e = EglCore().also { egl = it }
             val w = e.createWindowSurface(video.inputSurface).also { window = it }

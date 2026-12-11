@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: first push, CI pending)._
+_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: compile fix pushed, CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -37,7 +37,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `PerformanceRenderTest` and `ProxyMaker`.
 - `main` (0.6.0-m6a): green, run 48865365671 on the PR #18 branch (unit 720 tests, 717 passed, 3 skipped; emulator 44 tests, 43 passed, 1 skipped).
-- This branch (Part B): first push; build and emulator runs pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
+- This branch (Part B): run 48873100932 failed to compile `:engine:export` (`VideoEncoder`'s new `codec` parameter hid its `MediaCodec` property); renamed to `videoCodec`. Re-run pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
 
 ## Open problems
 
