@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 14:50 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, CI green, PR not opened yet)._
+_Last updated: 2026-12-11 14:55 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, CI green, PR #15 open)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -18,7 +18,7 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 | Branch | Version | State |
 |---|---|---|
 | `main` | `0.5.0-m5a` (versionCode 15) | Milestone 5 Part A, merged (PR #14), CI green. Not yet checked by the owner on the phone. |
-| `claude/project-thread-8jefzm` | `0.5.0-m5b` (versionCode 16) | Milestone 5 Part B: transitions (FX-08..FX-10) and presets (FX-11). CI green (run 48799006558); no PR yet. |
+| `claude/project-thread-8jefzm` | `0.5.0-m5b` (versionCode 16) | Milestone 5 Part B: transitions (FX-08..FX-10) and presets (FX-11). CI green (run 48799006558); PR #15 into `main` open, waiting for the owner to merge. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
@@ -43,6 +43,6 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Ask the owner before opening the PR from this branch into `main`.
+1. Owner: merge PR #15 (https://github.com/comsciethesis-dot/vigilant-sniffle/pull/15) when ready.
 2. Owner: phone checklist for Parts A and B (DEVELOPMENT_STATUS.md, "Exact next step").
 3. Then Part C: colour (COL-01..COL-08, PRV-09, VID-11); split `Compositor.kt` first.

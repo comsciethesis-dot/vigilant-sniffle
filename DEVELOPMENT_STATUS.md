@@ -69,7 +69,7 @@ Proposed split; the owner may reorder it.
 
 ## Exact next step
 
-1. Owner's OK, then open the PR from `claude/project-thread-8jefzm` into `main`.
+1. PR #15 (`claude/project-thread-8jefzm` into `main`) is open; the owner merges it.
 2. **Owner:** install `vedit-studio-debug.apk` (0.5.0-m5b) from `debug-latest` and check, in airplane mode:
    1. Part A: Effects panel tiles, search and bookmarks; Adjust, Replace, Apply to; a clip's own Effects button; 1080p and 4K exports with stacked effects (RGB Split especially); Effects Studio Try on my video; Show preview speed.
    2. Part B: select a clip that touches the next one, tap Transition, try each tab; length, easing and direction change the preview; Crossfade sound; Apply to all cuts; a transition at a clip with no spare footage shows the held-frame note.
