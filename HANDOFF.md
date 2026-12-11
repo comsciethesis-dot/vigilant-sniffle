@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: CI memory fix pushed, CI pending)._
+_Last updated: 2026-12-11 23:05 UTC, on branch `claude/project-thread-ln1zm6` (docs only: Milestone 6 complete, CI results recorded after PR #19 merged)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,14 +17,14 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.6.0-m6a` (versionCode 19) | Milestone 5 complete, plus Milestone 6 Part A, preview performance (PR #18, merged 2026-12-11 on fully green CI). Part A, colour and the transition follow-ups not yet checked on the phone. |
-| `claude/project-thread-ln1zm6` | `0.6.1-m6b` (versionCode 20) | Milestone 6 Part B: export options (EXP-08, EXP-10..EXP-14), copy media into project (MED-16), codec default (SET-06), drift test (AUD-14), multi-track parity (QA-02); QA-03/QA-05 owner-run. Restarted from `main` after PR #18. CI pending. |
+| `main` | `0.6.1-m6b` (versionCode 20) | Milestone 6 complete: Part A preview performance (PR #18) and Part B export options (PR #19), both merged 2026-12-11 on fully green CI. Not yet checked on the phone. |
+| `claude/project-thread-ln1zm6` | `0.6.1-m6b` | Docs only: FEATURES.md statuses and CI results for Milestone 6. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 6 Part B (export options), IMPLEMENTED, CI pending.** User doc: [docs/EXPORT.md](docs/EXPORT.md); owner-run tests: [docs/BENCHMARK.md](docs/BENCHMARK.md); design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
+- **Milestone 6 Part B (export options), merged in PR #19 (CI run 48885547256 green).** User doc: [docs/EXPORT.md](docs/EXPORT.md); owner-run tests: [docs/BENCHMARK.md](docs/BENCHMARK.md); design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
   - Options model: `core/model/ExportOptions.kt` (`VideoCodec`, `ExportFormat`, `ExportRangeKind`); planning: `ExportPlanner.plan(..., selection)`, `plan/ExportRanges.kt`, HEVC share in `ExportBitrates`; encoders per codec: `EncoderSupport`, `EncoderChoice.limits`.
   - Encoding: `Exporter` (range offset for picture, sound and loudness), `SoundExport.kt` (M4A via `MuxerSink` audio-only, WAV via `WavWriter`), `GallerySave` (Music/ for sound).
   - Queue and history: `ExportJobs` (queue, `next`, `remove`), `ExportService` (runs the queue in one service, records every ending), `ExportHistoryStore` + `core/model/export/ExportHistory.kt`.
@@ -35,13 +35,13 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `PerformanceRenderTest` and `ProxyMaker`.
-- `main` (0.6.0-m6a): green, run 48865365671 on the PR #18 branch (unit 720 tests, 717 passed, 3 skipped; emulator 44 tests, 43 passed, 1 skipped).
-- This branch (Part B): run 48873100932 failed to compile (`VideoEncoder` parameter shadowing; fixed). Run 48874037280: build green, unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 48 passed, 2 skipped, 2 failed. Both failures were the test's own picture check: it read the centre pixel, and the photo fixture has a white disc in the centre, so the photo already counted as "white". The measured values were right: range tone at 499 999 µs (500 000 expected), WAV onset at sample 72 000 exactly, 10-minute export 18 000 frames, video and audio both 600 000 000 µs, tone at 598 499 999 µs (598 500 000 expected), multi-track PSNR 49.0–50.8 dB. The check now reads a corner quadrant. HEVC was skipped: the emulator's only HEVC encoder stops at 512×512. Run 48883405714 (same unit-test code as the green run before it): the runner's memory watchdog stopped an editor test JVM at 471 MB free, with the Kotlin compile daemon still holding about 1.8 GB. The build step now compiles first, stops the Kotlin daemon, then runs the unit tests. Re-run pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
+- Workflow: `.github/workflows/android.yml` (build job on every push; emulator job only on workflow_dispatch). Since PR #19 the build step compiles first, stops the Kotlin compile daemon, then runs unit tests (run 48883405714 ran the runner out of memory otherwise).
+- `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (the 4K export, and HEVC: the emulator's HEVC encoder stops at 512×512). Measured: 10-minute export, video and audio both 600 000 000 µs, picture and tone 1 µs apart; range tone at 499 999 µs (500 000 expected); WAV onset at sample 72 000 exactly; multi-track parity 49.0–50.8 dB.
+- Part A: run 48865365671 (unit 720, 717 passed, 3 skipped; emulator 44, 43 passed, 1 skipped).
 
 ## Open problems
 
-- Part B is not built yet: this environment has no Android SDK; CI is the first build. The export queue has no automated end-to-end test.
+- The export queue (EXP-14) has no automated end-to-end test. A real HEVC export has not been observed (emulator limit). This environment has no Android SDK.
 - Colour, the transition follow-ups, Part A and Part B haven't been checked on the phone (lists in DEVELOPMENT_STATUS.md); QA-03 and QA-05 need the owner (docs/BENCHMARK.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
 - LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
@@ -58,5 +58,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get Part B fully green on CI (push build, then the emulator job by workflow_dispatch), fix what fails, merge into `main` (owner's standing authorization).
-2. Then tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.
+1. Milestone 7 (offline AI) when the coordinator starts it, branched from `main`.
+2. Owner's phone checks: DEVELOPMENT_STATUS.md lists for Milestone 6 Parts A and B, colour and the transition follow-ups; QA-03 and QA-05 in docs/BENCHMARK.md.
