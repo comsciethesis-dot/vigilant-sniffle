@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 // Speech models on sherpa-onnx (Milestone 7): loading imported models by their manifest. Runs only inside the AI
 // engine's own process (:ai:runtime), because a model the native library can't use may end that process.
 plugins {
@@ -29,7 +31,7 @@ val verifySherpaOnnx = tasks.register("verifySherpaOnnxAar") {
     inputs.files(files)
     doLast {
         val f = files.singleFile
-        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        val sha = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
         if (sha != expected) throw GradleException("sherpa-onnx AAR ${f.name} has SHA-256 $sha, expected $expected")
         logger.lifecycle("sherpa-onnx AAR checksum OK ($sha)")
     }

@@ -36,7 +36,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
 - `main` (0.6.1-m6b): green on the PR #19 branch (see DEVELOPMENT_STATUS.md).
-- This branch: first push, CI pending. Local JVM runs (no Android SDK here): `ModelDetectorTest` 9/9, `ModelChecksTest` 6/6, `AiWireTest` 1/1, `ModelImportTest` 8/8; a real Moonshine archive (107 MB) imported locally in 10 s; `SherpaModels` compiled against the real sherpa-onnx 2.0.4 classes.
+- This branch: run 48896512573 stopped at configuration: `:ai:speech/build.gradle.kts` used `java.security` where `java` means the Java extension (fixed with an import). Re-run pending. Local JVM runs (no Android SDK here): `ModelDetectorTest` 9/9, `ModelChecksTest` 6/6, `AiWireTest` 1/1, `ModelImportTest` 8/8; a real Moonshine archive (107 MB) imported locally in 10 s; `SherpaModels` compiled against the real sherpa-onnx 2.0.4 classes.
 
 ## Open problems
 
