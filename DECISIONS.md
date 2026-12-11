@@ -416,6 +416,17 @@ Saved in app storage as `fx-presets.json` (outside every project, offered in all
 ### 2026-12-11 — Version code 16
 0.5.0-m5b, same key. Manifest schema v11.
 
+**2026-12-11 — Split-clip transitions deferred (owner); superseded the same day, see below.** With the keep-length design, a transition on a cut inside one continuous video shows the same frame on both sides, so Crossfade, Dissolve, Wipe, Clock Wipe, Circle, Slide and Push can't be seen there (found on the phone with 0.5.0-m5b). The proposed fix (each side uses its own frames on such a cut, length kept) was offered; the owner chose to deal with more important work first. Recorded as a known limit on FX-09 and FX-10; not to be built without asking.
+
+### 2026-12-11 — Split clips: each side plays its own frames at half speed
+The owner asked for transitions to show on a split. On a cut inside one continuous piece of footage (same media, both moving at the same speed, the second starting within 1 ms of where the first's source ends), each side maps the transition span onto its own half: the outgoing clip plays from the span's start to its last frame, the incoming one from its first frame, both at half speed. This keeps the timeline length (the locked keep-length decision), has no jump at either end, and keeps the two pictures half the length apart. The shared mixer leaves the sound alone there (crossfading identical, correlated sound would rise by up to 3 dB). Other cuts are unchanged.
+
+### 2026-12-11 — Preview holds one side of a heavy transition
+Two 4K 60 fps decodes exceed the GT 50 Pro's measured budget (one 3840×2160@60 point across its decoders). During preview playback only, when a frame with a transition is over budget, one side holds a still: before the cut the incoming clip's first frame, from the cut the outgoing clip's last frame, so a single decoder advances and none seeks; the incoming decoder is opened on that frame. A badge says the preview is simplified; paused frames and exports draw both sides in full. Proxies (PRV-08, Milestone 6) remain the general answer.
+
+### 2026-12-11 — Version code 17
+0.5.1-m5b, same key. No schema change.
+
 ### 2026-12-11 — Colour as effect clips
 Adjust (the grade) and Chroma key are effect clips on Effects tracks (`ColorDefs`), not a new per-clip property. They reuse what Part A built and the owner checked: Apply to (All layers below / Main track only / One layer), keyframes of every setting (KF-05), split carrying settings on, presets, undo, and the one draw path in `Compositor.renderFrame`. CapCut has both an adjustment layer and per-clip Adjust; here the toolbar's Filters and Adjust add the adjustment layer, and a clip's Filters, Adjust and Chroma key add a colour clip spanning that clip on its layer only, reopening it rather than adding a second one. The trade-off, as with a clip's Effects button in Part A: moving the clip later does not move its colour clip. Colour tools are not in the effects library (52 effects stay 52) and have their own shaders (`ColorRenderer`).
 
@@ -437,6 +448,6 @@ Holding the compare button sets a flag that makes the preview draw the timeline 
 ### 2026-12-11 — Chroma key without a picker from the preview
 The key colour is chosen from swatches (pure, studio green and blue first, then the effect colours). CapCut's picker that samples the preview needs a read-back of the decoded frame under the finger; it is not built in Part C (see FEATURES.md VID-11 notes).
 
-### 2026-12-11 — Version code 17
-0.5.0-m5c, same key. Manifest schema v12.
+### 2026-12-11 — Version code 18
+0.5.2-m5c, same key. Manifest schema v12. Part C was started as 0.5.0-m5c (code 17); the transition follow-ups took 0.5.1-m5b with code 17 on `main` first, so Part C moved up to keep both numbers rising.
 

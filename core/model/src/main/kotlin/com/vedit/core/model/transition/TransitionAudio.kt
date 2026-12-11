@@ -48,7 +48,8 @@ object TransitionAudio {
         for (track in t.tracks) {
             if (track.kind != TrackKind.VIDEO || track.transitions.isEmpty()) continue
             for (p in Transitions.placed(track)) {
-                if (!p.transition.audioCrossfade) continue
+                // On a cut inside one continuous video the sound already runs on unbroken: nothing to cross.
+                if (!p.transition.audioCrossfade || Transitions.continuous(p)) continue
                 val cut = p.cutUs
                 val outLink = p.from.linkId
                 val inLink = p.to.linkId

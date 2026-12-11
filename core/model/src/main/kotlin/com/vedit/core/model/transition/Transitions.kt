@@ -36,6 +36,9 @@ data class ActiveTransition(
  * so the transitions at a clip's two ends never overlap.
  */
 object Transitions {
+    /** How far apart (µs of source) the two sides of a cut may be and still count as one continuous piece. */
+    const val CONTINUOUS_TOLERANCE_US = 1_000L
+
     private fun isPicture(c: Clip) = c.kind == ClipKind.VIDEO || c.kind == ClipKind.IMAGE
 
     /** The longest transition between [a] and [b]: an even number of microseconds within half of each, at most 5 s. */
@@ -101,6 +104,33 @@ object Transitions {
         return raw.coerceIn(0L, last)
     }
 
+    /**
+     * True when [p] is a cut inside one continuous piece of footage (typically a split): the same media, both
+     * moving at the same speed, the second starting within a millisecond of where the first's source ends. Footage
+     * past the edges would then show the same frame on both sides, so [sideSourceUs] plays each side's own frames.
+     */
+    fun continuous(p: PlacedTransition): Boolean {
+        val a = p.from
+        val b = p.to
+        if (a.mediaId != b.mediaId || !a.isMoving || !b.isMoving || a.kind != ClipKind.VIDEO || b.kind != ClipKind.VIDEO) return false
+        if (a.speedPercent != b.speedPercent) return false
+        val aEnd = a.sourceInUs + Speed.sourceSpan(a.durationUs, a.speedPercent)
+        return kotlin.math.abs(b.sourceInUs - aEnd) <= CONTINUOUS_TOLERANCE_US
+    }
+
+    /**
+     * The source time [clip] (one side of [p]) shows at [timeUs] inside the transition. Normally its own mapping,
+     * with footage past its edges ([sourceUs]). On a [continuous] cut each side instead plays its own frames at half
+     * speed across the span: the outgoing clip from the span's start up to its last frame, the incoming one from its
+     * first frame on. There is no jump at either end, and the two pictures stay half the length apart.
+     */
+    fun sideSourceUs(p: PlacedTransition, clip: Clip, timeUs: Long): Long {
+        if (!continuous(p)) return if (clip.covers(timeUs)) clip.sourceTimeAt(timeUs) else sourceUs(clip, timeUs)
+        val half = (timeUs - p.startUs).coerceIn(0L, p.transition.durationUs) / 2
+        val local = if (clip.id == p.from.id) minOf(p.startUs + half, p.cutUs - 1) else p.cutUs + half
+        return sourceUs(clip, local)
+    }
+
     /** Timeline time of footage [clip]'s source has after its end (unlimited for photos and freeze frames). */
     fun spareAfterUs(clip: Clip): Long {
         if (!clip.isMoving) return Long.MAX_VALUE
@@ -119,6 +149,7 @@ object Transitions {
      * substitution).
      */
     fun held(p: PlacedTransition): Pair<Long, Long> {
+        if (continuous(p)) return 0L to 0L
         val after = p.endUs - p.cutUs
         val before = p.cutUs - p.startUs
         return maxOf(0L, after - spareAfterUs(p.from)) to maxOf(0L, before - spareBeforeUs(p.to))

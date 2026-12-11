@@ -113,7 +113,8 @@ object FramePlanner {
                     when {
                         item == null -> problems += LayerProblem(clip.id, "Unknown media", "The clip refers to media that is not in this project.")
                         reason != null -> problems += LayerProblem(clip.id, item.displayName, reason)
-                        else -> topDown += layerFor(track.id, clip, item, canvas, timeUs).copy(transition = TransitionSide(tr, incoming))
+                        else -> topDown += layerFor(track.id, clip, item, canvas, timeUs)
+                            .copy(sourceUs = Transitions.sideSourceUs(tr.placed, clip, timeUs), transition = TransitionSide(tr, incoming))
                     }
                 }
                 continue
@@ -156,7 +157,10 @@ object FramePlanner {
         .flatMap { track -> track.clips.asSequence().map { track to it }.filter { (tr, c) -> Transitions.visibleFromUs(tr, c) in (fromUs + 1)..untilUs } }
         .mapNotNull { (track, clip) ->
             val item = media[clip.mediaId]?.takeIf { it.id !in unavailable } ?: return@mapNotNull null
-            layerFor(track.id, clip, item, canvas, Transitions.visibleFromUs(track, clip))
+            val from = Transitions.visibleFromUs(track, clip)
+            val layer = layerFor(track.id, clip, item, canvas, from)
+            // The frame the transition into it starts on (a split's incoming side starts on its own first frame).
+            Transitions.placed(track).firstOrNull { it.to.id == clip.id }?.let { p -> layer.copy(sourceUs = Transitions.sideSourceUs(p, clip, from)) } ?: layer
         }
         .toList()
 

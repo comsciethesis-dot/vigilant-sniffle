@@ -1,12 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Part C (colour), 0.5.0-m5c, on `claude/project-thread-5fs6nx`. Parts A and B (0.5.0-m5b) are merged into `main`. TXT-13 still postponed._
+_Last updated: 2026-12-11, Milestone 5 Part C (colour), 0.5.2-m5c, on `claude/project-thread-5fs6nx`. Parts A and B (0.5.0-m5b, VERIFIED by the owner) and the transition follow-ups (0.5.1-m5b, PR #16) are merged into `main`, and `main` is merged into this branch. TXT-13 still postponed._
 
 ## Where milestone work stopped
 
 ## Part C (colour, in progress)
 
-COL-01..COL-08, PRV-09, VID-11 and colour keyframes (KF-05) are IMPLEMENTED on `claude/project-thread-5fs6nx` (based on `main` 4588562). See docs/COLOR.md and the DECISIONS.md entries of 2026-12-11 from "Colour as effect clips".
+COL-01..COL-08, PRV-09, VID-11 and colour keyframes (KF-05) are IMPLEMENTED on `claude/project-thread-5fs6nx` (based on `main` 4588562, with `main` after PR #16 merged in). See docs/COLOR.md and the DECISIONS.md entries of 2026-12-11 from "Colour as effect clips".
 
 - **Model:** `ColorDefs` (Adjust `color`, Chroma key `chroma_key`: effect clips with many settings, outside the effects library), `ColorGrade` (settings → working units, built-in filter added on top), `ColorMath` (CPU reference), `ToneCurve`, `CubeLut`, `ColorPresets` (14 looks), `ColorEdits` (open on a clip, LUT, filter, tab reset, before/after). Schema v12: `VideoEffect.lutId` (`Migrations.v11ToV12`, fixture `manifest-v11.json`).
 - **Storage:** `LutStore` (`files/luts/<id>.cube`, `luts.json`), `EffectPreset.lutId`.
@@ -17,7 +17,7 @@ COL-01..COL-08, PRV-09, VID-11 and colour keyframes (KF-05) are IMPLEMENTED on `
 - **Not built:** a chroma key picker that samples the preview (swatches only).
 
 
-## Part B (complete, CI green, not merged)
+## Part B (complete, merged in PR #15, VERIFIED by the owner 2026-12-11)
 
 FX-08..FX-11 are TESTED on `claude/project-thread-8jefzm` (based on `main` 4338ad9). CI run 48799006558 (workflow_dispatch, a94646f): build job 645 unit tests, 643 passed, 0 failed, 2 skipped (almost certainly the glslang shader tests); manifest policy and APK gate passed; `debug-latest` holds 0.5.0-m5b, 28 521 249 bytes, SHA-256 99e5db13…. Emulator job (API 36): 34 tests, 33 passed, 0 failed, 1 skipped (the 4K export); both `TransitionsRenderTest` tests passed (dB figures not printed: the logcat filter lacked the tag, now added). Fixed on CI: a transition settings recompose bug and three test issues.
 
@@ -25,7 +25,7 @@ FX-08..FX-11 are TESTED on `claude/project-thread-8jefzm` (based on `main` 4338a
 - **Engine:** `TransitionGlsl` and `TransitionRenderer` inside `Compositor.renderFrame` (one path for preview, export and tiles); `FramePlanner` plans both clips during a transition; `MixEngine` and `AudioMixPlan` mix the crossfade.
 - **Presets:** `FxPresetStore` (`fx-presets.json`, atomic write, damaged file kept as `.bad`); effect presets in the Effects panel (Mine) and Adjust (Save preset); transition presets in the Transitions panel.
 - **Editor:** a clip touching the next clip gets a **Transition** tool; the panel replaces the timeline and toolbar (tabs, moving tiles, None, length, easing, settings, Crossfade sound, Apply to all cuts, Save preset, Play); the timeline shows a bow-tie mark on each cut with a transition.
-- **Not verified on the phone:** how the 16 transitions look and play, the sound crossfade, presets across restarts, and an export with transitions on the GT 50 Pro.
+- **Owner's phone check, 2026-12-11:** Part A and Part B checklists passed; 4K 60 fps export of real video 2160×3840 at about 65 Mbps. Found: shape transitions are invisible on a split of one continuous video (fix deferred), and preview shows "can't keep up" during a transition between 4K 60 fps clips. Both are listed in HANDOFF.md, Open problems.
 
 ## Part A (complete)
 
@@ -80,17 +80,13 @@ Proposed split; the owner may reorder it.
 - **Part C, colour (COL-01..COL-08, KF-05 colour, PRV-09, VID-11):** exposure, brightness, contrast, saturation, temperature, tint and highlights, shadows, whites, blacks (MUST); `.cube` LUT import with intensity (MUST); colour preview-vs-export test (MUST); HSL, RGB curves, colour wheels, colour presets (SHOULD); before/after comparison (SHOULD); chroma key (SHOULD).
 - Milestone 5 counts as done when every MUST above is at least TESTED. TXT-13 (M3 Part E) is still postponed.
 
+## Transition follow-ups (0.5.1-m5b, TESTED on CI run 48822184241)
+
+Built at the owner's request after the phone check: transitions on split clips (each side plays its own frames at half speed), a preview that holds one side of a transition still when both clips can't be decoded (two 4K 60 fps videos), and a tappable button on each cut. See HANDOFF.md "Latest work", docs/TRANSITIONS.md and DECISIONS.md (2026-12-11). CI: unit 653 of 655 passed (2 skipped), emulator 33 of 34 passed (1 skipped, the 4K export). Not yet checked on the phone.
+
 ## Exact next step
 
 **Part C:** CI green on `claude/project-thread-5fs6nx` (build and emulator jobs), then the PR into `main`, merged on green (owner's standing approval, 2026-12-11). Then the owner's phone check of colour: Filters and Adjust from the toolbar and a clip, every tab, keyframed colour, hold to compare, importing a `.cube` LUT, chroma key on a green-screen clip, and an export with grading.
 
-Earlier list (Parts A and B):
 
-1. PR #15 (`claude/project-thread-8jefzm` into `main`) is open; the owner merges it.
-2. **Owner:** install `vedit-studio-debug.apk` (0.5.0-m5b) from `debug-latest` and check, in airplane mode:
-   1. Part A: Effects panel tiles, search and bookmarks; Adjust, Replace, Apply to; a clip's own Effects button; 1080p and 4K exports with stacked effects (RGB Split especially); Effects Studio Try on my video; Show preview speed.
-   2. Part B: select a clip that touches the next one, tap Transition, try each tab; length, easing and direction change the preview; Crossfade sound; Apply to all cuts; a transition at a clip with no spare footage shows the held-frame note.
-   3. Save and reuse an effect preset and a transition preset; they survive an app restart.
-   4. Export a project with transitions; it looks and sounds like the preview.
-   5. Old projects open unchanged (schema v11).
-3. Part C (colour): split `Compositor.kt` (~477 lines) first.
+Also open: the owner's phone check of the transition follow-ups (split clip with Clock Wipe; two 4K 60 fps videos with a transition; the cut button).

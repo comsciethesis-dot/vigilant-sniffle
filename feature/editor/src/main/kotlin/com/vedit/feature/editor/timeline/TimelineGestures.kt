@@ -82,13 +82,15 @@ data class GestureEnv(
 ) {
     val snap: SnapSettings get() = SnapSettings(snapping, axis.durationOf(SNAP_DP * dp), axis.playheadUs)
 
-    fun hitTester() = TimelineHitTester(timeline, axis, rows, rulerHeight, scrollY, HANDLE_DP * dp, MARKER_SLOP_DP * dp, KEYFRAME_SLOP_DP * dp)
+    fun hitTester() = TimelineHitTester(timeline, axis, rows, rulerHeight, scrollY, HANDLE_DP * dp, MARKER_SLOP_DP * dp, KEYFRAME_SLOP_DP * dp, CUT_SLOP_DP * dp)
 
     private companion object {
         const val SNAP_DP = 12f
         const val HANDLE_DP = 24f
         const val MARKER_SLOP_DP = 20f
         const val KEYFRAME_SLOP_DP = 14f
+        /** Half of the 24 dp transition button on a cut, plus a little slop. */
+        const val CUT_SLOP_DP = 14f
     }
 }
 
@@ -99,6 +101,8 @@ interface TimelineInput {
     fun tapEmpty()
     fun tapMarker(markerId: String)
     fun tapKeyframe(clipId: String, offsetUs: Long)
+    /** The transition button on the cut after [fromClipId] (FX-08). */
+    fun tapCut(fromClipId: String)
     fun tapRuler(timeUs: Long)
     fun scrub(playheadUs: Long)
     fun settle()
@@ -134,6 +138,7 @@ fun Modifier.timelineGestures(env: () -> GestureEnv, input: TimelineInput, scope
                     is Hit.OnClip -> input.tapClip(hit.clipId)
                     is Hit.OnMarker -> input.tapMarker(hit.markerId)
                     is Hit.OnKeyframe -> input.tapKeyframe(hit.clipId, hit.offsetUs)
+                    is Hit.OnCut -> input.tapCut(hit.fromClipId)
                     Hit.OnRuler -> input.tapRuler(e.axis.time(down.position.x))
                     is Hit.OnTrack, Hit.Nothing -> input.tapEmpty()
                 }
