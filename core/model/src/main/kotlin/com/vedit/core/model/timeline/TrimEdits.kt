@@ -88,13 +88,17 @@ object TrimEdits {
             // the content (KF-06), so they move earlier by the frames trimmed off; ones that leave the visible
             // range are kept.
             ripple -> fm.keyframesShifted(
-                c.copy(endUs = fm.timeOf(end - delta), sourceInUs = fm.advanceSource(c, delta)),
+                c.copy(endUs = fm.timeOf(end - delta), sourceInUs = fm.advanceSource(c, delta)).effectTimeShifted(fm.timeOf(start + delta) - c.startUs),
                 fm.timeOf(start + delta) - c.startUs,
             )
             else -> fm.keyframesShifted(
-                c.copy(startUs = fm.timeOf(start + delta), sourceInUs = fm.advanceSource(c, delta)),
+                c.copy(startUs = fm.timeOf(start + delta), sourceInUs = fm.advanceSource(c, delta)).effectTimeShifted(fm.timeOf(start + delta) - c.startUs),
                 fm.timeOf(start + delta) - c.startUs,
             )
         }
     }
 }
+
+/** An effect clip whose head was trimmed by [deltaUs]: its effect time stays with the content, as its keyframes do. */
+private fun Clip.effectTimeShifted(deltaUs: Long): Clip =
+    videoEffect?.let { copy(videoEffect = it.copy(timeOffsetUs = it.timeOffsetUs + deltaUs)) } ?: this

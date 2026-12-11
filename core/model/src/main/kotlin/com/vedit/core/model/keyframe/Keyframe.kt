@@ -22,13 +22,36 @@ data class KeyValues(
     val crop: CropRect = CropRect.FULL,
     /** Sound volume, 1.0 = 100% (AUD-04); interpolated in decibels. Schema v8. */
     val volume: Double = 1.0,
+    /**
+     * An effect clip's settings (KF-05), by storage key (`EffectSetting.keys`): blended with the keyframe's easing,
+     * except choices (keys ending in `#`), which hold until the next keyframe. Empty for other clips. Schema v10.
+     */
+    val params: Map<String, Double> = emptyMap(),
 ) {
     /** [v] with these values in place of its animatable ones. */
     fun applyTo(v: ClipVisual): ClipVisual =
         v.copy(x = x, y = y, scale = scale, scaleX = scaleX, scaleY = scaleY, rotation = rotation, opacity = opacity, crop = crop)
 
     companion object {
-        fun of(v: ClipVisual, volume: Double = 1.0): KeyValues = KeyValues(v.x, v.y, v.scale, v.scaleX, v.scaleY, v.rotation, v.opacity, v.crop, volume)
+        fun of(v: ClipVisual, volume: Double = 1.0, params: Map<String, Double> = emptyMap()): KeyValues =
+            KeyValues(v.x, v.y, v.scale, v.scaleX, v.scaleY, v.rotation, v.opacity, v.crop, volume, params)
+
+        /** Effect settings [p] of the way from [a] to [b] (KF-05): numbers, angles, colours and points blend; choices hold. */
+        fun lerpParams(a: Map<String, Double>, b: Map<String, Double>, p: Double): Map<String, Double> {
+            if (a.isEmpty() && b.isEmpty()) return a
+            val out = LinkedHashMap<String, Double>()
+            for (k in a.keys + b.keys) {
+                val u = a[k]
+                val v = b[k]
+                out[k] = when {
+                    u == null -> v!!
+                    v == null -> u
+                    com.vedit.core.model.effect.EffectSetting.isStepKey(k) -> u
+                    else -> u + (v - u) * p
+                }
+            }
+            return out
+        }
     }
 }
 
@@ -101,6 +124,7 @@ object Keyframes {
             crop = CropRect(l(a.crop.left, b.crop.left), l(a.crop.top, b.crop.top), l(a.crop.right, b.crop.right), l(a.crop.bottom, b.crop.bottom)),
             // Volume moves evenly in decibels, so a fade by keyframes sounds smooth and reaches true silence at 0% (KF-04).
             volume = AudioGain.lerpDb(a.volume, b.volume, p),
+            params = KeyValues.lerpParams(a.params, b.params, p),
         )
     }
 

@@ -1,0 +1,75 @@
+package com.vedit.core.model.effect
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** FX-01: the registry holds the owner's 52 effects with their exact names, groups and order, and valid settings. */
+class EffectRegistryTest {
+    private val expected = linkedMapOf(
+        EffectGroup.BASIC to listOf("Blur", "Sharpen", "Vignette", "Grain", "Soft Glow", "Bloom"),
+        EffectGroup.LENS to listOf("Lens Blur", "Zoom Blur", "Motion Blur", "Tilt Shift", "Fisheye", "Lens Flare", "Chromatic Aberration"),
+        EffectGroup.RETRO to listOf("VHS", "Old Film", "Film Scratches", "Light Leaks", "Dust", "Scan Lines", "8-bit"),
+        EffectGroup.GLITCH to listOf("Glitch", "RGB Split", "Pixelate", "Block Glitch", "Digital Noise", "Signal Lost"),
+        EffectGroup.MOTION to listOf("Camera Shake", "Zoom Pulse", "Swing", "Wobble", "Heartbeat", "Slow Zoom"),
+        EffectGroup.DISTORT to listOf("Wave", "Ripple", "Swirl", "Bulge", "Pinch", "Kaleidoscope", "Mirror"),
+        EffectGroup.SPLIT to listOf("Split 2", "Split 4", "Split 9"),
+        EffectGroup.LIGHT to listOf("Neon Edges", "Light Sweep", "Flash", "Strobe", "Sparkle", "Rainbow Light"),
+        EffectGroup.PARTY to listOf("Confetti", "Disco Lights", "Snow", "Rain"),
+    )
+
+    @Test fun holdsAll52EffectsWithExactNamesGroupsAndOrder() {
+        assertEquals(52, EffectRegistry.ALL.size)
+        assertEquals(expected.keys.toList(), EffectGroup.entries.toList())
+        assertEquals(expected.values.flatten(), EffectRegistry.ALL.map { it.name })
+        for ((group, names) in expected) assertEquals(group.label, names, EffectRegistry.inGroup(group).map { it.name })
+        assertEquals("ids are unique", 52, EffectRegistry.ALL.map { it.id }.toSet().size)
+        EffectRegistry.ALL.forEach { assertTrue("${it.name} has a description", it.description.length in 20..140) }
+    }
+
+    @Test fun everySettingHasAValidRangeAndDefaultAndOneToThreeSettings() {
+        for (def in EffectRegistry.ALL) {
+            assertTrue(def.name, def.settings.size in 1..3)
+            for (s in def.settings) {
+                assertTrue("${def.name}.${s.id} label", s.label.isNotBlank())
+                when (s) {
+                    is EffectSetting.Number -> assertTrue("${def.name}.${s.id}", s.min < s.max && s.default in s.min..s.max)
+                    is EffectSetting.Angle -> assertTrue(s.default in 0.0..360.0)
+                    is EffectSetting.Choice -> assertTrue(s.options.size >= 2 && s.default in s.options.indices)
+                    is EffectSetting.Point -> assertTrue(s.defaultX in 0.0..1.0 && s.defaultY in 0.0..1.0)
+                    is EffectSetting.Colour -> assertTrue(s.defaults.values.all { it in 0.0..1.0 })
+                }
+                // Defaults are inside the range, and out-of-range or broken values are brought back in.
+                for (k in s.keys) {
+                    val d = s.defaults.getValue(k)
+                    assertEquals("${def.name}.$k default kept", d, s.clamp(k, d), 0.0)
+                    assertTrue(s.clamp(k, 1e9) <= 1e9 && s.clamp(k, Double.NaN).isFinite())
+                }
+            }
+            assertEquals(def.settings.flatMap { it.keys }.toSet(), def.defaults.keys)
+        }
+        // Every kind of setting is used somewhere.
+        val kinds = EffectRegistry.ALL.flatMap { it.settings }.map { it::class }.toSet()
+        assertEquals(5, kinds.size)
+    }
+
+    @Test fun driveIsFiniteAtDefaultsAndExtremes() {
+        for (def in EffectRegistry.ALL) {
+            val variants = listOf(def.defaults, def.normalized(def.defaults.mapValues { 1e9 }), def.normalized(def.defaults.mapValues { -1e9 }))
+            for (values in variants) for (us in listOf(0L, 333_333L, 2_999_999L, 60_000_000L)) {
+                val d = def.drive(DriveInput(def, values, us, 3_000_000, 42, 16.0 / 9))
+                assertEquals(16, d.p.size)
+                assertTrue("${def.name} at $us: ${d.p.toList()}", d.p.all { it.isFinite() } && d.flash.isFinite())
+                if (!def.flashing) assertEquals("${def.name} changes no overall brightness", 0f, d.flash, 0f)
+            }
+        }
+    }
+
+    @Test fun searchMatchesNamesIgnoringCaseAndSpaces() {
+        assertEquals(listOf("Blur", "Lens Blur", "Zoom Blur", "Motion Blur"), EffectRegistry.search("blur").map { it.name })
+        assertEquals(listOf("Light Leaks", "Light Sweep", "Rainbow Light", "Disco Lights"), EffectRegistry.search("LIGHT").map { it.name })
+        assertEquals(listOf("RGB Split"), EffectRegistry.search("rgbsp").map { it.name })
+        assertEquals(52, EffectRegistry.search("  ").size)
+        assertTrue(EffectRegistry.search("xyz").isEmpty())
+    }
+}

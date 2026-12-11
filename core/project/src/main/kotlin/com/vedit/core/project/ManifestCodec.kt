@@ -63,7 +63,18 @@ class ManifestCodec(
             throw ManifestException.Corrupt(e.message ?: "invalid values", e)
         }
         if (manifest.id.isBlank()) throw ManifestException.Corrupt("the project id is empty")
-        return withKnownAnimations(manifest)
+        return withKnownEffects(withKnownAnimations(manifest))
+    }
+
+    /**
+     * Video effects whose id this version doesn't know (from a newer version) load as disabled clips with a log entry, never
+     * a crash or a guess (FX-01); known ones get their settings kept in range.
+     */
+    private fun withKnownEffects(m: ProjectManifest): ProjectManifest {
+        val t = m.timeline
+        if (t.tracks.none { tr -> tr.clips.any { it.videoEffect != null } }) return m
+        val tracks = t.tracks.map { tr -> tr.copy(clips = tr.clips.map { c -> c.videoEffect?.let { c.copy(videoEffect = it.sanitized()) } ?: c }) }
+        return m.copy(timeline = t.copy(tracks = tracks))
     }
 
     /** Text animations whose preset this version doesn't know become None, with a log entry (TXT-07). */
@@ -100,7 +111,7 @@ class ManifestCodec(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION: Int = 9
+        const val CURRENT_SCHEMA_VERSION: Int = 10
 
         val json: Json = Json {
             prettyPrint = true

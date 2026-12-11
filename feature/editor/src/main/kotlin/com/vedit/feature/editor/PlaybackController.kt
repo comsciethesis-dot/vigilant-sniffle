@@ -121,6 +121,8 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
         if (results.isNotEmpty()) renderer.clearFailures()
     }
 
+    /** The preview's measured speed (Settings › Show preview speed). */
+    fun framesPerSecond(): Int = renderer.framesPerSecond()
     fun attach(surface: android.view.Surface, width: Int, height: Int) = renderer.attach(surface, width, height)
     fun resize(width: Int, height: Int) = renderer.resize(width, height)
     fun detach() = renderer.detach()

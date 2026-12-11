@@ -33,6 +33,10 @@ import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.OpenWith
@@ -100,7 +104,21 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
+        // FX-01: an effect clip spanning this clip, applied to this clip's layer.
+        Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
     }
+}
+
+/** The tools of a selected effect clip (FX-01, FX-02): Replace, Adjust, Apply to, Split, Duplicate and Delete. */
+@Composable
+internal fun EffectClipTools(vm: EditorViewModel) {
+    val a = vm.actions
+    Tool(Icons.Outlined.FindReplace, "Replace") { vm.effects.open(EffectPanel.BROWSE) }
+    Tool(Icons.Outlined.Tune, "Adjust") { vm.effects.open(EffectPanel.ADJUST) }
+    Tool(Icons.Outlined.Layers, "Apply to") { vm.effects.open(EffectPanel.APPLY_TO) }
+    Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
+    Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
+    Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
 }
 
 /** The controls of one clip sub-level. */

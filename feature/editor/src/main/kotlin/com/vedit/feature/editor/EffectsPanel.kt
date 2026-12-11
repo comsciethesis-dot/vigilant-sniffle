@@ -1,0 +1,214 @@
+package com.vedit.feature.editor
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vedit.core.model.VLog
+import com.vedit.core.model.effect.EffectDef
+import com.vedit.core.model.effect.EffectGroup
+import com.vedit.core.model.effect.EffectRegistry
+import com.vedit.core.ui.CyclingFrames
+import com.vedit.engine.render.text.TileFrames
+
+const val EFFECTS_PANEL_TAG = "effects-panel"
+const val EFFECTS_SEARCH = "Search effects"
+const val EFFECTS_BOOKMARKS = "Bookmarked effects"
+const val EFFECTS_SEARCH_FIELD = "Effect name"
+const val EFFECTS_GRID = "Effects"
+const val EFFECTS_DONE = "Close Effects"
+const val EFFECTS_TOOL = "Effects"
+
+fun effectGroupTag(g: EffectGroup) = "effect-group-${g.label}"
+
+/** What the grid lists: one group, search results across all groups, or the bookmarks. */
+private enum class FxMode { GROUP, SEARCH, BOOKMARKS }
+
+/**
+ * The Effects panel (FX-01, FX-03), in place of the timeline and the toolbar, like the text Animations tab: search
+ * and bookmark buttons, the group tabs, and 4 moving tiles per row with each effect's full name. Tapping a tile adds
+ * an effect clip at the playhead (or replaces the selected effect clip's effect) and plays it; a long press
+ * bookmarks it; the check mark closes the panel.
+ */
+@Composable
+internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
+    var groupIndex by rememberSaveable { mutableIntStateOf(0) }
+    var modeIndex by rememberSaveable { mutableIntStateOf(FxMode.GROUP.ordinal) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val group = EffectGroup.entries[groupIndex]
+    val mode = FxMode.entries[modeIndex]
+    val bookmarks by vm.effects.bookmarks.collectAsStateWithLifecycle()
+    // Read as state, so the chosen tile follows edits, undo and the selection.
+    vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    vm.view.collectAsStateWithLifecycle().value
+    val current = vm.effects.currentId()
+    BackHandler { vm.effects.close() }
+    Column(modifier.testTag(EFFECTS_PANEL_TAG).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Row(Modifier.fillMaxWidth().height(TOUCH), verticalAlignment = Alignment.CenterVertically) {
+            HeaderButton(Icons.Outlined.Search, EFFECTS_SEARCH, mode == FxMode.SEARCH) {
+                modeIndex = if (mode == FxMode.SEARCH) FxMode.GROUP.ordinal else FxMode.SEARCH.ordinal
+            }
+            HeaderButton(if (mode == FxMode.BOOKMARKS) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, EFFECTS_BOOKMARKS, mode == FxMode.BOOKMARKS) {
+                modeIndex = if (mode == FxMode.BOOKMARKS) FxMode.GROUP.ordinal else FxMode.BOOKMARKS.ordinal
+            }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                for (g in EffectGroup.entries) {
+                    val on = mode == FxMode.GROUP && g == group
+                    Box(
+                        Modifier.height(TOUCH).combinedClickable(onClickLabel = "${g.label} effects") { groupIndex = g.ordinal; modeIndex = FxMode.GROUP.ordinal }
+                            .testTag(effectGroupTag(g)).semantics { contentDescription = "${g.label} effects"; if (on) stateDescription = "selected" }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(g.label, fontSize = TAB_LABEL_SIZE, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (on) Box(Modifier.align(Alignment.BottomCenter).size(20.dp, 2.dp).background(Color.White))
+                    }
+                }
+            }
+            IconButton(onClick = vm.effects::close, modifier = Modifier.size(TOUCH)) {
+                Icon(Icons.Outlined.Check, contentDescription = EFFECTS_DONE, tint = RULER_TEAL)
+            }
+        }
+        if (mode == FxMode.SEARCH) {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text("Search all effects") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics { contentDescription = EFFECTS_SEARCH_FIELD },
+            )
+        }
+        val entries: List<EffectDef> = when (mode) {
+            FxMode.GROUP -> EffectRegistry.inGroup(group)
+            FxMode.SEARCH -> if (query.isBlank()) emptyList() else EffectRegistry.search(query)
+            FxMode.BOOKMARKS -> bookmarks.mapNotNull { EffectRegistry.byId(it) }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (entries.isEmpty()) {
+                val hint = when (mode) {
+                    FxMode.SEARCH -> if (query.isBlank()) "Type a name to search every effect." else "No effect is called \"$query\"."
+                    else -> "No bookmarks yet. Press and hold an effect to bookmark it."
+                }
+                Text(hint, Modifier.align(Alignment.Center).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4), modifier = Modifier.fillMaxSize().semantics { contentDescription = EFFECTS_GRID },
+                    contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(entries, key = { it.id }) { def ->
+                        EffectTile(vm, def, selected = def.id == current, bookmarked = def.id in bookmarks, showGroup = mode != FxMode.GROUP)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(TOUCH).semantics { stateDescription = if (on) "open" else "closed" }) {
+        Icon(icon, contentDescription = label, tint = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A tile: the moving preview and the effect's full name; long press bookmarks it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, bookmarked: Boolean, showGroup: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .combinedClickable(
+                onClickLabel = if (vm.effects.selectedEffect() != null) "Replace" else "Add",
+                onLongClickLabel = if (bookmarked) "Remove bookmark" else "Bookmark",
+                onLongClick = { vm.effects.toggleBookmark(def) },
+                onClick = { vm.effects.choose(def) },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Effect ${def.name}"
+                stateDescription = listOfNotNull("selected".takeIf { selected }, "bookmarked".takeIf { bookmarked }).joinToString(", ")
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1.5f).background(EFFECT_TILE_BG, shape)
+                .border(if (selected) 2.dp else 0.dp, if (selected) Color.White else Color.Transparent, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            EffectMovingTile(vm, def)
+            if (bookmarked) Icon(Icons.Outlined.Bookmark, contentDescription = null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(14.dp), tint = Color.White)
+        }
+        Text(
+            if (showGroup) "${def.name} · ${def.group.label}" else def.name, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** The sample scene moving with the effect, drawn by the same effect renderer as the preview and export. */
+@Composable
+private fun EffectMovingTile(vm: EditorViewModel, def: EffectDef) {
+    val frames by produceState<TileFrames?>(null, def.id) {
+        value = try {
+            vm.effects.tileSource().effectFrames(def.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            VLog.w("EffectTiles", "Tile ${def.id} could not be drawn: ${e.message}")
+            null
+        }
+    }
+    val f = frames
+    if (f == null || f.frames.isEmpty()) {
+        Text(def.name, fontSize = 10.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
+        return
+    }
+    CyclingFrames(f.frames, f.frameMs, Modifier.fillMaxSize())
+}
+
+private val EFFECT_TILE_BG = Color(0xFF2C2C2C)

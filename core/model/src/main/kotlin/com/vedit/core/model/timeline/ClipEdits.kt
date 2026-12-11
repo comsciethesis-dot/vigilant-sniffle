@@ -32,6 +32,7 @@ object ClipEdits {
                 TrackKind.AUDIO -> "Audio clips can only go on audio tracks."
                 TrackKind.TEXT -> "Text clips can only go on text tracks."
                 TrackKind.SUBTITLE -> "Subtitle cues can only go on subtitle tracks."
+                TrackKind.EFFECT -> "Effect clips can only go on effects tracks."
             })
         }
         val kindTracks = t.tracksOf(anchorTrack.kind)
@@ -113,6 +114,8 @@ object ClipEdits {
                 sourceInUs = fm.advanceSource(c, leftFrames),
                 linkId = c.linkId?.let { newLinks.getOrPut(it) { gen.link() } },
                 keyframes = rightKeys,
+                // An effect carries on where the left part stopped: same seed, its time continues (FX-01).
+                videoEffect = c.videoEffect?.let { it.copy(timeOffsetUs = it.timeOffsetUs + (at - c.startUs)) },
             ))
             replaced[c.id] = left to right
         }

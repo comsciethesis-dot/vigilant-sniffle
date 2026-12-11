@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -61,6 +63,8 @@ private enum class Confirm { CLEAR_CACHE, CLEAR_THUMBS, CLEAR_LOGS, STOP_MIRROR 
 
 /** Settings (SET-01 to SET-04, SET-06 export defaults, PRJ-17, PRJ-19, INF-08) and the entry to device capabilities (DEV-01). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+const val SHOW_PREVIEW_SPEED = "Show preview speed"
+
 @Composable
 fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
@@ -131,6 +135,9 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
                     OutlinedButton(onClick = { confirm = Confirm.STOP_MIRROR }) { Text("Stop") }
                 }
             }
+
+            SectionHeader("Preview")
+            PreviewSpeedSwitch(s.showPreviewSpeed, viewModel::setShowPreviewSpeed)
 
             SectionHeader("Appearance")
             ThemeMode.entries.forEach { t ->
@@ -225,5 +232,21 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+    }
+}
+
+/** Settings › Show preview speed (FX-01): frames per second in a corner of the editor's preview; off by default. */
+@Composable
+fun PreviewSpeedSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(SHOW_PREVIEW_SPEED, style = MaterialTheme.typography.bodyLarge)
+            Text("Frames per second in a corner of the editor's preview. Never part of an export.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }

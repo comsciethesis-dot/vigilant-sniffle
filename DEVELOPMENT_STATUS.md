@@ -1,63 +1,69 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-09, Milestone 4 Part B (audio effects and the track icon fix). Milestone 5 and TXT-13 not started._
+_Last updated: 2026-12-11, Milestone 5 Part A (video effects, Effects Studio), 0.5.0-m5a. Milestone 5 Parts B and C and TXT-13 not started._
 
 ## Where milestone work stopped
 
-**Milestone 4 Part B is complete and passes CI** (run 48292694806, workflow_dispatch, commit 65708fe: both jobs success). Awaiting the owner's check on the GT 50 Pro.
+**Milestone 5 Part A is complete and passes CI** (run 48777153070, workflow_dispatch, commit 4386991 on `claude/project-thread-fuoghn`: both jobs success). It is not merged into `main` yet (`main` is still 0.4.0-m4b, 86dddd9). Awaiting the owner's check on the GT 50 Pro.
 
-- **Housekeeping:** TL-05 set VERIFIED (owner, 2026-12-09). The Part A dialog memory runaway is explained and fixed (see "Fixed on the way").
-- **Track icons (TL-03, TL-04):** the header column's inner Column was measured with the clipped box's height, so rows below the box got the remaining space (none) and were squeezed to zero height; the offset then only moved squeezed rows. Every row now keeps its full height, the column scrolls with the tracks, swiping the icons scrolls the tracks, and long-press drag still moves a track. `EditorTrackHeadersTest` (10 tracks) passed in CI.
-- **Model (`:core:model`):** `AudioEffects` per clip (equalizer, pitch, reverb, echo, Even out, ducking, voice preset and strength), `MasterSound` (export loudness and its last measurement), `AudioEffectEdits` (clamped, one undo step each, normalize scales volume and keyframes); voiceover takes start with ducking on. Manifest schema v9 (`Migrations.v8ToV9`, fixture).
-- **Engine (`:engine:audio`):** `MixEngine` (one per mixer, preview and export): voices with pooled effect chains (`ClipChain`: pitch, EQ, Even out, voice tone, volume, voice space, echo, reverb), ducking bus, master gain, master limiter (−1 dBFS, 5 ms look-ahead), seek pre-roll, reverb and echo tails; `LoudnessMeter` (BS.1770), `LoudnessScan`. No allocation in steady-state mixing.
-- **Export (`:engine:export`):** Loudness pass before encoding ("Measuring loudness… N%"), measured value saved to the project and used by the preview.
-- **Editor:** clip tools **Voice effects** and **Audio effects** after Channels; Voice effects panel (4-per-row tiles, None first, white outline, tap applies and plays, Strength ruler); Audio effects tabs Equalizer, Pitch, Reverb, Echo, Even out, Ducking, Normalize; export sheet **Loudness** chips.
-- **Docs:** docs/EDITOR.md "Audio effects", DECISIONS.md entries dated 2026-12-09 (effect order, parameters, pitch method, pre-roll, ducking, loudness, voice recipes, schema v9, typing dialogs), DEPENDENCIES.md (no new library).
-- **Version:** versionCode 14, `0.4.0-m4b`, same key.
+- **Housekeeping:** TL-03, TL-04, AUD-03, AUD-07, AUD-08..13 and AUD-17 set VERIFIED (owner, 2026-12-09, 0.4.0-m4b).
+- **Model (`:core:model`):** `EffectRegistry`, 52 effects in 9 groups with typed, keyframable settings (number, angle, colour, choice, point); effect clips on Effects tracks (`videoEffect`: id, values, Apply to target and layer, seed, time offset, disabled); effect edits (add, Adjust, Replace keeps shared settings, Split carries the movement on). Manifest schema v10 (`Migrations.v9ToV10`); an unknown effect id loads as a disabled clip that keeps its values.
+- **Engine (`:engine:render`):** `EffectRenderer` runs each effect's GLSL passes (`EffectPasses`, shared `EffectGlsl` header) inside `Compositor.renderFrame`, so preview, export and tiles share one path. `EffectPlanner` handles Apply to (All layers below / Main track only / One layer); layers above an Effects track are never changed. `FramebufferPool` is capped by `EffectMemory` (1/16 of physical RAM, 192–768 MB); a buffer beyond the budget gives a readable error, never a crash or a silent skip.
+- **Editor:** main toolbar **Effects** panel (search, bookmarks, group tabs, moving tiles); selected effect clip tools Replace, Adjust, Apply to, Split, Duplicate, Delete; video and photo clips get an **Effects** button that applies to that clip's layer only.
+- **Effects Studio (UI-07):** Effects section in the bottom navigation, every effect with larger tiles, description and settings; **Try on my video** (photo picker, video or photo, nothing imported, no permission kept) and **Add to project** (opens the last project at the last playhead).
+- **Settings:** Preview › Show preview speed (frames drawn in the last second, a Compose label outside the GL picture, so it never reaches an export).
+- **Docs:** docs/EFFECTS.md (table checked by `EffectsDocFileTest`), docs/EDITOR.md "Video effects", DECISIONS.md entries dated 2026-12-09 (framework, Apply to, memory budget, tiles, schema v10, Studio hand-over, preview speed, version) and 2026-12-11 (parity in YUV 4:2:0), DEPENDENCIES.md (no new library).
+- **Version:** versionCode 15, `0.5.0-m5a`, same key.
 
 ## What builds
 
-- **Local:** `assembleDebug` BUILD SUCCESSFUL. `:engine:audio` unit tests (including `AudioEffectsMixTest` 12/12, `ClipSoundTest` 9/9) and `:core:model` tests (including `AudioEffectEditsTest` 6/6) passed. `:engine:export:compileDebugAndroidTestKotlin` succeeded.
-- **Not run locally:** the Robolectric editor tests (Maven Central answers 429 for a Robolectric runtime jar here); they run in CI.
-- **CI, run 48287136054 (commit 779b7d4), build job: success.** `assembleDebug testDebugUnitTest`: 557 tests, 557 passed, 0 failed, 0 skipped. Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (apksigner v2, project certificate, versionCode 14, `0.4.0-m4b`, minSdk 35, zipalign). Published to `debug-latest` as `vedit-studio-debug.apk`, 28 193 510 bytes, SHA-256 6982483591cc6628… (run 48292694806 rebuilt the same bytes).
-- **Fixed on the way (CI runs 48282483679 → 48287136054):**
-  - **Dialog memory runaway (Part A):** `TextInputDialog` put its description in the outlined field's floating label; a label too long for one line never settles, so the field re-measured on every frame and, under Robolectric, every window layout allocated a native surface. A diagnostic in CI showed the dialog window laying out every 15 ms with nothing changing, each pass rewriting Material's stored label size. The description is now text above the field. `TypingDialogsTest` opens Volume (5×), Fade in and out, Strength, Bass, Transform › Advanced X and Y (3× each) and a dialog with a very long description (5×), failing if a window lays out more than 8 times in a second: passed.
-  - **Real bug:** the Volume, Fade, Voice effects and Audio effects panels collected the project and view state without reading it, so a chip, tile or undo didn't redraw them (CI: "+6 dB" expected, "0 dB" shown). They read it now.
-  - `EditorLayoutTest` expects the two new clip tools; the export Loudness test scrolls the sheet the way the other export tests do.
+- **CI, run 48777153070 (commit 4386991), build job: success.** `assembleDebug testDebugUnitTest`: 612 tests, 611 passed, 0 failed, 1 skipped. The skip is almost certainly `EffectPassesTest.everyShaderCompilesAsGlslEs300`, the only unit test with an assumption (it needs `glslangValidator`, which the runner lacks); the emulator compiles every shader on a real GL ES driver instead. Manifest policy OK (no INTERNET, allowBackup=false, cloud backup excluded). APK gate passed (apksigner v2, project certificate, versionCode 15, `0.5.0-m5a`). Published to `debug-latest` as `vedit-studio-debug.apk`, 28 422 945 bytes, SHA-256 ce4d294efee8a47c….
+- **Fixed on the way (CI runs 48342276262 → 48777153070):**
+  - `EffectsRenderTest` judged export parity in RGB, and RGB Split's one-pixel colour fringes are lost to the export's 4:2:0 chroma subsampling whatever the renderer does (27.25 dB RGB, below the 30 dB bar). Parity is now measured in YUV 4:2:0 (≥ 30 dB) with RGB logged beside it (DECISIONS.md 2026-12-11).
+  - Parity effects run on 0.6 s clips and export at 720p; the 4K frames are rendered before the encoder check.
+  - UI-07: the try-on loop and the preview speed label stay off the frame clock; the settings test finds the switch by its merged toggle node.
 
 ## Instrumented tests
 
-Runs 48287136054 (commit 779b7d4) and 48292694806 (commit 65708fe, same code, log filter added): emulator job (API 36) **29 tests, 29 passed** both times (28 from Part A plus the new one); build job 557/557 both times.
-- `AudioEffectsExportTest.equalizerPitchDuckingAndLoudnessAreHeardAsSetInTheExport`: exports a project with Bass +6 dB, Pitch +12, Even out 50% and Room reverb on music, a voice that ducks it by 12 dB, and Social media loudness, then decodes the AAC. Measured in run 48292694806:
-  - loudness pass: −14.78 LUFS before the master gain;
-  - equalizer: 60 Hz is 5.90 dB above 1 kHz (expected 5.92 ± 1);
-  - pitch +12 on 440 Hz: peak at 877.5 Hz (expected 880 ± 1%);
-  - ducking: −11.94 dB while the voice speaks, −0.00 dB after (expected −12 ± 1, 0 ± 1);
-  - export: −14.09 LUFS integrated (expected −14 ± 1), peak 0.3275 (−9.70 dBFS, at or below −1 dBFS).
-- Part A's `AudioMixExportTest` values are unchanged with the limiter in place: −6.07, −12.04, −0.01, −30.02, −0.03 dB; silence peak 6.1e−5; extracted sound at 6 010 000 µs.
-
-## Test notes
-
-- The editor UI tests run on Robolectric at `w403dp-h881dp-port-xxhdpi` (≈1208×2644 px).
-- `AudioEffectsMixTest` runs the real mixer on synthetic sources (tones, noise, an amplitude-modulated voice) through a fake opener; measured values are in FEATURES.md.
-- `EditorAudioEffectsTest` swaps the audition player for a recorder (playback is not started in JVM tests) and gives Normalize a fake 1 kHz source.
-- Earlier notes still apply: toolbar buttons are scrolled into view inside the toolbar; Play isn't pressed in JVM tests.
+Run 48777153070: emulator job (API 36) **32 tests, 31 passed, 0 failed, 1 skipped.**
+- `EffectsRenderTest`, export vs `renderFrame`, lowest of 3 times per effect, YUV 4:2:0 / RGB in dB: blur 47.54/41.74, vignette 46.78/37.25, bloom 46.83/37.28, lens_blur 50.04/43.30, zoom_blur 49.86/42.71, fisheye 47.53/38.23, light_leaks 47.11/37.58, **rgb_split 37.82/27.25**, pixelate 45.78/35.73, zoom_pulse 47.15/37.50, swirl 43.78/33.37, kaleidoscope 49.16/41.66, split_4 43.52/33.13, rainbow_light 45.98/36.07, snow 47.04/37.42.
+- Vignette Strength keyframed 0 → 100: start and end frames 14.07 dB apart.
+- All 52 effects change the plain test frame and differ from each other; most alike pair: film_scratches and sparkle, 31.46 dB.
+- **Skipped:** the 4K export with three stacked effects. The emulator's H.264 encoders stop at 2048×2048 ("c2.android.avc.encoder (software) supports up to 2048×2048, not 3840×2160"). The 4K frames did render (2 frames). It needs the phone.
+- Earlier emulator tests (text, keyframe and audio parity) still pass.
 
 ## What isn't verified
 
-All of Part B on the GT 50 Pro: how the effects sound, glitch-free preview with 6 tracks of effects (only measured on the JVM: 5 s of 6 tracks mixed in 0.185 s, no allocation), underrun logging on the phone, ducking with a real voiceover, export loudness against other social videos, and the track icon fix with the owner's 9-track project.
+All of Part A on the GT 50 Pro: how the effects look, preview speed with stacked effects, a real 4K export with effects (never run anywhere), the memory budget on 12 GB, Try on my video with the owner's own files, and RGB Split in an export. RGB Split is about 6 dB below the next lowest effect in YUV, more than an off-device x264 simulation predicted, so a small sub-pixel mismatch between preview and export can't be ruled out yet.
 
 ## Known gaps
 
+- **Colour settings of effects** are keyframed like the rest, but colour grading (COL) and its keyframes come in Part C.
 - **Preview loudness** uses the last export measurement; after later edits it is stale until the next export with Loudness on.
-- **Normalize** can't go above 1000% volume, so a very quiet clip may stay below −14 LUFS (the message says the result).
-- **Voiceover** is mono 16-bit WAV at 48 kHz. Without input timestamps from the phone the take is placed at the playhead uncompensated (logged).
-- **Captions timing** is estimated from each word's share of the letters; real word timing waits for speech recognition (Milestone 7).
+- **Normalize** can't go above 1000% volume, so a very quiet clip may stay below −14 LUFS.
+- **Voiceover** is mono 16-bit WAV at 48 kHz, placed at the playhead uncompensated.
+- **Captions timing** is estimated from each word's share of the letters until speech recognition (Milestone 7).
 - **PRV-04:** playback speed isn't built. **EXP-06:** 480p isn't offered. **EXP-08:** export is H.264 only.
 - **Thermal:** export only pauses at SEVERE; it doesn't slow down at MODERATE.
 - **HDR:** static metadata (MaxCLL) isn't read; sources are assumed to peak at 1000 nits.
 
+## What remains for Milestone 5
+
+Proposed split; the owner may reorder it.
+
+- **Part B, transitions (FX-08..FX-11):** transition framework with overlap, duration and easing (MUST); fade, dissolve, crossfade with audio crossfade, dip to black (MUST); slide, wipe, zoom, spin, blur, glitch, whip pan (SHOULD); saving and loading effect and transition presets (SHOULD).
+- **Part C, colour (COL-01..COL-08, KF-05 colour, PRV-09, VID-11):** exposure, brightness, contrast, saturation, temperature, tint and highlights, shadows, whites, blacks (MUST); `.cube` LUT import with intensity (MUST); colour preview-vs-export test (MUST); HSL, RGB curves, colour wheels, colour presets (SHOULD); before/after comparison (SHOULD); chroma key (SHOULD).
+- Milestone 5 counts as done when every MUST above is at least TESTED. TXT-13 (M3 Part E) is still postponed.
+
 ## Exact next step
 
-1. **Owner:** install `vedit-studio-debug.apk` (0.4.0-m4b) from `debug-latest` over 0.4.0-m4a and work through the Part B checklist in airplane mode with earphones.
-2. After the owner's report: TXT-13 (M3 Part E) or Milestone 5, as the owner decides. Neither is started.
+1. **Merge Part A:** open a PR from `claude/project-thread-fuoghn` (Part A plus the parity fix and this status update) into `main`.
+2. **Owner:** install `vedit-studio-debug.apk` (0.5.0-m5a) from `debug-latest` over 0.4.0-m4b and check, in airplane mode:
+   1. Main toolbar › Effects: tiles move, search and bookmarks work, a tap adds a 3 s effect clip and plays it.
+   2. Adjust, Replace and Apply to on an effect clip; the keyframe diamond animates a setting.
+   3. A video clip's own Effects button changes only that clip.
+   4. Export a short 1080p and a 4K project with three stacked effects; the export looks like the preview, RGB Split in particular.
+   5. Effects Studio: Try on my video with a video and a photo; Add to project lands at the last playhead.
+   6. Settings › Show preview speed with several effects stacked during playback.
+   7. Old projects open unchanged (schema v10).
+3. After the owner's report: Milestone 5 Part B (transitions).

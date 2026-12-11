@@ -123,11 +123,12 @@ internal fun trackPrefix(kind: TrackKind): String = when (kind) {
     TrackKind.AUDIO -> "Audio"
     TrackKind.TEXT -> "Text"
     TrackKind.SUBTITLE -> "Subtitles"
+    TrackKind.EFFECT -> "Effects"
 }
 
 /**
- * Adds a new empty track of [kind]: text and subtitle tracks go on top of everything, video tracks just
- * above the topmost video track (under text above it), audio tracks at the bottom.
+ * Adds a new empty track of [kind]: text and subtitle tracks go on top of everything, video and effects tracks
+ * just above the topmost video track (under text above it), audio tracks at the bottom.
  */
 internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen, name: String? = null): Pair<Timeline, Track> {
     val prefix = trackPrefix(kind)
@@ -137,9 +138,20 @@ internal fun Timeline.withNewTrack(kind: TrackKind, gen: IdGen, name: String? = 
     val track = Track(gen.track(), kind, name ?: "$prefix $n", textStyle = if (kind == TrackKind.SUBTITLE) com.vedit.core.model.text.TextStyle.SUBTITLE_DEFAULT else null)
     val list = when (kind) {
         TrackKind.TEXT, TrackKind.SUBTITLE -> listOf(track) + tracks
-        TrackKind.VIDEO -> (tracks.indexOfFirst { it.kind == TrackKind.VIDEO }.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.AUDIO })
+        TrackKind.VIDEO, TrackKind.EFFECT -> (tracks.indexOfFirst { it.kind == TrackKind.VIDEO }.takeIf { it >= 0 } ?: tracks.indexOfFirst { it.kind == TrackKind.AUDIO })
             .let { i -> if (i < 0) tracks + track else tracks.take(i) + track + tracks.drop(i) }
         TrackKind.AUDIO -> tracks + track
     }
     return copy(tracks = list) to track
+}
+
+/** Adds a new empty track of [kind] at [index] in the track list (a layer: [index] must be within the layers). */
+internal fun Timeline.withNewTrackAt(kind: TrackKind, index: Int, gen: IdGen): Pair<Timeline, Track> {
+    val prefix = trackPrefix(kind)
+    val used = tracks.map { it.name }.toSet()
+    var n = tracksOf(kind).size + 1
+    while ("$prefix $n" in used) n++
+    val track = Track(gen.track(), kind, "$prefix $n")
+    val i = index.coerceIn(0, tracks.size)
+    return copy(tracks = tracks.take(i) + track + tracks.drop(i)) to track
 }

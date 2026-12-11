@@ -20,7 +20,34 @@ object Migrations {
         Migration(6, ::v6ToV7),
         Migration(7, ::v7ToV8),
         Migration(8, ::v8ToV9),
+        Migration(9, ::v9ToV10),
     )
+
+    /**
+     * M5 Part A: v9 → v10 adds video effects (FX-01): every clip gets `videoEffect` null (only effect clips, new in v10, have
+     * one) and every keyframe's values get `params` empty (effect settings, KF-05). Effects tracks and effect clips are new
+     * kinds that v9 files can't contain, so a v9 project opens exactly as it was. A v9 file that already has either field
+     * is refused.
+     */
+    fun v9ToV10(v9: JsonObject): JsonObject {
+        val timeline = v9["timeline"] as? JsonObject ?: error("a format 9 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("videoEffect" !in c) { "a format 9 clip already has a video effect" }
+                val kfs = (c["keyframes"] as? JsonArray)?.map { k ->
+                    val kf = k as JsonObject
+                    val values = kf["values"] as? JsonObject ?: error("a keyframe has no values")
+                    require("params" !in values) { "a format 9 keyframe already has effect settings" }
+                    JsonObject(kf + ("values" to JsonObject(values + ("params" to JsonObject(emptyMap())))))
+                }
+                JsonObject((if (kfs == null) c else c + ("keyframes" to JsonArray(kfs))) + ("videoEffect" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v9 + ("schemaVersion" to JsonPrimitive(10)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M4 Part B: v8 → v9 adds audio effects (AUD-08..AUD-13, voice effects) to every clip and the master sound

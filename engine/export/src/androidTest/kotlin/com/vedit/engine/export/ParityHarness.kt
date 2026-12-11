@@ -72,4 +72,44 @@ object ParityHarness {
         val mse = se / (pa.size * 3)
         return if (mse == 0.0) 99.0 else 10 * log10(255.0 * 255.0 / mse)
     }
+
+    /**
+     * PSNR over what an H.264 4:2:0 export can hold: BT.709 luma at full size and Cb, Cr averaged over 2×2 blocks,
+     * for both pictures, all samples weighted equally (the usual YUV 4:2:0 PSNR). Per-pixel colour detail, such as
+     * RGB Split's red and blue fringes on fine lines, is lost by chroma subsampling in every export, so plain RGB
+     * PSNR scores it as a mismatch; this measure still drops well below 30 dB when the picture itself differs.
+     */
+    fun psnrYuv420(a: Bitmap, b: Bitmap): Double {
+        assertEquals(a.width, b.width)
+        assertEquals(a.height, b.height)
+        val w = a.width
+        val h = a.height
+        val pa = IntArray(w * h).also { a.getPixels(it, 0, w, 0, 0, w, h) }
+        val pb = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        val cw = (w + 1) / 2
+        val ch = (h + 1) / 2
+        val cbA = DoubleArray(cw * ch); val crA = DoubleArray(cw * ch)
+        val cbB = DoubleArray(cw * ch); val crB = DoubleArray(cw * ch)
+        val n = IntArray(cw * ch)
+        var se = 0.0
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            val k = (y / 2) * cw + x / 2
+            val ya = luma(pa[i]); val yb = luma(pb[i])
+            se += (ya - yb) * (ya - yb)
+            cbA[k] += ((pa[i] and 0xFF) - ya) / 1.8556; crA[k] += (((pa[i] shr 16) and 0xFF) - ya) / 1.5748
+            cbB[k] += ((pb[i] and 0xFF) - yb) / 1.8556; crB[k] += (((pb[i] shr 16) and 0xFF) - yb) / 1.5748
+            n[k]++
+        }
+        for (k in n.indices) {
+            val dcb = (cbA[k] - cbB[k]) / n[k]
+            val dcr = (crA[k] - crB[k]) / n[k]
+            se += dcb * dcb + dcr * dcr
+        }
+        val mse = se / (w * h + 2 * cw * ch)
+        return if (mse == 0.0) 99.0 else 10 * log10(255.0 * 255.0 / mse)
+    }
+
+    private fun luma(p: Int): Double =
+        0.2126 * ((p shr 16) and 0xFF) + 0.7152 * ((p shr 8) and 0xFF) + 0.0722 * (p and 0xFF)
 }

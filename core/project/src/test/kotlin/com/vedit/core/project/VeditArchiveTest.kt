@@ -49,14 +49,14 @@ class VeditArchiveTest {
 
     @Test fun newerManifestInArchiveIsRefused() {
         val p = store.create("Future", sampleSettings)
-        val manifest = store.readManifestBytes(p.id).toString(Charsets.UTF_8).replace("\"schemaVersion\": 9", "\"schemaVersion\": 10")
+        val manifest = store.readManifestBytes(p.id).toString(Charsets.UTF_8).replace("\"schemaVersion\": 10", "\"schemaVersion\": 11")
         store.delete(p.id)
         val zip = zipOf(VeditArchive.FORMAT_ENTRY to "${VeditArchive.FORMAT_HEADER}\n", "project.json" to manifest)
         try {
             archive.import(ByteArrayInputStream(zip))
             fail()
         } catch (e: ManifestException.NewerVersion) {
-            assertEquals(10, e.found)
+            assertEquals(11, e.found)
         }
         assertTrue(store.listIds().isEmpty())
     }

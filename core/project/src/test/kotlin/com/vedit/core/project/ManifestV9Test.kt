@@ -29,7 +29,7 @@ class ManifestV9Test {
         val v8Json = ManifestCodec.json.parseToJsonElement(v8Fixture()).jsonObject
         assertEquals(8, (v8Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v8Fixture())
-        assertEquals(9, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         val clips = m.timeline.allClips().map { it.second }.toList()
         assertTrue(clips.any { it.kind == ClipKind.AUDIO })
         assertTrue("every clip has no effects", clips.all { it.effects == AudioEffects.NONE && it.effects.isNeutral && !it.effects.ducking })
@@ -43,7 +43,7 @@ class ManifestV9Test {
 
         val v9Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v9 fields are added", v8Json, stripV9(v9Json))
-        assertEquals("the migration writes exactly what the v9 code writes", v9Json, Migrations.v8ToV9(v8Json))
+        assertEquals("the migration writes exactly what the v9 code writes", stripV10(v9Json), Migrations.v8ToV9(v8Json))
     }
 
     @Test fun aV8FileThatAlreadyHasEffectsIsRefused() {

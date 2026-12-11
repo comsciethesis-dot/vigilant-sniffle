@@ -1,6 +1,7 @@
 package com.vedit.feature.editor
 
 import android.content.Context
+import com.vedit.engine.render.plan.EffectMemory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -158,6 +159,7 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
             projectId = m.id, projectName = m.name, timeline = m.timeline, settings = m.settings,
             render = inputs.render().project, audio = inputs.audio(), plan = ready.plan,
             encoderName = ready.encoderName, budget = playback.decodeBudget, loudness = m.master.loudness,
+            effectMemoryBytes = EffectMemory.measure(appContext),
         )
         val name = when (destination) {
             is ExportDestination.Gallery -> destination.fileName

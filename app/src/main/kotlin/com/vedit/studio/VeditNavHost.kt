@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import android.net.Uri
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Settings
@@ -27,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.vedit.feature.editor.EditorScreen
+import com.vedit.feature.effects.EffectsStudioScreen
 import com.vedit.feature.media.MediaPreviewScreen
 import com.vedit.feature.projects.ProjectsScreen
 import com.vedit.feature.projects.WorkspaceScreen
@@ -34,12 +36,14 @@ import com.vedit.feature.settings.DeviceCapabilitiesScreen
 import com.vedit.feature.settings.SettingsScreen
 
 /**
- * Top-level sections. Only sections that work are listed (UI-02): Projects, Editor (Milestone 2, UI-06)
- * and Settings. The editor is full-screen and landscape, so the bar is not shown on it.
+ * Top-level sections. Only sections that work are listed (UI-02): Projects, Editor (Milestone 2, UI-06),
+ * Effects Studio (Milestone 5, UI-07) and Settings. The editor is full-screen and landscape, so the bar is not shown on it.
  */
 private enum class Section(val route: String, val label: String, val icon: ImageVector) {
     PROJECTS("projects", "Projects", Icons.Outlined.Movie),
     EDITOR("editor", "Editor", Icons.Outlined.ContentCut),
+    /** Effects Studio (Milestone 5, UI-07). */
+    EFFECTS("effects", "Effects", Icons.Outlined.AutoAwesome),
     SETTINGS("settings", "Settings", Icons.Outlined.Settings),
 }
 
@@ -59,7 +63,7 @@ fun VeditNavHost(incomingVedit: Uri?, onIncomingHandled: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val showBar = route == Section.PROJECTS.route || route == Section.SETTINGS.route
+    val showBar = route == Section.PROJECTS.route || route == Section.SETTINGS.route || route == Section.EFFECTS.route
     // PRJ-21: a .vedit file opened from another app is offered for import on the Projects screen.
     LaunchedEffect(incomingVedit) {
         if (incomingVedit != null && nav.currentDestination?.route != Section.PROJECTS.route) {
@@ -117,6 +121,15 @@ fun VeditNavHost(incomingVedit: Uri?, onIncomingHandled: () -> Unit) {
                         onOpenProjectWorkspace = { id -> nav.navigate(Routes.workspace(id)) { launchSingleTop = true } },
                         onGoToProjects = { nav.popBackStack(Section.PROJECTS.route, inclusive = false) },
                     )
+                }
+                composable(Section.EFFECTS.route) {
+                    // "Add to project" opens the editor on the last project, which adds the effect at its playhead.
+                    EffectsStudioScreen(onOpenEditor = {
+                        nav.navigate(Routes.editor(null)) {
+                            popUpTo(nav.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                    })
                 }
                 composable(Section.SETTINGS.route) {
                     SettingsScreen(onOpenDeviceCapabilities = { nav.navigate(Routes.DEVICE) })

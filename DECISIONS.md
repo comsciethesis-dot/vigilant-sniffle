@@ -370,3 +370,30 @@ Every tap-to-type dialog uses `TextInputDialog`. It used to put its description 
 
 ### 2026-12-09 — Version code 14
 0.4.0-m4b, same key. Manifest schema v9.
+
+### 2026-12-09 — Video effect framework (M5 Part A, FX-01)
+Effects are split in two halves that meet in `Compositor.renderFrame`. `:core:model` holds the registry (`EffectRegistry`: 52 `EffectDef`s with typed settings — number, angle, colour, choice, point — and a pure `drive` that turns the settings at a moment, the clip's seed and the timeline time into up to 16 shader numbers, a noise step and the brightness change used by the flash limit). `:engine:render` holds the GLSL (`EffectPasses`: one or more full-frame passes per effect, keyed by the effect id, written once over a shared header `EffectGlsl` with sampling, hashing, colour and blur helpers) and `EffectRenderer`, which runs the passes ping-pong through buffers from a reused `FramebufferPool`, then draws particles (`ParticleDrawer`, from the pure `Particles.fill`). Keeping the maths pure in the model makes the flash limit, determinism and keyframes unit-testable on the JVM. Part D's `EffectProgram` is a per-quad program for text pieces and did not fit full-frame multi-pass work, so it stays with text; the new full-frame passes, the separable 25-tap blur and `LayerProgram`/`RenderTexture`/`CanvasBuffers` are the shared blocks transitions (Part B) and TXT-13 will build on.
+
+### 2026-12-09 — Apply to and revealing layers
+All layers below: the canvas is composited up to the Effects track's position, the effect changes it in place (ping-pong canvas buffers), then the layers above are drawn. Main track only and One layer: that clip is drawn alone into a pool buffer with neutral opacity and blend, its effects run there in track order, then it is composited with its own opacity and blend. Several effect clips at one time stack in track order, lowest track first. Effects that move the picture (Motion, Distort) would otherwise leave the edges black: on the whole canvas the picture is mirrored at its edges; on a single layer the edges become transparent, and the layers under a moved layer are drawn even when that layer would normally hide them (`revealing` in `FramePlanner` and `DrawOrder`).
+
+### 2026-12-09 — Effect memory budget
+The framebuffer pool may hold at most 1/16 of physical RAM (`ActivityManager.MemoryInfo.totalMem`, never extended RAM), clamped to 192–768 MB, and no buffer larger than `GL_MAX_TEXTURE_SIZE`/`GL_MAX_RENDERBUFFER_SIZE`. Buffers are reused between passes and frames; one beyond the budget is refused with a readable message, which the preview shows and the export reports as its failure, never a crash or a silent skip. On a 12 GB phone that is 768 MB, enough for about 23 4K buffers; a 4K frame with three stacked effects needs a handful.
+
+### 2026-12-09 — Effect tiles and the sample scene
+Effect tiles use the text animation tile renderer (`AnimTilePreviews`: one GL thread, LRU cache, tiles drawn only while on screen) with `EffectTileScene`, a built-in scene drawn by a shader (sky gradient, sun, hills, coloured shapes and a soft figure, all moving), so no image file is shipped. Editor tiles are 180×120 and Studio tiles 360×240, 2.4 s loops at 15 fps, drawn by the same `EffectRenderer` as the preview and export.
+
+### 2026-12-09 — Manifest schema v10
+Clips gain `videoEffect` (effect id, values, Apply to target and layer, seed, time offset, disabled) and tracks can be of kind `EFFECT`. `Migrations.v9ToV10` adds nothing, so old projects open unchanged. An effect id this version doesn't know loads as a disabled clip that keeps its id and values and draws nothing, with a log entry. Split gives the right part a time offset so random and moving effects carry on instead of restarting; Replace keeps the settings both effects share (same id and kind).
+
+### 2026-12-09 — Effects Studio hand-over and Try on my video
+"Add to project" puts the effect id in `EffectRequests` (memory only) and opens the editor without a project id, which resumes the last opened project; the editor takes the request and adds the effect at the playhead. The editor's view model is destroyed when the owner leaves the editor, so it notes its playhead in `EffectRequests` when it closes and a freshly opened editor goes back there first. "Try on my video" probes the picked file, builds an in-memory timeline (the file and one effect clip over it, on a 720p canvas of its shape) and draws it with the editor's `PreviewRenderer`; nothing is imported and no persistable permission is taken. It shows only the picture.
+
+### 2026-12-09 — Preview speed
+Settings › Show preview speed shows the frames drawn in the last second of playback (from the preview's keep-up meter) as a Compose label over the preview, read twice a second. Being outside the GL picture, it can never reach an export.
+
+### 2026-12-09 — Version code 15
+0.5.0-m5a, same key. Manifest schema v10.
+
+### 2026-12-11 — Effect export parity is measured in YUV 4:2:0
+CI run 48355782765 failed `EffectsRenderTest` on RGB Split: 27.25 dB RGB PSNR between the export and `renderFrame`, every effect before it at 37–43 dB. RGB Split puts red and blue fringes one pixel wide on the test frame's fine lines, and an H.264 export stores colour at half size (4:2:0), so that detail is lost in every export, whatever the renderer does. Reproduced off-device with the same test frame at 720p through libx264 at 8 Mb/s: plain frame 38.1 dB RGB, RGB Split 30.9 dB RGB (30.9 dB from the 4:2:0 round trip alone, no encoder), but 46.4 and 45.3 dB in YUV 4:2:0. The parity check now uses `ParityHarness.psnrYuv420` (BT.709 luma full size, Cb and Cr averaged over 2×2, both pictures, threshold still 30 dB) and logs RGB PSNR beside it. It still catches a real mismatch: in the same simulation a split 1 px off scores 34.3 dB, 3 px off 27.9 dB, no effect 24.5 dB. The other parity tests (keyframes, text) keep RGB PSNR.

@@ -58,7 +58,15 @@ internal class CanvasBuffers {
     /** The buffer the canvas currently is. */
     lateinit var current: RenderTexture
         private set
-    private lateinit var spare: RenderTexture
+    /** The other canvas buffer: an effect on the whole canvas draws into it, then [swap] makes it the canvas. */
+    lateinit var spare: RenderTexture
+        private set
+
+    fun swap() {
+        val c = current
+        current = spare
+        spare = c
+    }
 
     fun prepare(width: Int, height: Int) {
         val now = a

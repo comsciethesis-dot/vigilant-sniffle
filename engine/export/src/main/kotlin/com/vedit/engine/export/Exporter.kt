@@ -25,6 +25,7 @@ import com.vedit.engine.render.RenderProject
 import com.vedit.engine.render.RenderTarget
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.plan.DecodeBudget
+import com.vedit.engine.render.plan.EffectMemory
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -41,6 +42,8 @@ data class ExportJob(
     val budget: DecodeBudget,
     /** Export loudness (AUD-10): the whole mix is measured first, then one gain brings it to the target. */
     val loudness: LoudnessTarget = LoudnessTarget.OFF,
+    /** Graphics memory effects may use, from physical RAM ([EffectMemory.measure]). */
+    val effectMemoryBytes: Long = EffectMemory.FALLBACK_BYTES,
 )
 
 /** Where an export is, for the progress UI and the notification. */
@@ -112,7 +115,7 @@ class Exporter(
                 override val height = plan.resolution.height
                 override fun makeCurrent() = e.makeCurrent(w)
             }
-            val c = Compositor(e, resolver, Handler(callbackThread.looper), job.budget, text).also { compositor = it }
+            val c = Compositor(e, resolver, Handler(callbackThread.looper), job.budget, text, job.effectMemoryBytes).also { compositor = it }
             c.project = job.render
 
             val totalSamples = AudioTime.sampleAt(plan.durationUs)

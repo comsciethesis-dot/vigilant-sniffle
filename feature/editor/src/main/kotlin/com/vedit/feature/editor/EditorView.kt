@@ -47,6 +47,8 @@ data class EditorView(
     val transformTab: TransformTab? = null,
     /** The Volume or Fade panel (AUD-03) is open in place of the toolbar for the selected clips' sound; null when closed. */
     val soundPanel: SoundPanel? = null,
+    /** The effect tiles, Adjust or Apply to (FX-01, FX-02) are open; null when closed. */
+    val effectPanel: EffectPanel? = null,
 )
 
 /** One keyframe: its clip and its offset from the clip's start. */
