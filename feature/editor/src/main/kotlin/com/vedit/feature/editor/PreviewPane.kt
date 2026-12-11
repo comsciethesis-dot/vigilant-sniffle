@@ -44,6 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.Resolution
 import com.vedit.engine.render.plan.CanvasPlacement
 
+/** Shown while a transition plays with one side held still to keep up (FX-08); the export plays both sides. */
+const val TRANSITION_SIMPLIFIED = "Transition preview simplified · export is full"
+
 /**
  * The live preview (PRV-01): a SurfaceView filling the whole preview area, into which the GL compositor
  * draws the canvas fit and centred ([CanvasPlacement]) over black. When the area changes size (divider,
@@ -84,6 +87,7 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
             if (notices.size > MAX_NOTICES) Badge("…and ${notices.size - MAX_NOTICES} more", MaterialTheme.colorScheme.error)
         }
         if (playing && status.cantKeepUp) Badge("Preview can't keep up", Color(0xFFFFD54F), Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        else if (playing && status.simplified) Badge(TRANSITION_SIMPLIFIED, Color(0xFFB0BEC5), Modifier.align(Alignment.BottomEnd).padding(6.dp))
         if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5), Modifier.align(Alignment.BottomStart).padding(6.dp))
         // Settings › Show preview speed: a Compose label over the preview, never drawn into the picture or an export.
         if (vm.showPreviewSpeed.collectAsStateWithLifecycle().value) PreviewSpeed(vm, playing, Modifier.align(Alignment.TopEnd).padding(6.dp))

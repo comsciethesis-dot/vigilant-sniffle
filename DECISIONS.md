@@ -416,4 +416,13 @@ Saved in app storage as `fx-presets.json` (outside every project, offered in all
 ### 2026-12-11 — Version code 16
 0.5.0-m5b, same key. Manifest schema v11.
 
-**2026-12-11 — Split-clip transitions deferred (owner).** With the keep-length design, a transition on a cut inside one continuous video shows the same frame on both sides, so Crossfade, Dissolve, Wipe, Clock Wipe, Circle, Slide and Push can't be seen there (found on the phone with 0.5.0-m5b). The proposed fix (each side uses its own frames on such a cut, length kept) was offered; the owner chose to deal with more important work first. Recorded as a known limit on FX-09 and FX-10; not to be built without asking.
+**2026-12-11 — Split-clip transitions deferred (owner); superseded the same day, see below.** With the keep-length design, a transition on a cut inside one continuous video shows the same frame on both sides, so Crossfade, Dissolve, Wipe, Clock Wipe, Circle, Slide and Push can't be seen there (found on the phone with 0.5.0-m5b). The proposed fix (each side uses its own frames on such a cut, length kept) was offered; the owner chose to deal with more important work first. Recorded as a known limit on FX-09 and FX-10; not to be built without asking.
+
+### 2026-12-11 — Split clips: each side plays its own frames at half speed
+The owner asked for transitions to show on a split. On a cut inside one continuous piece of footage (same media, both moving at the same speed, the second starting within 1 ms of where the first's source ends), each side maps the transition span onto its own half: the outgoing clip plays from the span's start to its last frame, the incoming one from its first frame, both at half speed. This keeps the timeline length (the locked keep-length decision), has no jump at either end, and keeps the two pictures half the length apart. The shared mixer leaves the sound alone there (crossfading identical, correlated sound would rise by up to 3 dB). Other cuts are unchanged.
+
+### 2026-12-11 — Preview holds one side of a heavy transition
+Two 4K 60 fps decodes exceed the GT 50 Pro's measured budget (one 3840×2160@60 point across its decoders). During preview playback only, when a frame with a transition is over budget, one side holds a still: before the cut the incoming clip's first frame, from the cut the outgoing clip's last frame, so a single decoder advances and none seeks; the incoming decoder is opened on that frame. A badge says the preview is simplified; paused frames and exports draw both sides in full. Proxies (PRV-08, Milestone 6) remain the general answer.
+
+### 2026-12-11 — Version code 17
+0.5.1-m5b, same key. No schema change.

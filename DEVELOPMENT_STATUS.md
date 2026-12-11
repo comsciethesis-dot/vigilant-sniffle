@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Parts A and B merged into `main` (0.5.0-m5b) and checked by the owner on the GT 50 Pro. Part A (0.5.0-m5a) is merged into `main` (PR 14). Part C and TXT-13 not started._
+_Last updated: 2026-12-11, Milestone 5 Parts A and B merged into `main` (0.5.0-m5b) and checked by the owner on the GT 50 Pro; transition follow-ups (0.5.1-m5b) on `claude/project-thread-8jefzm`. Part A (0.5.0-m5a) is merged into `main` (PR 14). Part C and TXT-13 not started._
 
 ## Where milestone work stopped
 
@@ -67,8 +67,12 @@ Proposed split; the owner may reorder it.
 - **Part C, colour (COL-01..COL-08, KF-05 colour, PRV-09, VID-11):** exposure, brightness, contrast, saturation, temperature, tint and highlights, shadows, whites, blacks (MUST); `.cube` LUT import with intensity (MUST); colour preview-vs-export test (MUST); HSL, RGB curves, colour wheels, colour presets (SHOULD); before/after comparison (SHOULD); chroma key (SHOULD).
 - Milestone 5 counts as done when every MUST above is at least TESTED. TXT-13 (M3 Part E) is still postponed.
 
+## Transition follow-ups (0.5.1-m5b, in progress)
+
+Built at the owner's request after the phone check: transitions on split clips (each side plays its own frames at half speed), a preview that holds one side of a transition still when both clips can't be decoded (two 4K 60 fps videos), and a tappable button on each cut. See HANDOFF.md "Latest work", docs/TRANSITIONS.md and DECISIONS.md (2026-12-11). Pure-Kotlin parts pass locally; Android parts wait for CI.
+
 ## Exact next step
 
-1. Owner merges the status PR.
-2. Ask the owner which comes first: the split-clip transition fix, smoother 4K preview during transitions, a timeline mark that opens the Transitions panel, or Part C (colour).
-3. Part C (colour): split `Compositor.kt` (~477 lines) first.
+1. CI for the follow-ups, then the emulator job; set FX-08 TESTED.
+2. Owner: check on the phone and merge PR #16.
+3. Part C (colour) is being built in its own thread.

@@ -120,6 +120,7 @@ fun TimelinePanel(vm: EditorViewModel, session: ProjectSession, modifier: Modifi
             override fun tapEmpty() = vm.actions.clearSelection()
             override fun tapMarker(markerId: String) = vm.actions.selectMarker(markerId)
             override fun tapKeyframe(clipId: String, offsetUs: Long) = vm.keyframes.select(clipId, offsetUs)
+            override fun tapCut(fromClipId: String) = vm.transitions.openAt(fromClipId)
             override fun tapRuler(timeUs: Long) { vm.setPlayhead(timeUs); vm.settlePlayhead() }
             override fun scrub(playheadUs: Long) = vm.setPlayhead(playheadUs)
             override fun settle() = vm.settlePlayhead()

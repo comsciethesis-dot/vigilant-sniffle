@@ -3,7 +3,9 @@ package com.vedit.feature.editor.timeline
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.timeline.Track
 import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.model.transition.Transitions
 import kotlin.math.roundToLong
 
 /**
@@ -64,6 +66,8 @@ sealed interface Hit {
     data class OnClip(val trackId: String, val clipId: String, val zone: ClipZone) : Hit
     data class OnKeyframe(val trackId: String, val clipId: String, val offsetUs: Long) : Hit
     data class OnTrack(val trackId: String) : Hit
+    /** The transition button on the cut after [fromClipId] (FX-08): opens the Transitions panel for that cut. */
+    data class OnCut(val trackId: String, val fromClipId: String) : Hit
     data object Nothing : Hit
 }
 
@@ -83,6 +87,8 @@ class TimelineHitTester(
     private val handleWidth: Float,
     private val markerSlop: Float,
     private val keyframeSlop: Float = 0f,
+    /** Half the width of a cut's transition button; 0 turns cut buttons off. */
+    private val cutSlop: Float = 0f,
 ) {
     fun hit(x: Float, y: Float, selection: Set<String>): Hit {
         if (y < rulerHeight) {
@@ -98,6 +104,11 @@ class TimelineHitTester(
         for (c in track.clips) {
             if (c.id !in selection) continue
             zoneOf(c, x, withHandles = true)?.takeIf { it != ClipZone.BODY }?.let { return Hit.OnClip(track.id, c.id, it) }
+        }
+        if (cutSlop > 0f) {
+            CutButtons.of(track, selection).minByOrNull { kotlin.math.abs(axis.x(it.cutUs) - x) }
+                ?.takeIf { kotlin.math.abs(axis.x(it.cutUs) - x) <= cutSlop }
+                ?.let { return Hit.OnCut(track.id, it.fromClipId) }
         }
         val clip = track.clips.firstOrNull { x >= axis.x(it.startUs) && x < axis.x(it.endUs) }
             ?: return Hit.OnTrack(track.id)
@@ -121,6 +132,24 @@ class TimelineHitTester(
             x > right - inner && x <= right + outer -> ClipZone.TAIL
             x >= left && x < right -> ClipZone.BODY
             else -> null
+        }
+    }
+}
+
+/** A cut that shows a transition button (FX-08): between touching pictures, where neither clip is selected. */
+data class CutButton(val fromClipId: String, val cutUs: Long, val hasTransition: Boolean)
+
+object CutButtons {
+    /**
+     * The cuts of [track] with a transition button. A cut next to a selected clip shows none, so that clip's trim
+     * handle keeps the touch; the Transition tool is in its toolbar then.
+     */
+    fun of(track: Track, selection: Set<String>): List<CutButton> {
+        if (track.kind != TrackKind.VIDEO) return emptyList()
+        return track.clips.mapNotNull { c ->
+            val next = Transitions.nextTouching(track, c.id) ?: return@mapNotNull null
+            if (c.id in selection || next.id in selection) return@mapNotNull null
+            CutButton(c.id, c.endUs, Transitions.after(track, c.id) != null)
         }
     }
 }

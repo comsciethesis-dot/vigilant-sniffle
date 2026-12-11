@@ -123,6 +123,13 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
                     if (r < 0f || l > size.width) continue
                     drawTransitionMark(s, l, r, top + 2 * s.dp, row.height - 4 * s.dp)
                 }
+                // A tappable button on every other cut between touching pictures (FX-08), as in CapCut.
+                if (s.lifted == null) for (b in CutButtons.of(track, s.selection)) {
+                    if (b.hasTransition) continue
+                    val x = s.axis.x(b.cutUs)
+                    if (x < -12 * s.dp || x > size.width + 12 * s.dp) continue
+                    drawCutButton(s, x, top + row.height / 2)
+                }
                 if (track.locked) drawLocked(s, top, row.height)
             }
             s.ghost?.let { g ->
@@ -207,7 +214,15 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
     if (clip.keyframes.isNotEmpty()) drawDiamonds(s, clip, l, r, top, h)
 }
 
-/** KF-06: a diamond per keyframe along the clip's lower edge; the selected or dragged one is larger and white. */
+/** The transition button on a cut without a transition: a small white square with a dark bar, centred on the cut. */
+private fun DrawScope.drawCutButton(s: TimelineScene, x: Float, cy: Float) {
+    val half = 9 * s.dp
+    drawRoundRect(Color.White, Offset(x - half, cy - half), Size(2 * half, 2 * half), CornerRadius(3 * s.dp))
+    drawRoundRect(Color.Black.copy(alpha = 0.55f), Offset(x - half, cy - half), Size(2 * half, 2 * half), CornerRadius(3 * s.dp), style = Stroke(1 * s.dp))
+    drawLine(Color(0xFF303030), Offset(x, cy - half * 0.55f), Offset(x, cy + half * 0.55f), 2 * s.dp)
+}
+
+/** FX-08: a transition's span, lightly shaded, with a white bow-tie on the cut. */
 private fun DrawScope.drawTransitionMark(s: TimelineScene, l: Float, r: Float, top: Float, h: Float) {
     val mid = top + h / 2
     val half = minOf(h / 4, maxOf((r - l) / 2, 6 * s.dp))
@@ -219,6 +234,7 @@ private fun DrawScope.drawTransitionMark(s: TimelineScene, l: Float, r: Float, t
     drawPath(bow, Color.White)
 }
 
+/** KF-06: a diamond per keyframe along the clip's lower edge; the selected or dragged one is larger and white. */
 private fun DrawScope.drawDiamonds(s: TimelineScene, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
     val y = top + h - 7 * s.dp
     for (k in clip.keyframes) {

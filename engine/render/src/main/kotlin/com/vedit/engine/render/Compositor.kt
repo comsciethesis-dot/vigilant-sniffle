@@ -28,6 +28,7 @@ import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.Shaders
 import com.vedit.engine.render.plan.DecodeBudget
 import com.vedit.engine.render.plan.DecodeLoads
+import com.vedit.engine.render.plan.TransitionHold
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
@@ -71,6 +72,8 @@ data class FrameReport(
     val overBudget: Boolean,
     /** True if a source is HDR and was tone-mapped to SDR. */
     val toneMapped: Boolean,
+    /** True if one side of a transition held a still frame to keep the preview up ([Compositor.holdTransitions]). */
+    val simplified: Boolean = false,
 )
 
 /** The project media and canvas the compositor draws with; set before [Compositor.renderFrame]. */
@@ -99,6 +102,8 @@ class Compositor(
     private val photo = LayerProgram.texture2d(Shaders.PHOTO)
     private val sources = LayerSources(egl, resolver, callbacks, budget, photo)
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
+    /** Preview playback only: let one side of a transition hold a still when both can't be decoded ([TransitionHold]). */
+    var holdTransitions: Boolean = false
 
     private val texts = TextTextures(text)
     private val animated = AnimatedTextDrawer(text)
@@ -129,8 +134,16 @@ class Compositor(
         val plan = FramePlanner.plan(timeline, p.media, p.canvas, timeUs, p.unavailable + sources.failed, revealing)
         val problems = plan.problems.toMutableList()
         var layers = plan.layers
+        var load = DecodeLoads.of(layers)
+        var simplified = false
+        if (holdTransitions && load.exceeds(budget) && layers.any { it.transition != null }) {
+            val held = TransitionHold.apply(layers, timeUs)
+            layers = held.layers
+            load = TransitionHold.load(layers, held.heldClipIds)
+            simplified = held.heldClipIds.isNotEmpty()
+        }
         val videos = layers.filter { it.kind == ClipKind.VIDEO }
-        val overBudget = DecodeLoads.of(layers).exceeds(budget)
+        val overBudget = load.exceeds(budget)
         if (videos.size > budget.maxDecoders) {
             // Keep the topmost decoders; lower videos wait for proxies (Milestone 6). Never silently:
             // the dropped clips are reported, and export refuses such a frame.
@@ -146,7 +159,7 @@ class Compositor(
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         val vp = target.viewport
-        if (vp.width <= 0 || vp.height <= 0) return FrameReport(timeUs, 0, problems, overBudget, false)
+        if (vp.width <= 0 || vp.height <= 0) return FrameReport(timeUs, 0, problems, overBudget, false, simplified)
         buffers.prepare(vp.width, vp.height)
         buffers.current.bind()
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -186,7 +199,7 @@ class Compositor(
         GLES30.glBlitFramebuffer(0, 0, c.width, c.height, vp.left, y0, vp.left + vp.width, y0 + vp.height, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         sources.retire(layers.map { it.clipId }.toSet())
-        return FrameReport(timeUs, drawn, problems, overBudget, toneMapped)
+        return FrameReport(timeUs, drawn, problems, overBudget, toneMapped, simplified)
     }
 
     /** True once a source of the frame being drawn is HDR and was tone-mapped. */
@@ -445,7 +458,8 @@ class Compositor(
      */
     fun prepare(timeline: Timeline, fromUs: Long, untilUs: Long) {
         val p = project
-        sources.prepare(FramePlanner.upcoming(timeline, p.media, p.canvas, fromUs, untilUs, p.unavailable + sources.failed))
+        val next = FramePlanner.upcoming(timeline, p.media, p.canvas, fromUs, untilUs, p.unavailable + sources.failed)
+        sources.prepare(if (holdTransitions) next.map { TransitionHold.prepareAt(timeline, it, p.media, budget) } else next)
     }
 
     /** Frees decoders and photo textures (DEV-05); they are recreated when needed. */
