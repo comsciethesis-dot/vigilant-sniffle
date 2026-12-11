@@ -80,7 +80,7 @@ class AiClient @Inject constructor(@ApplicationContext private val context: Cont
     fun newId(): String = UUID.randomUUID().toString()
 
     /** Queues [job]; follow it in [jobs] or with [await]. Call on any thread. */
-    fun submit(job: AiJob) = main.post {
+    fun submit(job: AiJob) { main.post {
         _jobs.value = _jobs.value.filterNot { it.job.id == job.id } + AiJobState(job)
         unsent.addLast(job)
         try {
@@ -94,10 +94,10 @@ class AiClient @Inject constructor(@ApplicationContext private val context: Cont
             if (!bound) fail(unsent.toList(), "The AI engine couldn't be started.")
         }
         flush()
-    }
+    } }
 
     /** Asks the engine to stop job [id]; its partial output is removed. */
-    fun cancel(id: String) = main.post {
+    fun cancel(id: String) { main.post {
         val waiting = unsent.firstOrNull { it.id == id }
         if (waiting != null) {
             unsent.remove(waiting)
@@ -105,10 +105,10 @@ class AiClient @Inject constructor(@ApplicationContext private val context: Cont
             return@post
         }
         send(Message.obtain(null, AiProtocol.MSG_CANCEL).apply { data = Bundle().apply { putString(AiProtocol.KEY_ID, id) } })
-    }
+    } }
 
     /** Forgets an ended job. */
-    fun dismiss(id: String) = main.post { _jobs.value = _jobs.value.filterNot { it.job.id == id && it.ended } }
+    fun dismiss(id: String) { main.post { _jobs.value = _jobs.value.filterNot { it.job.id == id && it.ended } } }
 
     /** Waits until job [id] has ended and returns how. */
     suspend fun await(id: String): AiJobState = jobs.mapNotNull { list -> list.firstOrNull { it.job.id == id }?.takeIf { it.ended } }.first()
