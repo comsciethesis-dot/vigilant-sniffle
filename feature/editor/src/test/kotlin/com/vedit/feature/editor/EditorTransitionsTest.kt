@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -196,5 +197,20 @@ class EditorTransitionsTest {
         val fx = timeline.allClips().map { it.second }.filter { it.isEffect }.toList()
         assertEquals(2, fx.size)
         assertTrue(fx.all { it.videoEffect!!.effectId == "blur" })
+    }
+
+    @Test fun aSplitOpensFromItsCutButtonAndSaysHowItsSidesDiffer() {
+        val whole = video
+        vm.edit { t, fm -> ClipEdits.split(t, fm, 4_000_000, listOf(whole.id)) }
+        compose.waitForIdle()
+        vm.actions.clearSelection(); compose.waitForIdle()
+        // The timeline's button on the cut (what a tap there calls).
+        vm.transitions.openAt(video.id); compose.waitForIdle()
+        compose.onNodeWithTag(TRANSITIONS_PANEL_TAG).assertExists()
+        tab("Wipe")
+        tile("Transition Clock Wipe")
+        assertEquals("clock_wipe", transition()!!.typeId)
+        compose.onNodeWithTag(TRANSITION_HELD_TAG).assertExists()
+        assertTrue(compose.onAllNodesWithText(TransitionActions.CONTINUOUS_NOTE).fetchSemanticsNodes().isNotEmpty())
     }
 }

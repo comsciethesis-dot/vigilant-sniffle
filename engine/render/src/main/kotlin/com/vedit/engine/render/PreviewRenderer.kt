@@ -35,6 +35,8 @@ data class PreviewStatus(
     /** Playback is dropping frames or needs more decoding than the device can do. */
     val cantKeepUp: Boolean = false,
     val toneMapped: Boolean = false,
+    /** During playback one side of a transition holds a still so the preview keeps up (FX-08, [TransitionHold]). */
+    val simplified: Boolean = false,
 )
 
 /**
@@ -150,6 +152,8 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
             val canvas = req.snapshot.project.canvas
             canvasRect = CanvasPlacement.fit(windowW, windowH, canvas.width, canvas.height)
             val scale = canvasRect.width.toFloat() / canvas.width
+            // Only while playing: paused frames always show both sides of a transition in full.
+            c.holdTransitions = req.playing
             val report = c.renderFrame(req.snapshot.timeline, req.timeUs, target, scale)
             e.swap(w)
             lastDrawn = req
@@ -159,7 +163,7 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
                 c.prepare(req.snapshot.timeline, req.timeUs, req.timeUs + PREPARE_AHEAD_US)
             }
             val behind = req.playing && (synchronized(lock) { meter.behind(now) } || report.overBudget)
-            _status.value = PreviewStatus(req.timeUs, report.problems, null, behind, report.toneMapped)
+            _status.value = PreviewStatus(req.timeUs, report.problems, null, behind, report.toneMapped, req.playing && report.simplified)
         } catch (t: Throwable) {
             fail("The preview could not draw this frame: ${t.message ?: t.javaClass.simpleName}", t)
         }

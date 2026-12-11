@@ -13,6 +13,12 @@ preview and the export, so a transition looks the same in both.
   video used from its very first or last frame), that clip's edge frame **holds** for its half of the transition. The
   Transitions panel says which clip holds and for how long; trim the clip to give it footage.
 - Photos never hold: a photo is the same picture at any time.
+- **A cut inside one video** (a split, or two clips that continue the same footage at the same speed): footage past
+  the edges would be the very frames the other side shows, so a wipe or crossfade would be invisible. On such a cut
+  each side plays **its own frames at half speed** across the transition instead: the first clip from where the
+  transition starts up to its last frame, the second from its first frame on. Nothing jumps at either end, the two
+  pictures stay half the transition's length apart, and the sound runs on unbroken (Crossfade sound has nothing to
+  cross). The panel says so. Owner request, 2026-12-11.
 - A transition is at least 0.1 s and at most 5 s long, and never longer than either clip (it uses at most half of each
   clip, so the transitions at a clip's two ends never overlap).
 - A split, move, trim or delete that separates the two clips removes the transition; a trim that makes a clip too short
@@ -21,12 +27,19 @@ preview and the export, so a transition looks the same in both.
   (equal-power curves: the loudness stays even). Each sound runs past the cut only as far as its file has sound; where
   it has none, its fade ends at the cut. The crossfade replaces the clip's own fade at that edge while the transition
   is there.
+- **Preview with heavy sources:** when both clips of a transition can't be decoded together (two 4K 60 fps videos
+  need twice what the GT 50 Pro's decoders manage), playback shows one side as a still: before the cut the second
+  clip holds its first frame, from the cut the first clip holds its last frame. Neither decoder has to seek, so the
+  preview keeps up; a grey badge says "Transition preview simplified · export is full". Paused frames and exports
+  always draw both sides in full.
 - While a transition plays, its clips' blend modes are not used (they mix normally), and the track's own effects
   (Main track only, One layer) change the mixed picture.
 
 ## Using transitions in the editor
 
-- Select a video or photo clip that another clip touches at its end: the clip tools get **Transition**. It opens the
+- Every cut between touching video or photo clips has a small **white button** on the timeline (hidden while one of
+  its two clips is selected, so the trim handles keep working). Tap it to open the Transitions panel for that cut.
+- Or select a video or photo clip that another clip touches at its end: the clip tools get **Transition**. It opens the
   Transitions panel in place of the timeline: the Basic, Slide, Wipe and Camera tabs, **Mine** (saved transitions), and
   four moving tiles per row with **None** first. Tapping a tile puts that transition at the cut (keeping the length if
   there was one) and plays it once with half a second either side. None removes it.
@@ -34,7 +47,8 @@ preview and the export, so a transition looks the same in both.
   in-out; the default is Ease in-out), the transition's own settings, **Crossfade sound**, **Apply to all** (the same
   transition at every cut of the track where one fits, each shortened to what its clips allow), **Save preset** and
   **Play transition**. Each change is one undo step. The check mark closes the panel.
-- On the timeline a transition shows as a white bow-tie over the cut, as wide as the transition.
+- On the timeline a transition shows as a white bow-tie over the cut, as wide as the transition; tapping it opens the
+  panel too.
 
 ## Presets (FX-11)
 

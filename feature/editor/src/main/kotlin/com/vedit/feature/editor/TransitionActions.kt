@@ -66,6 +66,12 @@ class TransitionActions internal constructor(private val vm: EditorViewModel) {
         vm.updateView { it.copy(transitionFrom = clip.id, clipLevel = null, effectPanel = null, toolLevel = ToolLevel.MAIN) }
     }
 
+    /** The transition button on a timeline cut (FX-08): selects the clip before the cut and opens the panel. */
+    fun openAt(fromClipId: String) {
+        vm.actions.select(fromClipId)
+        open()
+    }
+
     fun close() = vm.updateView { it.copy(transitionFrom = null) }
 
     /** A tile: puts this kind at the cut (keeping the length) and plays it. */
@@ -125,6 +131,7 @@ class TransitionActions internal constructor(private val vm: EditorViewModel) {
      */
     fun heldNote(): String? {
         val p = current() ?: return null
+        if (Transitions.continuous(p)) return CONTINUOUS_NOTE
         val (after, before) = Transitions.held(p)
         val parts = listOfNotNull(
             if (after > 0) "the first clip's last frame holds for ${seconds(after)} (no footage after its end)" else null,
@@ -161,6 +168,8 @@ class TransitionActions internal constructor(private val vm: EditorViewModel) {
     companion object {
         /** Played before and after a transition when it is chosen. */
         const val LEAD_US = 500_000L
+        /** Said in the panel on a cut inside one continuous video (a split): how the two sides are made to differ. */
+        const val CONTINUOUS_NOTE = "Both sides come from one video, so during the transition each side plays its own frames at half speed, and the sound runs on unbroken."
 
         fun seconds(us: Long): String = String.format(Locale.ROOT, "%.1f s", us / 1_000_000.0)
     }
