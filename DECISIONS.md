@@ -415,3 +415,5 @@ Saved in app storage as `fx-presets.json` (outside every project, offered in all
 
 ### 2026-12-11 — Version code 16
 0.5.0-m5b, same key. Manifest schema v11.
+
+**2026-12-11 — Split-clip transitions deferred (owner).** With the keep-length design, a transition on a cut inside one continuous video shows the same frame on both sides, so Crossfade, Dissolve, Wipe, Clock Wipe, Circle, Slide and Push can't be seen there (found on the phone with 0.5.0-m5b). The proposed fix (each side uses its own frames on such a cut, length kept) was offered; the owner chose to deal with more important work first. Recorded as a known limit on FX-09 and FX-10; not to be built without asking.
