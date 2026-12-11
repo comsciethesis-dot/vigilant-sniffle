@@ -13,5 +13,10 @@
             android:name="com.vedit.engine.export.ExportService"
             android:exported="false"
             android:foregroundServiceType="mediaProcessing" />
+        <!-- PRV-08: proxy files are made in a mediaProcessing foreground service with progress and Cancel. -->
+        <service
+            android:name="com.vedit.engine.export.proxy.ProxyService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProcessing" />
     </application>
 </manifest>

@@ -13,6 +13,9 @@ import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.effect.EffectRegistry
+import com.vedit.core.model.perf.PreviewResolution
+import com.vedit.core.model.proxy.ProxyMode
+import com.vedit.core.model.proxy.ProxyQuality
 import com.vedit.core.model.text.anim.TextAnimPresets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -87,6 +90,19 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[PREVIEW_SPEED] = if (on) 1 else 0 }
     }
 
+    suspend fun setPreviewResolution(r: PreviewResolution) {
+        store.edit { it[PREVIEW_RES] = r.name }
+    }
+    suspend fun setProxyMode(m: ProxyMode) {
+        store.edit { it[PROXY_MODE] = m.name }
+    }
+    suspend fun setProxyQuality(q: ProxyQuality) {
+        store.edit { it[PROXY_QUALITY] = q.name }
+    }
+    suspend fun setHardwareAcceleration(on: Boolean) {
+        store.edit { it[HARDWARE] = if (on) 1 else 0 }
+    }
+
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
         val aspect = runCatching { AspectRatio(p[ASPECT_W]!!, p[ASPECT_H]!!) }.getOrNull()
@@ -111,6 +127,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             animationBookmarks = p[BOOKMARKS]?.split('\n')?.filter { TextAnimPresets.byId(it) != null }.orEmpty(),
             effectBookmarks = p[EFFECT_BOOKMARKS]?.split('\n')?.filter { EffectRegistry.byId(it) != null }.orEmpty(),
             showPreviewSpeed = p[PREVIEW_SPEED] == 1,
+            previewResolution = p[PREVIEW_RES]?.let { n -> PreviewResolution.entries.firstOrNull { it.name == n } } ?: d.previewResolution,
+            proxyMode = p[PROXY_MODE]?.let { n -> ProxyMode.entries.firstOrNull { it.name == n } } ?: d.proxyMode,
+            proxyQuality = p[PROXY_QUALITY]?.let { n -> ProxyQuality.entries.firstOrNull { it.name == n } } ?: d.proxyQuality,
+            hardwareAcceleration = p[HARDWARE]?.let { it != 0 } ?: d.hardwareAcceleration,
         )
     }
 
@@ -132,5 +152,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val BOOKMARKS = stringPreferencesKey("text_animation_bookmarks")
         val EFFECT_BOOKMARKS = stringPreferencesKey("effect_bookmarks")
         val PREVIEW_SPEED = intPreferencesKey("show_preview_speed")
+        val PREVIEW_RES = stringPreferencesKey("preview_resolution")
+        val PROXY_MODE = stringPreferencesKey("proxy_mode")
+        val PROXY_QUALITY = stringPreferencesKey("proxy_quality")
+        val HARDWARE = intPreferencesKey("hardware_acceleration")
     }
 }

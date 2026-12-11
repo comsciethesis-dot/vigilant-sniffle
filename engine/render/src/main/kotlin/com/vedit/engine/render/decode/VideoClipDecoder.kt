@@ -11,6 +11,7 @@ import android.opengl.GLES30
 import android.os.Handler
 import android.os.ParcelFileDescriptor
 import android.view.Surface
+import com.vedit.core.model.perf.CodecPreference
 import com.vedit.engine.render.codec.DecoderChoice
 import com.vedit.engine.render.plan.TexCoords
 import java.io.IOException
@@ -66,7 +67,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
             // Rotation is applied by the compositor's placement, so the decoder must not apply it too.
             if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
             val name = DecoderChoice.videoDecoderFor(format)
-                ?: throw IOException("This device has no decoder for ${format.getString(MediaFormat.KEY_MIME)} at ${format.intOrNull(MediaFormat.KEY_WIDTH)}×${format.intOrNull(MediaFormat.KEY_HEIGHT)}.")
+                ?: throw IOException(CodecPreference.prefix() + "This device has no ${if (CodecPreference.hardware) "" else "software "}decoder for ${format.getString(MediaFormat.KEY_MIME)} at ${format.intOrNull(MediaFormat.KEY_WIDTH)}×${format.intOrNull(MediaFormat.KEY_HEIGHT)}.")
             val tex = IntArray(1)
             GLES30.glGenTextures(1, tex, 0)
             texture = tex[0]
@@ -118,15 +119,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
                 break // the next frame is later than the request: the candidate is the answer
             }
             if (outputDone) break
-            feedInput()
-            val index = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_US)
-            if (index >= 0) {
-                val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                if (info.size > 0 || !eos) held = index to info.presentationTimeUs else codec.releaseOutputBuffer(index, false)
-                if (eos) outputDone = true
-            } else if (System.nanoTime() > deadline) {
-                throw IOException("The video decoder $codecName stopped producing frames.")
-            }
+            pull(deadline)
         }
         // Right after a seek, a source whose first frame starts after the request shows that first frame.
         if (candidate == null && shownPtsUs == null) {
@@ -137,6 +130,35 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
         render(c)
         return true
     }
+
+    /** Feeds input and takes at most one decoded frame into [held]; throws when nothing comes out by [deadline]. */
+    private fun pull(deadline: Long) {
+        feedInput()
+        val index = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_US)
+        if (index >= 0) {
+            val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+            if (info.size > 0 || !eos) held = index to info.presentationTimeUs else codec.releaseOutputBuffer(index, false)
+            if (eos) outputDone = true
+        } else if (System.nanoTime() > deadline) {
+            throw IOException("The video decoder $codecName stopped producing frames.")
+        }
+    }
+
+    /**
+     * Reading every frame in order (proxy files, PRV-08): puts the next frame into [texture] and returns its
+     * presentation time, or null after the last one. Don't mix with [frameAt].
+     */
+    fun nextFrame(): Long? {
+        val deadline = System.nanoTime() + STALL_LIMIT_NS
+        while (held == null && !outputDone) pull(deadline)
+        val h = held ?: return null
+        held = null
+        render(h)
+        return h.second
+    }
+
+    /** The SurfaceTexture matrix of the frame now in [texture]. */
+    val surfaceMatrix: FloatArray get() = stMatrix
 
     private fun render(frame: Pair<Int, Long>) {
         synchronized(lock) { frameAvailable = false }

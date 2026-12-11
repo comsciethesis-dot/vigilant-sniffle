@@ -109,10 +109,10 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 |---|---|---|---|---|---|
 | DEV-01 | Device capabilities screen: physical RAM, SoC, GPU renderer, codecs and limits, thermal, storage | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Real API values only. Instrumented deviceCapabilitiesComeFromRealApis written, not yet run |
 | DEV-02 | Export capabilities report as a text file | 1 | MUST | VERIFIED | Owner: passed on the GT 50 Pro in airplane mode, 2026-12-07 (M1 checklist). Saved as a .txt file through the system picker |
-| DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | IMPLEMENTED | Export refuses to start unless free space ≥ 2 × estimate × 1.1 + 256 MB (temp file plus the copy, DECISIONS.md), with the numbers in the message. `ExportPlannerTest.lowStorageIsRefusedWithTheNumbers`. Proxy jobs come in Milestone 6 |
+| DEV-03 | Low-storage warnings before export and proxy jobs | 2 | MUST | IMPLEMENTED | Export refuses to start unless free space ≥ 2 × estimate × 1.1 + 256 MB (temp file plus the copy, DECISIONS.md), with the numbers in the message. `ExportPlannerTest.lowStorageIsRefusedWithTheNumbers`. Part A (M6): a proxy refuses to start unless free space ≥ its estimate × 1.1 + 256 MB, with the numbers |
 | DEV-04 | Runtime codec checks before decode and export | 2 | MUST | IMPLEMENTED | Decode: `PlaybackSupport.check` (Part B). Export: the H.264 encoder is chosen from `MediaCodecList` for the project size and rate, hardware first, software only if it reports support; otherwise the sheet shows each encoder and its limit (`EncoderChoiceTest`). The phone's own list needs the device |
 | DEV-05 | Memory-pressure handling and cache eviction | 2 | MUST | IMPLEMENTED | Editor stop → playback stops, decoders, GL context and AudioTrack released; `onTrimMemory` (UI hidden, running low/critical) drops decoders and photo textures; photo textures LRU-capped at 96 MB. Needs the phone to confirm |
-| DEV-06 | Thermal monitoring, throttling and warnings | 6 | MUST | NOT STARTED | |
+| DEV-06 | Thermal monitoring, throttling and warnings | 6 | MUST | IMPLEMENTED | Part A: `ThermalMonitor` (status listener + 10 s headroom every 10 s), `ThermalPolicy` (Normal/Warm/Hot/Critical): warm caps preview at 75% and slows export and proxies by 25%, hot caps at 50% and pauses jobs (existing gate), critical stops playback; badges, messages, export sheet and notification text. `ThermalPolicyTest` (local). Real heat needs the phone |
 
 ## 6. Timeline (TL)
 
@@ -143,7 +143,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | TL-23 | Undo and redo | 2 | MUST | TESTED | `UndoHistoryTest` (500 random edits × 3 seeds undo and redo exactly); `EditorScreenTest` uses the Undo and Redo buttons |
 | TL-24 | Thumbnail strips on video clips (cached) | 2 | MUST | VERIFIED | Owner: passed on the GT 50 Pro, Part A build 0.2.0-m2a, 2026-12-07. Sync-frame strips via MediaMetadataRetriever, disk cache, drawn on video clips. Tile layout and cache format unit-tested (`FilmstripLayoutTest`) |
 | TL-25 | Linked audio/video clips (move and trim together, unlink) | 2 | MUST | VERIFIED | Owner: passed on the GT 50 Pro, Part A build 0.2.0-m2a, 2026-12-07. "Track synchronization". `MoveTest`, `TrimEditsTest`, `RippleLinkTest`; the 1500 random edits check that linked clips always move together; both UI tests |
-| TL-26 | 500-clip project stays responsive | 6 | MUST | NOT STARTED | Measured test |
+| TL-26 | 500-clip project stays responsive | 6 | MUST | IMPLEMENTED | Part A: measured tests. `LargeTimelineTest` (560 clips, 300 random edits through undo: local p50 0.11 ms, p95 0.26 ms, max 3.71 ms; full undo of 200 in 0.81 ms) and `LargeTimelinePlanTest` (500 clips, frame plan + upcoming: local p95 0.059 ms). Scrolling the timeline UI with 500 clips needs the phone |
 
 ## 7. Preview (PRV)
 
@@ -155,10 +155,10 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | PRV-04 | Loop playback and preview playback speed | 2 | SHOULD | IN PROGRESS | Loop playback built (Edit options › Loop playback). Playback speed not built in Part C: export took the session; it stays a SHOULD for later (DECISIONS.md 2026-12-07) |
 | PRV-05 | Full-screen preview | 2 | SHOULD | VERIFIED | Owner: Part B checklist passed on the GT 50 Pro, 2026-12-08. Full screen: preview only, rotation allowed (full user sensor), system bars hidden, Back or the exit button returns to portrait. Layout checked in `EditorLayoutTest.previewIsFullWidthAndTheLargestElement`; rotation needs the phone |
 | PRV-06 | Safe-area and aspect-ratio guides | 3 | SHOULD | VERIFIED | Owner: Part A checklist passed on the GT 50 Pro with 0.3.0-m3a, 2026-12-08. Edit options › Safe area: action-safe 93%, title-safe 90% and a centre cross over the canvas. No automated test |
-| PRV-07 | Adaptive preview resolution | 6 | MUST | NOT STARTED | |
-| PRV-08 | Proxy generation and proxy preview | 6 | MUST | NOT STARTED | For 4K sources |
+| PRV-07 | Adaptive preview resolution | 6 | MUST | IMPLEMENTED | Part A (0.6.0-m6a): Settings › Preview › Preview resolution Auto/Full/Half/Third. `Compositor.renderScale` composes the canvas smaller and stretches it (preview only). Auto (`AdaptiveScale`): one step down (100/75/50/35%) per second while frames drop and composing takes >60% of a frame; back up after 4 s calm; paused frames full size. `AdaptiveScaleTest` (local JVM run passed); emulator `PerformanceRenderTest.adaptiveResolutionComposesSmallerButTheSameFrame` written |
+| PRV-08 | Proxy generation and proxy preview | 6 | MUST | IMPLEMENTED | Part A (0.6.0-m6a): `ProxyMaker` (every frame, same timestamps, coded orientation, H.264, sync frame every 0.5 s, HDR tone-mapped by the preview shader, no sound), `ProxyService` (mediaProcessing, progress, Cancel, waits for exports, pauses when hot, free-space check), `ProxyStore` (`no_backup/proxies`, named by fingerprint and size), Automatic / Only when I ask / Off, 540p/720p/1080p, Project menu › Make proxies. Preview decodes proxies (`RenderProject.proxies`, counted at proxy size in the decode budget); export never. A damaged proxy falls back to the original. `ProxiesTest`, `AdaptiveScaleTest` (local); emulator `PerformanceRenderTest` (4 proxy tests) written |
 | PRV-09 | Before/after comparison | 5 | SHOULD | TESTED | CI run 48849308964 (commit 90d4704, 0.5.2-m5c): unit 701 tests, 698 passed, 0 failed, 3 skipped; emulator 38 tests, 37 passed, 0 failed, 1 skipped (4K export). `ColorRenderTest` GPU vs ColorMath worst: full grade 0.54/255, LUT 0.50, HSL 0.50, wheels 0.48, curves 0.51, sliders 0.50; export vs renderFrame YUV PSNR 44.42–44.60 dB; keyframed exposure 14.28 dB apart; chroma key removes green, keeps skin and blue. Hold the compare button in the colour panel: the preview draws without Adjust clips (`ColorEdits.withoutGrading` in `PlaybackInputs.render`); never saved or exported. `ColorEditsTest.beforeAfterRemovesOnlyTheGrading`, `EditorColorTest.beforeAfterDrawsWithoutGradingOnlyWhileHeld`. |
-| PRV-10 | Rendering status (preview scale, dropped frames) | 6 | SHOULD | NOT STARTED | |
+| PRV-10 | Rendering status (preview scale, dropped frames) | 6 | SHOULD | IMPLEMENTED | Part A: Settings › Show preview speed now shows fps, the composing size when below 100%, pictures from proxies and frames dropped in the last second (`RenderingStatus`, `RenderingStatusTest`); heat and proxy progress badges over the preview |
 
 ## 8. Video and compositing (VID)
 
@@ -321,7 +321,7 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 | SET-02 | Autosave interval and backup count | 1 | MUST | IMPLEMENTED |  |
 | SET-03 | Storage usage; clear cache and temp files | 1 | MUST | IMPLEMENTED |  |
 | SET-04 | Theme: dark or true black | 1 | SHOULD | IMPLEMENTED |  |
-| SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | NOT STARTED | |
+| SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | IMPLEMENTED | Part A: Settings › Preview: Preview resolution, Proxies (mode), Proxy size, proxy storage with Delete proxy files, Hardware acceleration (`CodecPreference`: off = software video codecs only, refusals name the setting) |
 | SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 2 | MUST | VERIFIED | Owner: Part C and Part D checklists passed on the GT 50 Pro with 0.2.0-m2d, 2026-12-08 (including divider resize, cancel, long export with the screen off, HDR export). Part D (2026-12-08): Settings › Export defaults: resolution (Same as project or a class), frame rate (Same as project or 24–60), quality (Auto) and save location (Gallery or Choose each time). Codec stays H.264 in v1; bitrate is set by quality |
 | SET-07 | AI defaults: model, accelerator, quality | 7 | MUST | NOT STARTED | |
 | SET-08 | Language | 9 | SHOULD | NOT STARTED | |
@@ -333,7 +333,7 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 | QA-01 | Owner runs each milestone's phone checklist in airplane mode | every | MUST | NOT STARTED | Owner-run |
 | QA-02 | Preview/export parity test across a multi-track project (frame comparison at sample times) | 6 | MUST | NOT STARTED | |
 | QA-03 | Large-file test: 10-minute 4K source | 6 | MUST | NOT STARTED | |
-| QA-04 | Low-memory test via simulated trim-memory events | 6 | MUST | NOT STARTED | |
+| QA-04 | Low-memory test via simulated trim-memory events | 6 | MUST | IMPLEMENTED | Part A: emulator `PerformanceRenderTest.memoryTrimsBetweenFramesChangeNothing` (a full cache trim, as `onTrimMemory` does, after each of 10 frames; frames must be identical) written; a damaged proxy test too |
 | QA-05 | Benchmark on the GT 50 Pro with a report template | 6 | MUST | NOT STARTED | Owner-run |
 | QA-06 | Build, install and user documentation | 9 | MUST | NOT STARTED | |
 | QA-07 | Licensing review of DEPENDENCIES.md | 9 | MUST | NOT STARTED | |

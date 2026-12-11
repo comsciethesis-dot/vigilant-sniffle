@@ -195,7 +195,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             val previewHeight = (total * previewFraction).coerceIn(MIN_PREVIEW_HEIGHT, maxPreview)
             val totalPx = with(density) { total.toPx() }
             Column(Modifier.fillMaxSize()) {
-                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }) {
+                val proxyItems = if (vm.performance.proxiesOn.collectAsStateWithLifecycle().value) listOf(MAKE_PROXIES to vm.performance::makeProxiesNow) else emptyList()
+                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }, moreItems = proxyItems) {
                     vm.pause(); onOpenProjectWorkspace(session.id)
                 }
                 if (textClip != null) {

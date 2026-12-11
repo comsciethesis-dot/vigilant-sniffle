@@ -18,6 +18,9 @@ class KeepUpMeter(private val windowNanos: Long = 1_000_000_000, private val max
     /** Frames drawn during playback in the last second: the preview speed Settings can show (FX-01). */
     fun framesPerSecond(nowNanos: Long): Int { trim(nowNanos); return drawn.size }
 
+    /** Frames asked for but not drawn in the last second (PRV-10). */
+    fun droppedPerSecond(nowNanos: Long): Int { trim(nowNanos); return (requested.size - drawn.size).coerceAtLeast(0) }
+
     fun behind(nowNanos: Long): Boolean {
         trim(nowNanos)
         if (requested.size < minRequests) return false

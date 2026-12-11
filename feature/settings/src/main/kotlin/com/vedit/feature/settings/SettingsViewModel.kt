@@ -22,6 +22,10 @@ import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.VLog
+import com.vedit.core.model.perf.PreviewResolution
+import com.vedit.core.model.proxy.ProxyMode
+import com.vedit.core.model.proxy.ProxyQuality
+import com.vedit.engine.media.proxy.ProxyStore
 import com.vedit.core.ui.ThumbnailMemoryCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -57,6 +61,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         refreshUsage()
+        refreshProxyBytes()
     }
 
     fun refreshUsage() = viewModelScope.launch { _usage.value = runCatching { storage.usage() }.getOrNull() }
@@ -71,6 +76,25 @@ class SettingsViewModel @Inject constructor(
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { settingsRepository.setTheme(t) }
     fun setShowPreviewSpeed(on: Boolean) { viewModelScope.launch { settingsRepository.setShowPreviewSpeed(on) } }
+    fun setPreviewResolution(r: PreviewResolution) { viewModelScope.launch { settingsRepository.setPreviewResolution(r) } }
+    fun setProxyMode(m: ProxyMode) { viewModelScope.launch { settingsRepository.setProxyMode(m) } }
+    fun setProxyQuality(q: ProxyQuality) { viewModelScope.launch { settingsRepository.setProxyQuality(q) } }
+    fun setHardwareAcceleration(on: Boolean) { viewModelScope.launch { settingsRepository.setHardwareAcceleration(on) } }
+
+    private val proxyStore = ProxyStore(context)
+    private val _proxyBytes = MutableStateFlow<Long?>(null)
+    /** Space used by proxy files (PRV-08), or null while measuring. */
+    val proxyBytes: StateFlow<Long?> = _proxyBytes.asStateFlow()
+
+    fun refreshProxyBytes() = viewModelScope.launch { _proxyBytes.value = withContext(Dispatchers.IO) { proxyStore.totalBytes() } }
+
+    /** Deletes every proxy file; the preview then decodes the originals until proxies are made again. */
+    fun clearProxies() = work("Deleting proxy files…") {
+        val freed = withContext(Dispatchers.IO) { proxyStore.clear() }
+        _message.value = "Freed ${Formatting.bytes(freed)}. Proxies are made again when a project needs them (Automatic) or when you ask."
+        refreshProxyBytes()
+        refreshUsage()
+    }
 
     /** Stores the backup count and trims every project's backups to it right away (SET-02, PRJ-14). */
     fun setBackupCount(n: Int) = work("Applying backup count…") {

@@ -7,11 +7,11 @@ import java.io.File
 import java.nio.ByteBuffer
 
 /**
- * MediaMuxer for one MP4 with a video and an audio track (EXP-01). The muxer can only start once both
- * tracks are known, and each track's format arrives with its encoder's first output, so samples that
- * come before that are copied and written once it starts.
+ * MediaMuxer for one MP4 with a video and an audio track (EXP-01), or only one of them (a proxy file has no
+ * sound, PRV-08). The muxer can only start once every expected track is known, and each track's format arrives
+ * with its encoder's first output, so samples that come before that are copied and written once it starts.
  */
-internal class MuxerSink(file: File) : AutoCloseable {
+internal class MuxerSink(file: File, private val hasVideo: Boolean = true, private val hasAudio: Boolean = true) : AutoCloseable {
     private val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private var videoTrack = -1
     private var audioTrack = -1
@@ -69,7 +69,7 @@ internal class MuxerSink(file: File) : AutoCloseable {
     }
 
     private fun startIfReady() {
-        if (started || videoTrack < 0 || audioTrack < 0) return
+        if (started || (hasVideo && videoTrack < 0) || (hasAudio && audioTrack < 0)) return
         muxer.start()
         started = true
         pending.forEach { (v, b, i) -> write(v, b, i) }

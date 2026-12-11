@@ -157,7 +157,8 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         playback.pause()
         val job = ExportJob(
             projectId = m.id, projectName = m.name, timeline = m.timeline, settings = m.settings,
-            render = inputs.render().project, audio = inputs.audio(), plan = ready.plan,
+            // Export always decodes the original files, never preview proxies (PRV-08).
+            render = inputs.render().project.copy(proxies = emptyMap()), audio = inputs.audio(), plan = ready.plan,
             encoderName = ready.encoderName, budget = playback.decodeBudget, loudness = m.master.loudness,
             effectMemoryBytes = EffectMemory.measure(appContext),
         )

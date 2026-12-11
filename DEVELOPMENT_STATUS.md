@@ -1,8 +1,27 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Part C (colour), 0.5.2-m5c, on `claude/project-thread-5fs6nx`. Parts A and B (0.5.0-m5b, VERIFIED by the owner) and the transition follow-ups (0.5.1-m5b, PR #16) are merged into `main`, and `main` is merged into this branch. TXT-13 still postponed._
+_Last updated: 2026-12-11, Milestone 6 Part A (preview performance), 0.6.0-m6a, on `claude/project-thread-ln1zm6`, branched from `main` after PR #17 (Milestone 5 complete). TXT-13 still postponed._
 
 ## Where milestone work stopped
+
+## Milestone 6 Part A (preview performance, IMPLEMENTED, CI pending)
+
+PRV-07, PRV-08, PRV-10, SET-05, DEV-06, TL-26 and QA-04 are written and reachable; nothing is built yet (no Android SDK in this environment, CI is the first build). Design: DECISIONS.md 2026-12-11 from "Milestone 6 in two parts"; user doc: docs/PERFORMANCE.md.
+
+- **Proxies (PRV-08):** made by `ProxyMaker` in `ProxyService` (mediaProcessing, Cancel, waits for exports, pauses when hot, free-space check), stored by `ProxyStore` in `no_backup/proxies`, used only by the preview (`RenderProject.proxies`), counted at their own size in the decode budget, so two 4K 60 fps clips in a transition should no longer need the "hold one side" workaround once both have proxies.
+- **Adaptive resolution (PRV-07), status (PRV-10), settings (SET-05), heat (DEV-06):** see HANDOFF.md "Latest work".
+- **Local JVM runs:** `ProxiesTest` 6/6, `ThermalPolicyTest` 3/3, `LargeTimelineTest` 1/1 (560 clips, edit p95 0.26 ms), `AdaptiveScaleTest` 6/6, `LargeTimelinePlanTest` 1/1 (p95 0.059 ms); all other `:core:model` and plan tests pass except the three doc-file tests, which need the repo root as working directory (they pass on CI).
+
+### Phone checks pending for the owner (GT 50 Pro, Part A)
+
+1. Settings › Preview: Preview resolution, Proxies, Proxy size, Delete proxy files and Hardware acceleration are there and change things.
+2. A project with two 4K 60 fps videos and a transition: a notification "Making proxies for a smooth preview" appears, finishes, and the transition then plays smoothly with no "can't keep up" and no "Transition preview simplified" badge.
+3. With Show preview speed on, the label shows fps, "from proxies" and, if any, dropped frames.
+4. Proxies › Only when I ask, then project menu › Make proxies: the message and the notification; Cancel in the notification stops it.
+5. Start an export while proxies are being made: the proxy waits and continues after the export; the export file uses the originals (full detail).
+6. A long play or export on a warm phone: the heat badge, and the export notification saying it runs slower.
+7. Hardware acceleration off: a 4K clip and a 1080p export are refused with a reason that names the setting; on again, all works.
+8. A long project (hundreds of clips): scrolling, trimming and moving stay smooth.
 
 ## Part C (colour, complete, CI green)
 
@@ -86,7 +105,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-**Part C:** CI is green (run 48849308964); the PR into `main` is merged on a green push build (owner's standing approval, 2026-12-11). Then Milestone 6 (export, proxies, performance) starts in a new thread. Owner's phone check of colour: Filters and Adjust from the toolbar and a clip, every tab, keyframed colour, hold to compare, importing a `.cube` LUT, chroma key on a green-screen clip, and an export with grading.
-
-
-Also open: the owner's phone check of the transition follow-ups (split clip with Clock Wipe; two 4K 60 fps videos with a transition; the cut button).
+1. CI for Milestone 6 Part A: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
+2. Milestone 6 Part B (export: HEVC, hardware limits, history, range and audio-only export, queue, copy into project, drift, parity, large file, benchmark).
+3. Owner's phone checks still open: colour (Part C list above), the transition follow-ups, and Part A (list above).

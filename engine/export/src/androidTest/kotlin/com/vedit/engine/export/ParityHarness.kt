@@ -9,7 +9,9 @@ import android.os.HandlerThread
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.Resolution
 import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.engine.render.Compositor
+import com.vedit.engine.render.FrameReport
 import com.vedit.engine.render.RenderProject
 import com.vedit.engine.render.RenderTarget
 import com.vedit.engine.render.gl.EglCore
@@ -23,7 +25,20 @@ import kotlin.math.log10
 /** The preview's own drawing, read back for comparison with exports and CPU references. */
 object ParityHarness {
     /** What [Compositor.renderFrame] draws at [times] into a pbuffer of the canvas's size, as top-down ARGB bitmaps. */
-    fun render(context: Context, media: Map<String, MediaItem>, canvas: Resolution, timeline: Timeline, times: List<Long>, lutDir: java.io.File? = null): List<Bitmap> {
+    fun render(
+        context: Context,
+        media: Map<String, MediaItem>,
+        canvas: Resolution,
+        timeline: Timeline,
+        times: List<Long>,
+        lutDir: java.io.File? = null,
+        /** Preview-only proxies (PRV-08). */
+        proxies: Map<String, ProxyRef> = emptyMap(),
+        /** Set up the compositor before drawing (for example its render scale, PRV-07). */
+        configure: (Compositor) -> Unit = {},
+        /** Runs after each frame is read back (for example a memory trim, QA-04); receives that frame's report. */
+        after: (Compositor, FrameReport) -> Unit = { _, _ -> },
+    ): List<Bitmap> {
         val w = canvas.width
         val h = canvas.height
         val callbacks = HandlerThread("ParityFrames").apply { start() }
@@ -35,7 +50,8 @@ object ParityHarness {
             override fun makeCurrent() = egl.makeCurrent(surface)
         }
         val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK, TextRenderer.get(context))
-        c.project = RenderProject(media, canvas, emptyMap(), lutDir)
+        c.project = RenderProject(media, canvas, emptyMap(), lutDir, proxies)
+        configure(c)
         try {
             return times.map { t ->
                 val report = c.renderFrame(timeline, t, target, 1f)
@@ -50,6 +66,7 @@ object ParityHarness {
                     val b = buf.get(i + 2).toInt() and 0xFF
                     px[y * w + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
                 }
+                after(c, report)
                 Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
             }
         } finally {

@@ -5,6 +5,9 @@ import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.AutoFormat
 import com.vedit.core.model.ExportDefaults
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.perf.PreviewResolution
+import com.vedit.core.model.proxy.ProxyMode
+import com.vedit.core.model.proxy.ProxyQuality
 
 enum class ThemeMode(val label: String) { DARK("Dark"), TRUE_BLACK("True black") }
 
@@ -26,6 +29,14 @@ data class AppSettings(
     val effectBookmarks: List<String> = emptyList(),
     /** Shows the preview's frames per second in a corner of the preview (never in exports); off by default. */
     val showPreviewSpeed: Boolean = false,
+    /** Preview resolution (SET-05, PRV-07). */
+    val previewResolution: PreviewResolution = PreviewResolution.AUTO,
+    /** When proxy files are made (SET-05, PRV-08). */
+    val proxyMode: ProxyMode = ProxyMode.AUTOMATIC,
+    /** Proxy size (SET-05). */
+    val proxyQuality: ProxyQuality = ProxyQuality.STANDARD,
+    /** Hardware video decoders and encoders (SET-05); off uses software codecs only. */
+    val hardwareAcceleration: Boolean = true,
 ) {
     /**
      * Where a new project starts before its media decides its size class and frame rate ([AutoFormat]):

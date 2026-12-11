@@ -144,9 +144,12 @@ class EditorViewModel @Inject constructor(
     /** Relinking an offline file from the preview (MED-10), with the fingerprint check. */
     val relink = RelinkFlow(library, viewModelScope, { session }) { _, message -> recheckMissing(); showInfo(message) }
     private val sessionFlow = _load.map { (it as? EditorLoad.Ready)?.session }.distinctUntilChanged()
+    /** Preview resolution, proxies and heat (PRV-07, PRV-08, DEV-06). */
+    internal val performance = PerformanceActions(this, sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() })
 
     init {
         open()
+        performance.start()
         // A backup restored in the project workspace replaces the session; follow it.
         viewModelScope.launch {
             sessions.current.collect { s ->
@@ -198,7 +201,9 @@ class EditorViewModel @Inject constructor(
                 .collect { (media, miss) -> playback.check(media, miss) }
         }
         val lutDir = ColorActions.lutDir(context)
-        val inputs = combine(manifests, _missing, playback.checks, color.comparing) { m, miss, checks, before -> PlaybackInputs(m, miss, checks, lutDir, before) }
+        val inputs = combine(manifests, _missing, playback.checks, color.comparing, performance.proxies) { m, miss, checks, before, proxies ->
+            PlaybackInputs(m, miss, checks, lutDir, before, proxies)
+        }
         viewModelScope.launch { inputs.collect { playback.update(it, _view.value.playheadUs) } }
         // While paused, the frame under the playhead is drawn live as it moves (PRV-03).
         viewModelScope.launch { _view.map { it.playheadUs }.distinctUntilChanged().collect { playback.seek(it) } }
@@ -441,6 +446,7 @@ class EditorViewModel @Inject constructor(
         session?.let { effectRequests.notePlayhead(it.id, _view.value.playheadUs) }
         // Leaving the editor saves and closes its project, even though this ViewModel is gone.
         playback.shutdown()
+        performance.close()
         appScope.launch {
             if (id != null && sessions.current.value?.id == id) sessions.close()
         }

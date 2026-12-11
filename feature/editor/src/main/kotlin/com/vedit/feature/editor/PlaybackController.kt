@@ -7,6 +7,9 @@ import android.view.Choreographer
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.VLog
+import com.vedit.core.model.perf.Heat
+import com.vedit.core.model.perf.PreviewResolution
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.core.project.ProjectManifest
 import com.vedit.engine.audio.AudioPlayer
 import com.vedit.engine.audio.AudioSnapshot
@@ -41,6 +44,8 @@ data class PlaybackInputs(
     val lutDir: java.io.File? = null,
     /** Before/after held down (PRV-09): the preview draws without Adjust clips. The export never reads this. */
     val beforeGrading: Boolean = false,
+    /** Proxy files by media id (PRV-08): the preview decodes these instead; export never sees them. */
+    val proxies: Map<String, ProxyRef> = emptyMap(),
 ) {
     val media: Map<String, MediaItem> = manifest.media.associateBy { it.id }
 
@@ -54,7 +59,8 @@ data class PlaybackInputs(
 
     fun render() = RenderSnapshot(
         if (beforeGrading) com.vedit.core.model.timeline.ColorEdits.withoutGrading(manifest.timeline) else manifest.timeline,
-        RenderProject(media, manifest.settings.resolution, pictureUnavailable, lutDir),
+        RenderProject(media, manifest.settings.resolution, pictureUnavailable, lutDir, proxies),
+        1_000_000_000L * manifest.settings.frameRate.denominator / manifest.settings.frameRate.numerator,
     )
     fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable, manifest.master.gainDb)
 
@@ -72,8 +78,13 @@ data class PlaybackInputs(
  */
 class PlaybackController(context: Context, private val scope: CoroutineScope) {
     private val support = PlaybackSupport(context.applicationContext.contentResolver)
-    @Volatile private var budget = DecodeBudget.FALLBACK
-    private val renderer = PreviewRenderer(context) { budget }
+    private val _budget = MutableStateFlow(DecodeBudget.FALLBACK)
+    /** The decoder budget measured for this device (DEV-01); [DecodeBudget.FALLBACK] until measured. */
+    val budget: StateFlow<DecodeBudget> = _budget.asStateFlow()
+    private val _budgetReady = MutableStateFlow(false)
+    /** True once [budget] was measured (or the device reported nothing and the fallback stays). */
+    val budgetReady: StateFlow<Boolean> = _budgetReady.asStateFlow()
+    private val renderer = PreviewRenderer(context) { _budget.value }
     private val audio = AudioPlayer(context)
     private val choreographer by lazy { Choreographer.getInstance() }
     private val trim = object : ComponentCallbacks2 {
@@ -104,7 +115,7 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     /** The inputs, once the project has reached playback (the export sheet can open before that). */
     suspend fun awaitInputs(): PlaybackInputs = inputsState.filterNotNull().first()
     /** The decoder budget measured for this device (DEV-01). */
-    val decodeBudget: DecodeBudget get() = budget
+    val decodeBudget: DecodeBudget get() = _budget.value
     @Volatile private var clock: PlaybackClock? = null
     private var endUs = 0L
     private var loopFromUs = 0L
@@ -115,7 +126,10 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
 
     init {
         appContext.registerComponentCallbacks(trim)
-        scope.launch(Dispatchers.IO) { budget = runCatching { support.measureBudget() }.getOrDefault(DecodeBudget.FALLBACK) }
+        scope.launch(Dispatchers.IO) {
+            _budget.value = runCatching { support.measureBudget() }.getOrDefault(DecodeBudget.FALLBACK)
+            _budgetReady.value = true
+        }
     }
 
     /** Runs the codec checks for media not checked yet (DEV-04), off the main thread. */
@@ -127,6 +141,12 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
         _checks.value = _checks.value + results
         if (results.isNotEmpty()) renderer.clearFailures()
     }
+
+    /** Settings › Preview resolution (PRV-07). */
+    fun setResolution(r: PreviewResolution) = renderer.setResolution(r)
+
+    /** How hot the phone is (DEV-06). */
+    fun setHeat(h: Heat) = renderer.setHeat(h)
 
     /** The preview's measured speed (Settings › Show preview speed). */
     fun framesPerSecond(): Int = renderer.framesPerSecond()
