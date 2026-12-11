@@ -1,5 +1,9 @@
 package com.vedit.feature.editor
 
+import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.Tonality
+import androidx.compose.material.icons.outlined.Colorize
+import com.vedit.core.model.color.ColorDefs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,6 +111,10 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
         // FX-01: an effect clip spanning this clip, applied to this clip's layer.
         Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
+        // COL-01..COL-07, VID-11: this clip's own colour clips, on its layer only.
+        Tool(Icons.Outlined.Gradient, FILTERS_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.FILTERS) }
+        Tool(Icons.Outlined.Tonality, ADJUST_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.ADJUST) }
+        Tool(Icons.Outlined.Colorize, CHROMA_TOOL) { vm.color.openOnClip(ColorDefs.CHROMA_ID) }
     }
     // FX-08: the transition at this clip's end, shown only when a clip touches that end on its track.
     if (vm.transitions.selectedCutClip() != null) Tool(Icons.Outlined.Compare, TRANSITION_TOOL, onClick = vm.transitions::open)
@@ -118,6 +126,18 @@ internal fun EffectClipTools(vm: EditorViewModel) {
     val a = vm.actions
     Tool(Icons.Outlined.FindReplace, "Replace") { vm.effects.open(EffectPanel.BROWSE) }
     Tool(Icons.Outlined.Tune, "Adjust") { vm.effects.open(EffectPanel.ADJUST) }
+    Tool(Icons.Outlined.Layers, "Apply to") { vm.effects.open(EffectPanel.APPLY_TO) }
+    Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
+    Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
+    Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
+}
+
+/** The tools of a selected Adjust or Chroma key clip (COL, VID-11): Adjust, Apply to, Split, Duplicate and Delete. */
+@Composable
+internal fun ColorClipTools(vm: EditorViewModel) {
+    val a = vm.actions
+    if (vm.color.selectedAdjust() != null) Tool(Icons.Outlined.Tune, "Adjust") { vm.color.open() }
+    else Tool(Icons.Outlined.Tune, "Adjust") { vm.effects.open(EffectPanel.ADJUST) }
     Tool(Icons.Outlined.Layers, "Apply to") { vm.effects.open(EffectPanel.APPLY_TO) }
     Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)

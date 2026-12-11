@@ -1,7 +1,10 @@
 package com.vedit.engine.render.effects
 
 import android.opengl.GLES30
+import com.vedit.core.model.color.ColorDefs
+import com.vedit.core.model.color.CubeLut
 import com.vedit.core.model.effect.Particles
+import com.vedit.engine.render.color.ColorRenderer
 import com.vedit.engine.render.gl.FramebufferPool
 import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.RenderTexture
@@ -34,6 +37,10 @@ private class FxProgram(fragment: String) {
  * for preview and export alike. GL thread only.
  */
 internal class EffectRenderer(private val pool: FramebufferPool) {
+    /** Colour tools (COL, VID-11) have their own shaders; [lutOf] reads an Adjust clip's LUT by id. */
+    private val color = ColorRenderer()
+    var lutOf: (String) -> CubeLut = { throw IllegalStateException("No LUT library is available.") }
+
     private val programs = HashMap<String, FxProgram>()
     private val particles = ParticleDrawer()
     private val particleData = Particles.buffer()
@@ -46,6 +53,7 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
      * below show).
      */
     fun apply(fx: ActiveEffect, input: RenderTexture, output: RenderTexture, aspect: Float, opaqueEdge: Boolean) {
+        if (ColorDefs.isColorTool(fx.def.id)) return color.apply(fx, input, output, lutOf)
         val passes = EffectPasses.of(fx.def.id)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (passes.isEmpty()) copy(input, output)
@@ -106,7 +114,10 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
+    fun clearCaches() = color.clearCaches()
+
     fun release() {
+        color.release()
         programs.values.forEach { GLES30.glDeleteProgram(it.program) }
         programs.clear()
         particles.release()

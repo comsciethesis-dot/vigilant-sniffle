@@ -1,5 +1,7 @@
 package com.vedit.feature.editor
 
+import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -195,6 +197,9 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
                     Tool(Icons.Outlined.TextFields, "Text", onClick = vm.text::addText)
                     Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
+                    // COL-07, COL-01: an Adjust clip over everything below, on the Filters or Adjust tab.
+                    Tool(Icons.Outlined.Gradient, FILTERS_TOOL) { vm.color.addAdjust(ColorTab.FILTERS) }
+                    Tool(Icons.Outlined.Tonality, ADJUST_TOOL) { vm.color.addAdjust(ColorTab.ADJUST) }
                     Tool(Icons.Outlined.Subtitles, "Subtitles") { open(ToolLevel.SUBTITLES) }
                     Tool(Icons.AutoMirrored.Outlined.PlaylistAdd, "Add track") { open(ToolLevel.ADD_TRACK) }
                     Tool(Icons.Outlined.AspectRatio, "Aspect ratio") { open(ToolLevel.ASPECT) }
@@ -249,6 +254,8 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
                     if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
+                    ColorClipTools(vm)
                 } else if (vm.effects.selectedEffect() != null) {
                     EffectClipTools(vm)
                 } else {

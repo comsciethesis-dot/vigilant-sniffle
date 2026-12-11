@@ -38,11 +38,11 @@ class FxPresetStore(private val file: File) {
 
     /** Saves an effect's settings as "<effect name> N"; returns the name, or null if the file could not be written. */
     @Synchronized
-    fun addEffect(effectId: String, values: Map<String, Double>): String? {
+    fun addEffect(effectId: String, values: Map<String, Double>, lutId: String? = null): String? {
         val now = load()
         val base = EffectRegistry.byId(effectId)?.name ?: effectId
         val name = FxPresets.freshName(base, now.effects.map { it.name })
-        return if (write(now.copy(effects = now.effects + EffectPreset(name, effectId, values)))) name else null
+        return if (write(now.copy(effects = now.effects + EffectPreset(name, effectId, values, lutId)))) name else null
     }
 
     /** Saves a transition as "<kind name> N", without its clips; returns the name, or null if the file could not be written. */

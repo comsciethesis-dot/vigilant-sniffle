@@ -24,7 +24,8 @@ object PresetEdits {
         val clip = placed.timeline.clip(id) ?: return placed
         val at = if (clip.covers(atUs)) atUs else clip.startUs
         return when (val r = EffectEdits.setValuesAt(placed.timeline, fm, id, at, def.normalized(p.values))) {
-            is EditResult.Applied -> applied(r.timeline, setOf(id))
+            // A colour preset (COL-07) brings its LUT; other presets leave the clip without one.
+            is EditResult.Applied -> applied(ClipEdits.mapClips(r.timeline, setOf(id)) { c -> c.copy(videoEffect = c.videoEffect?.copy(lutId = p.lutId)) }, setOf(id))
             is EditResult.Rejected -> r
         }
     }

@@ -23,7 +23,7 @@ import kotlin.math.log10
 /** The preview's own drawing, read back for comparison with exports and CPU references. */
 object ParityHarness {
     /** What [Compositor.renderFrame] draws at [times] into a pbuffer of the canvas's size, as top-down ARGB bitmaps. */
-    fun render(context: Context, media: Map<String, MediaItem>, canvas: Resolution, timeline: Timeline, times: List<Long>): List<Bitmap> {
+    fun render(context: Context, media: Map<String, MediaItem>, canvas: Resolution, timeline: Timeline, times: List<Long>, lutDir: java.io.File? = null): List<Bitmap> {
         val w = canvas.width
         val h = canvas.height
         val callbacks = HandlerThread("ParityFrames").apply { start() }
@@ -35,7 +35,7 @@ object ParityHarness {
             override fun makeCurrent() = egl.makeCurrent(surface)
         }
         val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK, TextRenderer.get(context))
-        c.project = RenderProject(media, canvas, emptyMap())
+        c.project = RenderProject(media, canvas, emptyMap(), lutDir)
         try {
             return times.map { t ->
                 val report = c.renderFrame(timeline, t, target, 1f)

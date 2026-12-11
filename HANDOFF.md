@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 14:55 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, CI green, PR #15 open)._
+_Last updated: 2026-12-11 16:40 UTC, on branch `claude/project-thread-5fs6nx` (Milestone 5 Part C, colour, first push, CI not yet run)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,32 +17,31 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.5.0-m5a` (versionCode 15) | Milestone 5 Part A, merged (PR #14), CI green. Not yet checked by the owner on the phone. |
-| `claude/project-thread-8jefzm` | `0.5.0-m5b` (versionCode 16) | Milestone 5 Part B: transitions (FX-08..FX-10) and presets (FX-11). CI green (run 48799006558); PR #15 into `main` open, waiting for the owner to merge. |
+| `main` | `0.5.0-m5b` (versionCode 16) | Milestone 5 Parts A and B merged (PR #14, PR #15); the owner checked both on the phone (2026-12-11). |
+| `claude/project-thread-5fs6nx` | `0.5.0-m5c` (versionCode 17) | Milestone 5 Part C: colour (COL-01..COL-08, PRV-09, VID-11, KF-05 colour). In progress; waiting for CI. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 5 Part B (transitions, presets):** FX-08..FX-11 TESTED on CI (run 48799006558). 16 transitions in 4 tabs, centred on the cut, timeline length kept, edge frame held where a clip has no footage past the cut (owner decision 2026-12-11). Sound crossfade in the shared mixer. Effect and transition presets in `fx-presets.json`. Manifest schema v11 (`Track.transitions`). Details: docs/TRANSITIONS.md, DECISIONS.md (2026-12-11 entries), FEATURES.md rows FX-08..FX-11.
-- **Fixed on CI:** a test typo; a real panel bug (the transition settings area didn't recompose after a change of transition, because it only took the stable view model; it now takes the transition); two test clicks on buttons outside scroll containers.
+- **Milestone 5 Part C (colour), in progress:** Adjust and Chroma key are effect clips (`ColorDefs`, not in the effects library), drawn by `ColorRenderer` inside `Compositor.renderFrame`. Grade maths in `ColorMath` (CPU reference the shader follows), curves (`ToneCurve`), `.cube` LUTs (`CubeLut`, library `LutStore` in app storage), 14 built-in filters (`ColorPresets`), before/after (`ColorEdits.withoutGrading`, preview only). Manifest schema v12 (`VideoEffect.lutId`, `Migrations.v11ToV12`). Editor: Filters and Adjust in the main toolbar, Filters/Adjust/Chroma key on a picture clip, colour panel with Filters, Adjust, HSL, Curves, Wheels and LUT tabs and a hold-to-compare button. `Compositor.kt` split (`CompositorChains.kt`), now 382 lines.
+- Local runs (JVM modules only, no Android SDK here): `:core:model:test` and `:core:project:test` all passed; colour shaders compile with glslangValidator.
 
 ## CI status
 
-- Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch).
-- **This branch: green.** Run 48799006558 (workflow_dispatch, a94646f): build job 645 unit tests, 643 passed, 0 failed, 2 skipped (almost certainly the two glslang shader tests, which need a tool the runner lacks); manifest policy and APK gate passed; `debug-latest` now holds 0.5.0-m5b (28 521 249 bytes, SHA-256 99e5db13…). Emulator job: 34 tests, 33 passed, 0 failed, 1 skipped (the 4K export, as in Part A); the two new `TransitionsRenderTest` tests passed. Their dB figures weren't printed because the workflow's logcat filter lacks the tag; added for the next run.
-- `main` (0.5.0-m5a): green (run 48777153070: unit 611 passed, 1 skipped; emulator 31 passed, 1 skipped).
+- Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `ColorRenderTest`.
+- **This branch:** first push; CI not run yet.
+- `main` (0.5.0-m5b): green (run 48799006558).
 
 ## Open problems
 
-- Part B has not been checked on the phone. `Compositor.kt` is ~477 lines, above the ~400 guideline; split it before Part C adds colour.
-- Milestone 5 Part A has not been checked by the owner on the phone (checklist in DEVELOPMENT_STATUS.md). A Part A phone bug takes priority over Part B.
-- RGB Split's export parity (37.82 dB YUV) is about 6 dB below the next lowest effect; check on the phone.
-- A 4K export with effects or transitions has never run (the emulator can't encode 4K).
+- Part C has not compiled on CI yet (Android modules can't build here).
+- A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
+- LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
 - Known gaps from earlier milestones: "Known gaps" in DEVELOPMENT_STATUS.md.
 
 ## Next steps
 
-1. Owner: merge PR #15 (https://github.com/comsciethesis-dot/vigilant-sniffle/pull/15) when ready.
-2. Owner: phone checklist for Parts A and B (DEVELOPMENT_STATUS.md, "Exact next step").
-3. Then Part C: colour (COL-01..COL-08, PRV-09, VID-11); split `Compositor.kt` first.
+1. Get CI green on this branch (build job, then the emulator job by workflow_dispatch, which runs `ColorRenderTest`).
+2. Update FEATURES.md, DEVELOPMENT_STATUS.md, DECISIONS.md and docs (COLOR.md, EDITOR.md) with the results.
+3. Open the PR into `main` and merge it once both jobs are green (owner's standing approval, 2026-12-11).

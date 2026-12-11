@@ -47,7 +47,7 @@ object EffectEdits {
      * track directly above the clip's track (a free one there, else a new one), applied to that clip's layer only
      * (Main track only when it is the main track). The new clip is selected.
      */
-    fun addOnClip(t: Timeline, clipId: String, effectId: String): EditResult {
+    fun addOnClip(t: Timeline, clipId: String, effectId: String, aboveTrackId: String? = null): EditResult {
         val def = EffectRegistry.byId(effectId) ?: return rejected("Unknown effect.")
         val under = t.clip(clipId) ?: return rejected("That clip no longer exists.")
         if (under.kind != ClipKind.VIDEO && under.kind != ClipKind.IMAGE) return rejected("Select a video or photo clip first.")
@@ -57,7 +57,8 @@ object EffectEdits {
         val main = DropEdits.mainTrack(t)?.id == track.id
         val fx = VideoEffect.of(def, VideoEffect.seedFor(id), if (main) EffectTarget.MAIN_TRACK else EffectTarget.ONE_LAYER, if (main) null else track.id)
         val clip = Clip(id, "", ClipKind.EFFECT, under.startUs, under.endUs, videoEffect = fx)
-        val index = t.tracks.indexOf(track)
+        // [aboveTrackId]: an effects track between the clip and the new effect (a colour clip goes above the clip's chroma key).
+        val index = aboveTrackId?.let { id -> t.tracks.indexOfFirst { it.id == id }.takeIf { it >= 0 } } ?: t.tracks.indexOf(track)
         val above = t.tracks.getOrNull(index - 1)
         val placed = if (above != null && above.kind == TrackKind.EFFECT && !above.locked && above.overlapping(clip.startUs, clip.endUs) == null) {
             t.replaceTracks(mapOf(above.id to above.copy(clips = above.clips + clip).sorted()))
@@ -82,7 +83,7 @@ object EffectEdits {
         val oldDef = old.def
         val shared = def.settings.filter { s -> oldDef?.setting(s.id)?.let { it::class == s::class } == true }.flatMap { it.keys }.toSet()
         fun carry(values: Map<String, Double>): Map<String, Double> = def.normalized(def.defaults + values.filterKeys { it in shared })
-        val fx = old.copy(effectId = def.id, values = carry(old.values), disabled = false)
+        val fx = old.copy(effectId = def.id, values = carry(old.values), disabled = false, lutId = old.lutId.takeIf { def.id == old.effectId })
         val kfs = clip.keyframes.map { it.copy(values = it.values.copy(params = carry(it.values.params))) }
         return applied(ClipEdits.mapClips(t, setOf(clipId)) { clip.copy(videoEffect = fx, keyframes = kfs) })
     }

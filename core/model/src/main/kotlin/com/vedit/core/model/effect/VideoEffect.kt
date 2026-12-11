@@ -1,6 +1,7 @@
 package com.vedit.core.model.effect
 
 import com.vedit.core.model.VLog
+import com.vedit.core.model.color.ColorDefs
 import com.vedit.core.model.timeline.Clip
 import kotlinx.serialization.Serializable
 
@@ -32,6 +33,11 @@ data class VideoEffect(
     val seed: Int = 0,
     val timeOffsetUs: Long = 0,
     val disabled: Boolean = false,
+    /**
+     * The `.cube` LUT of a colour clip (COL-06), by its id in the app's LUT library (`LutStore`), or null for none. Its
+     * intensity is the `lut.amount` setting. Schema v12.
+     */
+    val lutId: String? = null,
 ) {
     val def: EffectDef? get() = if (disabled) null else EffectRegistry.byId(effectId)
 
@@ -61,12 +67,13 @@ object EffectRegistry {
         EffectCatalogB.GLITCH + EffectCatalogB.MOTION + EffectCatalogB.DISTORT +
         EffectCatalogC.SPLIT + EffectCatalogC.LIGHT + EffectCatalogC.PARTY
 
-    private val byId: Map<String, EffectDef> = ALL.associateBy { it.id }
+    private val byId: Map<String, EffectDef> = (ALL + ColorDefs.ALL).associateBy { it.id }
 
     init {
-        require(byId.size == ALL.size) { "two effects share an id" }
+        require(byId.size == ALL.size + ColorDefs.ALL.size) { "two effects share an id" }
     }
 
+    /** An effect of the library or a colour tool ([ColorDefs]: Adjust, Chroma key), by id. */
     fun byId(id: String?): EffectDef? = id?.let { byId[it] }
 
     fun inGroup(group: EffectGroup): List<EffectDef> = ALL.filter { it.group == group }

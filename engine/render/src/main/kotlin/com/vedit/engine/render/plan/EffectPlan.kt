@@ -1,5 +1,6 @@
 package com.vedit.engine.render.plan
 
+import com.vedit.core.model.color.ColorDefs
 import com.vedit.core.model.effect.EffectDef
 import com.vedit.core.model.effect.EffectDrive
 import com.vedit.core.model.effect.EffectRegistry
@@ -22,6 +23,10 @@ class ActiveEffect(
     val seed: Int,
     /** Effect time in seconds (continues across a split), for the particles. */
     val seconds: Double,
+    /** The settings at this moment (colour tools read them directly, COL-01..COL-07, VID-11). */
+    val values: Map<String, Double> = emptyMap(),
+    /** An Adjust clip's LUT (COL-06), by its library id. */
+    val lutId: String? = null,
 )
 
 /**
@@ -63,7 +68,8 @@ object EffectPlanner {
                 EffectTarget.ONE_LAYER -> fx.targetTrackId
             }
             val seconds = (fx.timeOffsetUs + (timeUs - clip.startUs)) / 1_000_000.0
-            out += ActiveEffect(clip.id, track.id, index, def, drive, fx.target, layer, fx.seed, seconds)
+            val values = if (ColorDefs.isColorTool(def.id)) def.normalized(clip.valuesAt(timeUs).params) else emptyMap()
+            out += ActiveEffect(clip.id, track.id, index, def, drive, fx.target, layer, fx.seed, seconds, values, fx.lutId)
         }
         return out.sortedByDescending { it.trackIndex }
     }

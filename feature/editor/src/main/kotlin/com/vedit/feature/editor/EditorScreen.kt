@@ -133,6 +133,8 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     // TXT-02, TXT-10: fonts and SRT files through the Storage Access Framework (read-only), SRT export to a new document.
     val pickFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm.text::importFont) }
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm.text::importSrt) }
+    // COL-06: a .cube file through the Storage Access Framework; it is read once and copied into the app's LUT library.
+    val pickLut = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(vm.color::importLut) }
     var exportingSrt by rememberSaveable { mutableStateOf<String?>(null) }
     val saveSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri: Uri? ->
         val track = exportingSrt
@@ -228,12 +230,13 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                     val transitionPanel = vm.transitions.panelClip(view) != null
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         // The Effects tiles (FX-01) and the Transitions panel (FX-08) open in place of the timeline and the toolbar.
-                        if (transitionPanel) TransitionsPanel(vm, Modifier.fillMaxSize())
+                        if (effectPanel == EffectPanel.COLOR) ColorPanel(vm, onImportLut = { vm.pause(); pickLut.launch(LUT_TYPES) }, modifier = Modifier.fillMaxSize())
+                        else if (transitionPanel) TransitionsPanel(vm, Modifier.fillMaxSize())
                         else if (effectPanel == EffectPanel.BROWSE) EffectsPanel(vm, Modifier.fillMaxSize())
                         else TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
-                    if (transitionPanel || effectPanel == EffectPanel.BROWSE) Unit
+                    if (transitionPanel || effectPanel == EffectPanel.BROWSE || effectPanel == EffectPanel.COLOR) Unit
                     // Adjust and Apply to of an effect clip (FX-01, FX-02) open in place of the toolbar.
                     else if (effectPanel == EffectPanel.ADJUST) EffectAdjustPanel(vm)
                     else if (effectPanel == EffectPanel.APPLY_TO) EffectApplyPanel(vm)
@@ -347,6 +350,9 @@ private const val MAX_PHOTO_SECONDS = 3600
 const val DEFAULT_PREVIEW_FRACTION = 0.5f
 /** Font files: phones label TTF and OTF files inconsistently, so generic binary is offered too; the file is checked on import. */
 private val FONT_TYPES = arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream")
+/** `.cube` has no registered MIME type, so most file managers offer it as plain text or binary. */
+private val LUT_TYPES = arrayOf("application/octet-stream", "text/plain", "text/*", "application/x-cube", "*/*")
+
 private val SRT_TYPES = arrayOf("application/x-subrip", "text/plain", "text/*", "application/octet-stream")
 private val MIN_PREVIEW_HEIGHT = 120.dp
 private val TOP_BAR_HEIGHT = 48.dp

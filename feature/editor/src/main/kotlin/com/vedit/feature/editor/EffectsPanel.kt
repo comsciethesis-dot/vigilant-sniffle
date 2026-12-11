@@ -137,7 +137,7 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
             FxMode.BOOKMARKS -> bookmarks.mapNotNull { EffectRegistry.byId(it) }
             FxMode.MINE -> emptyList()
         }
-        val mine = saved.effects.filter { it.usable }
+        val mine = saved.effects.filter { it.usable && !com.vedit.core.model.color.ColorDefs.isColorTool(it.effectId) } // colour presets are under Filters › Mine
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (mode == FxMode.MINE && mine.isNotEmpty()) {
                 LazyVerticalGrid(

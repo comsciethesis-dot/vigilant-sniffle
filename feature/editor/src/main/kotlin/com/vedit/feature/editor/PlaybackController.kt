@@ -37,6 +37,10 @@ data class PlaybackInputs(
     val missing: Map<String, String>,
     /** Runtime codec checks by media id (DEV-04). */
     val checks: Map<String, PlaybackCheck>,
+    /** The LUT library (COL-06). */
+    val lutDir: java.io.File? = null,
+    /** Before/after held down (PRV-09): the preview draws without Adjust clips. The export never reads this. */
+    val beforeGrading: Boolean = false,
 ) {
     val media: Map<String, MediaItem> = manifest.media.associateBy { it.id }
 
@@ -48,7 +52,10 @@ data class PlaybackInputs(
     /** Media whose sound can't be played. */
     val soundUnavailable: Set<String> = missing.keys + checks.filterValues { it.soundProblem != null }.keys
 
-    fun render() = RenderSnapshot(manifest.timeline, RenderProject(media, manifest.settings.resolution, pictureUnavailable))
+    fun render() = RenderSnapshot(
+        if (beforeGrading) com.vedit.core.model.timeline.ColorEdits.withoutGrading(manifest.timeline) else manifest.timeline,
+        RenderProject(media, manifest.settings.resolution, pictureUnavailable, lutDir),
+    )
     fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable, manifest.master.gainDb)
 
     companion object {
