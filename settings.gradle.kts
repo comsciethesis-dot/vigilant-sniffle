@@ -16,6 +16,18 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // sherpa-onnx (Milestone 7) publishes its Android library only as a file on its GitHub releases. Only that
+        // group comes from here, and :ai:speech checks the file's SHA-256 before any build uses it (DEPENDENCIES.md).
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/k2-fsa/sherpa-onnx/releases/download") {
+                    name = "sherpa-onnx GitHub releases"
+                    patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.k2fsa.sherpa.onnx") }
+        }
     }
 }
 
@@ -35,3 +47,6 @@ include(":feature:projects")
 include(":feature:settings")
 include(":feature:editor")
 include(":feature:effects")
+include(":ai:speech")
+include(":ai:runtime")
+include(":feature:ai")

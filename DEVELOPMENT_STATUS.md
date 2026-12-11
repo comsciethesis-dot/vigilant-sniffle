@@ -1,8 +1,26 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 6 Part B (export options), 0.6.1-m6b, on `claude/project-thread-ln1zm6`, restarted from `main` after PR #18 (Part A) merged. TXT-13 still postponed._
+_Last updated: 2026-12-11, Milestone 7 Part A (AI engine and model manager), 0.7.0-m7a, on `claude/project-thread-o6tq6h`, branched from `main` after PR #19 (Milestone 6 Part B) merged._
 
 ## Where milestone work stopped
+
+## Milestone 7 Part A (AI engine and model manager, IMPLEMENTED, CI pending)
+
+AI-01, AI-02, UI-08, SET-07 IMPLEMENTED; AI-09 IN PROGRESS (CPU only for speech models, with the reason; GPU choice with Part C). User doc: docs/AI.md. Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts".
+
+- **Local JVM runs (no Android SDK here):** `ModelDetectorTest` 9/9, `ModelChecksTest` 6/6, `AiWireTest` 1/1, `ModelImportTest` 8/8. A real `sherpa-onnx-moonshine-tiny-en-int8.tar.bz2` (107 MB) imported by `ModelImport` in 10 s (5 files kept, 6 left out); `silero_vad.onnx` and `gtcrn_simple.onnx` recognised. `:ai:speech` compiled against the real sherpa-onnx 2.0.4 classes.
+- **New tests pending CI:** `AiStudioTest` (Robolectric, 3); `AiEngineTest` (emulator, 2): Moonshine, Silero and GTCRN imported, loaded and run (transcribes "yellow lamps" from the model's own test recording; VAD finds speech after a second of silence; GTCRN returns the audio), and the engine process imports, refuses a duplicate, verifies, renames, refuses a fake model and removes through `AiClient`.
+
+### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part A)
+
+1. The bottom navigation shows **AI**; AI Studio says no models yet and lists what is supported.
+2. Download on a computer and copy to the phone: `silero_vad.onnx` and `sherpa-onnx-whisper-tiny.en.tar.bz2` (or `sherpa-onnx-moonshine-tiny-en-int8.tar.bz2`) from github.com/k2-fsa/sherpa-onnx/releases (asr-models). Import each: a notification with progress and Cancel, then a card with its size, measured memory and "Loads in … s".
+3. Cancel an import of the large archive halfway: nothing is kept, the free space shown is unchanged.
+4. Import the same archive again: refused as already imported.
+5. Check files, Rename, Remove on a model; Remove frees the space shown.
+6. Settings › AI: threads and model size choices are there.
+7. The editor and an open project keep working while an import runs.
+
 
 ## Milestone 6 Part B (export options, IMPLEMENTED, CI pending)
 
@@ -124,6 +142,8 @@ Proposed split; the owner may reorder it.
 Built at the owner's request after the phone check: transitions on split clips (each side plays its own frames at half speed), a preview that holds one side of a transition still when both clips can't be decoded (two 4K 60 fps videos), and a tappable button on each cut. See HANDOFF.md "Latest work", docs/TRANSITIONS.md and DECISIONS.md (2026-12-11). CI: unit 653 of 655 passed (2 skipped), emulator 33 of 34 passed (1 skipped, the 4K export). Not yet checked on the phone.
 
 ## Exact next step
+
+0. Milestone 7 Part A: CI (push build, then emulator by workflow_dispatch), PR, merge on fully green CI. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
 
 1. CI for Milestone 6 Part B: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
 2. Tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.

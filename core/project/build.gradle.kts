@@ -7,6 +7,8 @@ plugins {
 dependencies {
     api(project(":core:model"))
     api(libs.kotlinx.coroutines.core)
+    // Unpacking AI model archives (.tar.bz2, .tar.gz), Milestone 7.
+    implementation(libs.commons.compress)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

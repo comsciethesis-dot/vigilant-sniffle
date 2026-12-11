@@ -77,6 +77,8 @@ class SettingsViewModel @Inject constructor(
     fun setExportCodec(c: VideoCodec) = viewModelScope.launch { settingsRepository.setExportCodec(c) }
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { settingsRepository.setTheme(t) }
+    fun setAiThreads(n: Int) = viewModelScope.launch { settingsRepository.setAiThreads(n) }
+    fun setAiPrecision(p: com.vedit.core.model.ai.ModelPrecision) = viewModelScope.launch { settingsRepository.setAiPrecision(p) }
     fun setShowPreviewSpeed(on: Boolean) { viewModelScope.launch { settingsRepository.setShowPreviewSpeed(on) } }
     fun setPreviewResolution(r: PreviewResolution) { viewModelScope.launch { settingsRepository.setPreviewResolution(r) } }
     fun setProxyMode(m: ProxyMode) { viewModelScope.launch { settingsRepository.setProxyMode(m) } }

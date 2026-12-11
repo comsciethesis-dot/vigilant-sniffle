@@ -489,3 +489,21 @@ Copies go to `projects/<id>/media/`, are named by media id, and replace the item
 
 ### 2026-12-11 — Version code 20
 0.6.1-m6b, same key.
+
+### 2026-12-11 — Milestone 7 in three parts
+Part A (0.7.0-m7a): the AI engine, model manager, AI Studio and AI settings (AI-01, AI-02, AI-09 for speech, UI-08, SET-07). Part B: speech tools in the editor (AI-03 captions, AI-04 silence, AI-08 text to speech, AI-10 noise reduction). Part C: picture tools on MediaPipe (AI-05, AI-06, AI-07, AI-09 GPU). Each part is its own PR, merged on fully green CI.
+
+### 2026-12-11 — AI engine process
+Every model is loaded and run in a separate process (`:ai`, `AiService`, a mediaProcessing foreground service), never in the editor's. sherpa-onnx ends its process (`_Exit`) on some model mismatches (635 call sites in 2.0.4), and a large model can run a process out of memory; in the editor's process either would lose unsaved edits. The app talks to it over a Messenger with JSON jobs (`AiJob`, `AiEvent`); if the engine's process dies, every open job fails with that reason, and the first load of a model leaves a "didn't finish" note in its manifest, replaced once the load succeeds. Only the engine writes the models folder; `VeditApplication` does nothing but logging in that process. Native libraries are stored compressed in the APK, like the dex files, and the APK carries arm64-v8a only (the phone's ABI).
+
+### 2026-12-11 — sherpa-onnx 2.0.4 from its GitHub release
+sherpa-onnx publishes its Android library only as a release file, so `settings.gradle.kts` maps the group `com.k2fsa.sherpa.onnx` (and only it) to an Ivy layout over its GitHub releases, and `:ai:speech` checks the AAR's SHA-256 before every build. Version 2.0.4 no longer reads espeak-ng data (its configs mark `dataDir` as ignored), so that folder is left out of imports.
+
+### 2026-12-11 — How models are recognised and stored
+An import is unpacked into `files/models/.staging-<id>` with each file hashed on the way; `ModelDetector` decides the task and family from file names and the archive's name (sherpa-onnx archives are named after the model), and keeps only the files the family needs (test recordings, notes and the other precision are dropped). The kept files move into `.incoming-<id>` with `model.json`, which is renamed into place in one step; failures and Cancel delete everything. Every import is then test-loaded; a model that won't load is not kept. A model's checksum is SHA-256 over its files' hashes; RAM is estimated as 1.5× the weight files plus 32 MB until the first load measures the process's growth (PSS). A model counts as large from 48 MB; one large and one small model may be loaded together. A load is refused when the model needs more than half the physical RAM or would leave less than 512 MB free. Streaming (live) recognizers are refused: captions need offline models.
+
+### 2026-12-11 — Speech models run on the CPU
+sherpa-onnx's NNAPI and XNNPACK providers fall back to the CPU without telling the caller, so offering them would be a silent substitution. Speech models run on the CPU with 2, 4 or 6 threads (Settings › AI, default 4). MediaPipe's GPU delegate fails loudly, so AI-09's accelerator choice comes with the picture models in Part C.
+
+### 2026-12-11 — Version code 21
+0.7.0-m7a, same key.
