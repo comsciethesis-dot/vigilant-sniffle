@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.VLog
 import com.vedit.core.model.keyframe.Easing
 import com.vedit.core.model.preset.TransitionPreset
+import com.vedit.core.model.transition.PlacedTransition
 import com.vedit.core.model.transition.TransitionDef
 import com.vedit.core.model.transition.TransitionGroup
 import com.vedit.core.model.transition.TransitionRegistry
@@ -151,7 +152,7 @@ internal fun TransitionsPanel(vm: EditorViewModel, modifier: Modifier = Modifier
         }
         if (current != null) {
             HorizontalDivider()
-            TransitionSettings(vm)
+            TransitionSettings(vm, current)
         }
     }
 }
@@ -237,9 +238,9 @@ private fun MovingTile(vm: EditorViewModel, def: TransitionDef) {
 
 /** Length, easing, the kind's settings, sound, Apply to all, Save preset, Play and the held-frame note. */
 @Composable
-private fun TransitionSettings(vm: EditorViewModel) {
+private fun TransitionSettings(vm: EditorViewModel, p: PlacedTransition) {
+    // p is a parameter so this recomposes after every edit (vm alone is stable and would skip it).
     val tr = vm.transitions
-    val p = tr.current() ?: return
     val t = p.transition
     val def = t.def
     val max = Transitions.maxDurationUs(p.from, p.to)

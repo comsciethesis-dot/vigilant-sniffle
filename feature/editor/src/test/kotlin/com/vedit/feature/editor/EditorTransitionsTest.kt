@@ -184,7 +184,7 @@ class EditorTransitionsTest {
         compose.onNodeWithContentDescription("Effect Blur").performClick(); compose.waitForIdle()
         node(EFFECTS_DONE).performClick(); compose.waitForIdle()
         tool("Adjust")
-        compose.onNode(hasClickAction() and hasText(EFFECT_SAVE_PRESET)).performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNode(hasClickAction() and hasText(EFFECT_SAVE_PRESET)).performClick(); compose.waitForIdle()
         waitFor { vm.transitions.presets.presets.value.effects.isNotEmpty() }
         assertEquals("Blur 1", vm.transitions.presets.presets.value.effects.single().name)
         node(EFFECT_ADJUST_DONE).performClick(); compose.waitForIdle()
