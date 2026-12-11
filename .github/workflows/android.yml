@@ -53,7 +53,11 @@ jobs:
         # itself in the log) and the build is stopped, instead of the job timing out with no log at all.
         run: |
           free -m
-          ./gradlew --max-workers=2 assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
+          # Compile everything first, then stop the Kotlin compile daemon (about 1.8 GB) before the test JVMs start:
+          # with it still running, run 48883405714 ran the runner down to 471 MB and a test JVM was killed.
+          ( ./gradlew --max-workers=2 assembleDebug compileDebugUnitTestKotlin :core:model:testClasses :core:project:testClasses --stacktrace &&
+            { pkill -f kotlin-build-tools-compat; pkill -f KotlinCompileDaemon; sleep 2; free -m; true; } &&
+            ./gradlew --max-workers=2 testDebugUnitTest :core:model:test :core:project:test --stacktrace ) &
           pid=$!
           # It also watches memory and disk: a test using either up gets the runner killed with no log. Below 1.5 GB
           # free it dumps the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the biggest test JVM.

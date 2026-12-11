@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: emulator test fix pushed, CI pending)._
+_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: CI memory fix pushed, CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -37,7 +37,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `PerformanceRenderTest` and `ProxyMaker`.
 - `main` (0.6.0-m6a): green, run 48865365671 on the PR #18 branch (unit 720 tests, 717 passed, 3 skipped; emulator 44 tests, 43 passed, 1 skipped).
-- This branch (Part B): run 48873100932 failed to compile (`VideoEncoder` parameter shadowing; fixed). Run 48874037280: build green, unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 48 passed, 2 skipped, 2 failed. Both failures were the test's own picture check: it read the centre pixel, and the photo fixture has a white disc in the centre, so the photo already counted as "white". The measured values were right: range tone at 499 999 µs (500 000 expected), WAV onset at sample 72 000 exactly, 10-minute export 18 000 frames, video and audio both 600 000 000 µs, tone at 598 499 999 µs (598 500 000 expected), multi-track PSNR 49.0–50.8 dB. The check now reads a corner quadrant. HEVC was skipped: the emulator's only HEVC encoder stops at 512×512. Re-run pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
+- This branch (Part B): run 48873100932 failed to compile (`VideoEncoder` parameter shadowing; fixed). Run 48874037280: build green, unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 48 passed, 2 skipped, 2 failed. Both failures were the test's own picture check: it read the centre pixel, and the photo fixture has a white disc in the centre, so the photo already counted as "white". The measured values were right: range tone at 499 999 µs (500 000 expected), WAV onset at sample 72 000 exactly, 10-minute export 18 000 frames, video and audio both 600 000 000 µs, tone at 598 499 999 µs (598 500 000 expected), multi-track PSNR 49.0–50.8 dB. The check now reads a corner quadrant. HEVC was skipped: the emulator's only HEVC encoder stops at 512×512. Run 48883405714 (same unit-test code as the green run before it): the runner's memory watchdog stopped an editor test JVM at 471 MB free, with the Kotlin compile daemon still holding about 1.8 GB. The build step now compiles first, stops the Kotlin daemon, then runs the unit tests. Re-run pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
 
 ## Open problems
 
