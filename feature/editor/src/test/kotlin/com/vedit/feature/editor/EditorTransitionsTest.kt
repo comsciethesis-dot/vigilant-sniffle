@@ -193,7 +193,7 @@ class EditorTransitionsTest {
         click(EFFECTS_MINE)
         compose.capture("m5b-my-effects")
         node("Saved effect Blur 1").performClick(); compose.waitForIdle()
-        val fx = timeline.allClips().map { it.second }.filter { it.isEffect }
+        val fx = timeline.allClips().map { it.second }.filter { it.isEffect }.toList()
         assertEquals(2, fx.size)
         assertTrue(fx.all { it.videoEffect!!.effectId == "blur" })
     }

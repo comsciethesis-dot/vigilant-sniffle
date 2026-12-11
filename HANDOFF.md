@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 14:30 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, first push)._
+_Last updated: 2026-12-11 13:30 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, first push)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -30,12 +30,12 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 ## CI status
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch).
-- **This branch:** first push of Part B; result not seen yet. Check: `gh api 'repos/comsciethesis-dot/vigilant-sniffle/actions/runs?branch=claude/project-thread-8jefzm&per_page=5'`.
+- **This branch:** run 48789688808 (23ba5f3): every main source set compiled on Android, including the Compositor, tiles and editor UI; the build stopped at `EditorTransitionsTest` (a `Sequence.size` typo in the test), fixed in the next commit, result not seen yet. Check: `gh api 'repos/comsciethesis-dot/vigilant-sniffle/actions/runs?branch=claude/project-thread-8jefzm&per_page=5'`.
 - `main` (0.5.0-m5a): green (run 48777153070: unit 611 passed, 1 skipped; emulator 31 passed, 1 skipped).
 
 ## Open problems
 
-- Part B has not compiled on Android yet (see above).
+- Part B unit and emulator tests have not run on Android yet (see above).
 - Milestone 5 Part A has not been checked by the owner on the phone (checklist in DEVELOPMENT_STATUS.md). A Part A phone bug takes priority over Part B.
 - RGB Split's export parity (37.82 dB YUV) is about 6 dB below the next lowest effect; check on the phone.
 - A 4K export with effects or transitions has never run (the emulator can't encode 4K).
