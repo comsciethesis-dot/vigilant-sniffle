@@ -72,7 +72,11 @@ fun ExportSheet(vm: EditorViewModel, manifest: ProjectManifest, onClose: () -> U
         if (ownState != null && ownState !is ExportState.Running) ctl.acknowledge()
         onClose()
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri -> if (uri != null) ctl.useDocument(uri) }
+    val queue by ctl.queue.collectAsStateWithLifecycle()
+    val history by ctl.history.collectAsStateWithLifecycle()
+    // The picker creates a document of the chosen format's type (EXP-13).
+    val mime = setup?.options?.format?.mimeType ?: "video/mp4"
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri -> if (uri != null) ctl.useDocument(uri) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         // The export runs either way; without the permission there is just no notification.
         ctl.start()
@@ -97,11 +101,8 @@ fun ExportSheet(vm: EditorViewModel, manifest: ProjectManifest, onClose: () -> U
                         Text("Saved to ${ctl.describe(s)}", style = MaterialTheme.typography.bodyLarge)
                         Text("${Formatting.bytes(s.bytes)} · took ${ExportService.formatRemaining(s.elapsedMs)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { launch(context, Intent(Intent.ACTION_VIEW).setDataAndType(s.uri, "video/mp4"), vm) }) { Text("Open") }
-                            OutlinedButton(onClick = {
-                                val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, s.uri)
-                                launch(context, Intent.createChooser(send, "Share video"), vm)
-                            }) { Text("Share") }
+                            Button(onClick = { openExport(context, s.uri, s.mimeType, vm) }) { Text("Open") }
+                            OutlinedButton(onClick = { shareExport(context, s.uri, s.mimeType, vm) }) { Text("Share") }
                         }
                     }
                     is ExportState.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error)
@@ -110,7 +111,7 @@ fun ExportSheet(vm: EditorViewModel, manifest: ProjectManifest, onClose: () -> U
                         ExportSetupForm(
                             manifest, su, choices, check, otherRunning = state is ExportState.Running, ctl = ctl,
                             onLoudness = vm::setExportLoudness,
-                            onChange = { pick.launch(ExportController.fileName(su.baseName)) },
+                            onChange = { pick.launch(ExportController.fileName(su.baseName, su.options.format)) },
                             onExport = {
                                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                                 if (granted) ctl.start() else notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -118,9 +119,24 @@ fun ExportSheet(vm: EditorViewModel, manifest: ProjectManifest, onClose: () -> U
                         )
                     }
                 }
+                ExportQueueList(queue, onRemove = ctl::removeQueued)
+                ExportHistoryList(
+                    history.forProject(manifest.id),
+                    onOpen = { r -> r.uri?.let { openExport(context, android.net.Uri.parse(it), r.mimeType, vm) } },
+                    onShare = { r -> r.uri?.let { shareExport(context, android.net.Uri.parse(it), r.mimeType, vm) } },
+                    onForget = { ctl.forget(it.id) },
+                )
             }
         }
     }
+}
+
+internal fun openExport(context: android.content.Context, uri: android.net.Uri, mime: String, vm: EditorViewModel) =
+    launch(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime), vm, mime)
+
+internal fun shareExport(context: android.content.Context, uri: android.net.Uri, mime: String, vm: EditorViewModel) {
+    val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+    launch(context, Intent.createChooser(send, if (mime.startsWith("audio/")) "Share sound" else "Share video"), vm, mime)
 }
 
 @Composable
@@ -148,10 +164,12 @@ private fun ExportState.projectId(): String? = when (this) {
     ExportState.Idle -> null
 }
 
-private fun launch(context: android.content.Context, intent: Intent, vm: EditorViewModel) {
+private fun launch(context: android.content.Context, intent: Intent, vm: EditorViewModel, mime: String) {
     try {
         context.startActivity(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     } catch (e: ActivityNotFoundException) {
-        vm.showMessage("No app on this phone can open an MP4 video.")
+        vm.showMessage("No app on this phone can open this file ($mime).")
+    } catch (e: SecurityException) {
+        vm.showMessage("The file can't be opened any more: ${e.message ?: "access was removed"}. It may have been moved or deleted.")
     }
 }

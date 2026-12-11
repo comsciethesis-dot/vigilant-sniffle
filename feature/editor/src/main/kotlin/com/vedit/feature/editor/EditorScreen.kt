@@ -196,7 +196,15 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
             val totalPx = with(density) { total.toPx() }
             Column(Modifier.fillMaxSize()) {
                 val proxyItems = if (vm.performance.proxiesOn.collectAsStateWithLifecycle().value) listOf(MAKE_PROXIES to vm.performance::makeProxiesNow) else emptyList()
-                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }, moreItems = proxyItems) {
+                // Copying media into the project (MED-16): offered while some readable media is still a picked file.
+                val copying = vm.mediaCopy.progress.collectAsStateWithLifecycle().value != null
+                val missingNow = vm.missing.collectAsStateWithLifecycle().value
+                val copyItems = when {
+                    copying -> listOf(STOP_COPYING to vm.mediaCopy::stop)
+                    com.vedit.core.model.media.MediaCopies.toCopy(manifest.media, missingNow.keys).isNotEmpty() -> listOf(COPY_MEDIA to vm.mediaCopy::start)
+                    else -> emptyList()
+                }
+                EditorTopBar(manifest.name, saveState, onBack, onExport = { sheet = Sheet.EXPORT }, onRename = { renaming = true }, moreItems = proxyItems + copyItems) {
                     vm.pause(); onOpenProjectWorkspace(session.id)
                 }
                 if (textClip != null) {

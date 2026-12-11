@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.view.Surface
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.Resolution
+import com.vedit.core.model.VideoCodec
 import com.vedit.engine.export.plan.ExportPlanner
 import java.nio.ByteOrder
 import kotlin.random.Random
@@ -14,7 +15,7 @@ import kotlin.random.Random
 /** Thrown with the reason shown to the owner. */
 class ExportFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The H.264 encoder fed by GL through its input surface (EXP-01). */
+/** The H.264 or HEVC encoder fed by GL through its input surface (EXP-01, EXP-08). */
 internal class VideoEncoder(
     name: String,
     size: Resolution,
@@ -23,6 +24,8 @@ internal class VideoEncoder(
     private val sink: MuxerSink,
     /** Seconds between sync frames: 1 for exports, shorter for proxies so they seek fast (PRV-08). */
     keyFrameIntervalS: Float = 1f,
+    /** H.264 or HEVC (EXP-08). */
+    codec: VideoCodec = VideoCodec.H264,
 ) : AutoCloseable {
     private val codec: MediaCodec = MediaCodec.createByCodecName(name)
     val inputSurface: Surface
@@ -31,7 +34,7 @@ internal class VideoEncoder(
         private set
 
     init {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.width, size.height).apply {
+        val format = MediaFormat.createVideoFormat(codec.mime, size.width, size.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setFloat(MediaFormat.KEY_FRAME_RATE, rate.numerator.toFloat() / rate.denominator)
@@ -47,7 +50,7 @@ internal class VideoEncoder(
             codec.start()
         } catch (e: Exception) {
             codec.release()
-            throw ExportFailure("The H.264 encoder $name refused ${size.width}×${size.height} at ${rate.label} fps: ${e.message ?: e.javaClass.simpleName}", e)
+            throw ExportFailure("The ${codec.label} encoder $name refused ${size.width}×${size.height} at ${rate.label} fps: ${e.message ?: e.javaClass.simpleName}", e)
         }
     }
 

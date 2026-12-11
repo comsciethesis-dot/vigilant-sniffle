@@ -57,7 +57,7 @@ class ProjectSessionManager @Inject constructor(
             VLog.w(TAG, "Backup on open failed for $id", e)
         }
         // Voiceovers point at this project's own recordings folder (AUD-07), wherever the project came from.
-        val relocated = Recordings.relocate(loaded.manifest, repository.recordingsDir(id))
+        val relocated = Recordings.relocateCopies(Recordings.relocate(loaded.manifest, repository.recordingsDir(id)), repository.mediaDir(id))
         val opened = repository.save(relocated.copy(lastOpenedAtMs = System.currentTimeMillis()))
         markers.markOpen(id)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

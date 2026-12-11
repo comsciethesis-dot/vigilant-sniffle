@@ -12,6 +12,8 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import com.vedit.core.model.VLog
+import com.vedit.core.model.export.ExportOutcome
+import com.vedit.core.model.export.ExportRecord
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -25,25 +27,29 @@ class ExportService : Service() {
     @Volatile private var cancelled = false
     @Volatile private var timeoutReason: String? = null
     private var worker: Thread? = null
+    private val workerLock = Any()
+    private var lastStartId = 0
     private var lastNotified = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        synchronized(workerLock) { lastStartId = startId }
         when (intent?.action) {
             ACTION_CANCEL -> { cancelled = true; return START_NOT_STICKY }
             ACTION_START -> Unit
             else -> { stopSelf(); return START_NOT_STICKY }
         }
         ensureChannel()
-        val request = ExportJobs.take()
-        startForeground(ONGOING_ID, progress(request?.displayName ?: "Export", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-        if (request == null || worker != null) {
-            if (worker == null) stopSelf()
-            return START_NOT_STICKY
+        synchronized(workerLock) {
+            startForeground(ONGOING_ID, progress(ExportJobs.pending?.displayName ?: "Export", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+            // A running worker picks a newly started export up itself before it ends (runAll).
+            if (worker != null) return START_NOT_STICKY
+            val request = ExportJobs.take() ?: run { stopSelf(); return START_NOT_STICKY }
+            cancelled = false
+            timeoutReason = null
+            worker = Thread({ runAll(request) }, "VeditExport").apply { start() }
         }
-        cancelled = false
-        worker = Thread({ runExport(request) }, "VeditExport").apply { start() }
         return START_NOT_STICKY
     }
 
@@ -53,13 +59,48 @@ class ExportService : Service() {
         cancelled = true
     }
 
-    private fun runExport(request: ExportRequest) {
-        val job = request.job
-        val temp = File(File(noBackupFilesDir, TEMP_DIR).apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "export-${System.currentTimeMillis()}.mp4")
+    /** Runs [first], then every queued export in order (EXP-14), in this one service. */
+    private fun runAll(first: ExportRequest) {
         val power = getSystemService(PowerManager::class.java)
         val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vedit:export").apply { setReferenceCounted(false); acquire(MAX_WAKE_MS) }
+        try {
+            var request: ExportRequest? = first
+            while (request != null) {
+                cancelled = false
+                runExport(request, power)
+                request = if (timeoutReason != null) null else ExportJobs.next() ?: synchronized(workerLock) {
+                    // An export started while this one ended (not queued, because none was running): run it too.
+                    ExportJobs.take().also { if (it == null) worker = null }
+                }
+            }
+            timeoutReason?.let { reason ->
+                // Android stopped the service: nothing more can run now, so the queue ends with the same reason.
+                ExportJobs.drain().forEach { r ->
+                    discardDestination(r.destination)
+                    record(r, ExportOutcome.FAILED, 0, message = reason)
+                }
+            }
+        } finally {
+            if (lock.isHeld) lock.release()
+            synchronized(workerLock) {
+                // Stops only if no newer start arrived meanwhile (that start then has its own worker).
+                if (worker == null || worker === Thread.currentThread()) {
+                    worker = null
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(lastStartId)
+                }
+            }
+        }
+    }
+
+    private fun runExport(request: ExportRequest, power: PowerManager) {
+        val job = request.job
+        val format = job.plan.format
+        val temp = File(File(noBackupFilesDir, TEMP_DIR).apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "export-${System.currentTimeMillis()}.${format.extension}")
         val started = System.currentTimeMillis()
         val state = { phase: ExportState.Phase, p: ExportProgress -> ExportState.Running(job.projectId, request.displayName, phase, p) }
+        lastNotified = 0L
+        notifyProgress(request.displayName, null)
         try {
             val exporter = Exporter(contentResolver, TextRenderer.get(this), job, temp, { cancelled }, { power.currentThermalStatus }) { p ->
                 ExportJobs.update(state(if (p.measuring) ExportState.Phase.MEASURING else ExportState.Phase.ENCODING, p))
@@ -70,11 +111,13 @@ class ExportService : Service() {
             notifyProgress(request.displayName, null, saving = true)
             val (uri, bytes) = when (val d = request.destination) {
                 is ExportDestination.Document -> d.uri to DestinationCopy.copy(contentResolver, temp, d.uri) { cancelled }
-                is ExportDestination.Gallery -> GallerySave.save(contentResolver, temp, d.fileName) { cancelled }
+                is ExportDestination.Gallery -> GallerySave.save(contentResolver, temp, d.fileName, format) { cancelled }
             }
             val elapsed = System.currentTimeMillis() - started
             VLog.i(TAG, "Export saved: $bytes bytes in $elapsed ms")
-            ExportJobs.update(ExportState.Done(job.projectId, uri, request.displayName, bytes, elapsed, request.destination is ExportDestination.Gallery, exporter.measuredLufs))
+            val inGallery = request.destination is ExportDestination.Gallery
+            ExportJobs.update(ExportState.Done(job.projectId, uri, request.displayName, bytes, elapsed, inGallery, exporter.measuredLufs, format.mimeType))
+            record(request, ExportOutcome.DONE, elapsed, bytes, uri.toString(), inGallery)
             finished("Export finished", "Saved \"${request.displayName}\".")
         } catch (e: CancellationException) {
             temp.delete()
@@ -82,9 +125,11 @@ class ExportService : Service() {
             val reason = timeoutReason
             if (reason != null) {
                 ExportJobs.update(ExportState.Failed(job.projectId, reason))
+                record(request, ExportOutcome.FAILED, System.currentTimeMillis() - started, message = reason)
                 finished("Export stopped", reason)
             } else {
                 ExportJobs.update(ExportState.Cancelled(job.projectId))
+                record(request, ExportOutcome.CANCELLED, System.currentTimeMillis() - started)
                 getSystemService(NotificationManager::class.java).cancel(DONE_ID)
             }
         } catch (e: Throwable) {
@@ -93,13 +138,21 @@ class ExportService : Service() {
             val message = (e as? ExportFailure)?.message ?: "The export failed: ${e.message ?: e.javaClass.simpleName}"
             VLog.e(TAG, message, e)
             ExportJobs.update(ExportState.Failed(job.projectId, message))
+            record(request, ExportOutcome.FAILED, System.currentTimeMillis() - started, message = message)
             finished("Export failed", message)
-        } finally {
-            if (lock.isHeld) lock.release()
-            worker = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
         }
+    }
+
+    /** Keeps how an export ended in the history (EXP-11). */
+    private fun record(r: ExportRequest, outcome: ExportOutcome, elapsedMs: Long, bytes: Long = 0, uri: String? = null, inGallery: Boolean = false, message: String? = null) {
+        ExportHistoryStore.add(
+            this,
+            ExportRecord(
+                id = r.id, projectId = r.job.projectId, projectName = r.job.projectName, displayName = r.displayName, summary = r.summary,
+                outcome = outcome, finishedAtMs = System.currentTimeMillis(), elapsedMs = elapsedMs, bytes = bytes, uri = uri,
+                inGallery = inGallery, mimeType = r.job.plan.format.mimeType, message = message,
+            ),
+        )
     }
 
     /** A picked document is deleted again; a gallery entry is only created while saving and removes itself. */
@@ -117,7 +170,7 @@ class ExportService : Service() {
     private fun progress(name: String, p: ExportProgress?, saving: Boolean = false): Notification {
         val percent = ((p?.fraction ?: 0.0) * 100).toInt()
         val text = when {
-            saving -> "Saving the video…"
+            saving -> "Saving…"
             p == null -> "Starting…"
             p.thermalPaused -> "Paused: the phone is too hot. It continues once it cools down."
             p.measuring -> "Measuring loudness… $percent%"

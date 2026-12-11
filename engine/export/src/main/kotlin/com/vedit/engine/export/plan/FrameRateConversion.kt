@@ -13,9 +13,12 @@ object FrameRateConversion {
     fun outputFrameCount(durationUs: Long, out: FrameMath): Long =
         if (durationUs <= 0) 0 else out.frameOf(durationUs - 1) + 1
 
-    /** The timeline time drawn for output frame [n]: the start of the nearest timeline frame. */
-    fun timelineTimeFor(n: Long, out: FrameMath, timeline: FrameMath, lastTimelineFrame: Long): Long {
+    /**
+     * The timeline time drawn for output frame [n]: the start of the nearest timeline frame. An export of a range
+     * (EXP-12) starts at timeline frame [startFrame]; [lastTimelineFrame] counts from there.
+     */
+    fun timelineTimeFor(n: Long, out: FrameMath, timeline: FrameMath, lastTimelineFrame: Long, startFrame: Long = 0): Long {
         val frame = timeline.nearestFrameTo(n, out.rate).coerceIn(0, lastTimelineFrame)
-        return timeline.timeOf(frame)
+        return timeline.timeOf(startFrame + frame)
     }
 }

@@ -6,6 +6,12 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.vedit.core.model.ExportDefaults
+import com.vedit.core.model.ExportFormat
+import com.vedit.core.model.export.ExportHistory
+import com.vedit.engine.export.ExportHistoryStore
+import com.vedit.engine.export.QueuedExport
+import com.vedit.engine.export.plan.EncoderChoice
+import com.vedit.engine.export.plan.ExportRanges
 import com.vedit.core.model.ExportLocation
 import com.vedit.core.model.ExportOptions
 import com.vedit.core.model.VLog
@@ -38,8 +44,11 @@ import java.time.format.DateTimeFormatter
 /** The export sheet's checks before anything is encoded (EXP-05, EXP-10, DEV-03, DEV-04). */
 sealed interface ExportCheck {
     data object Checking : ExportCheck
-    /** Ready to export with [encoderName]; [freeBytes] free where the temp file goes. */
-    data class Ready(val plan: ExportPlan, val encoderName: String, val hardware: Boolean, val freeBytes: Long) : ExportCheck
+    /**
+     * Ready to export with [encoderName] (empty for sound alone); [freeBytes] free where the temp file goes;
+     * [limits] is what that encoder can do, as the device reports it (EXP-10).
+     */
+    data class Ready(val plan: ExportPlan, val encoderName: String, val hardware: Boolean, val freeBytes: Long, val limits: String? = null) : ExportCheck
     /** Can't export: every reason, with the plan when there is one (for the size shown). */
     data class Refused(val reasons: List<String>, val plan: ExportPlan?) : ExportCheck
 }
@@ -62,7 +71,13 @@ data class ExportSetup(
  * [ExportJob] and hands it to [ExportJobs], which runs it in [ExportService]. The project itself is
  * never written by an export.
  */
-class ExportController(context: Context, private val scope: CoroutineScope, private val playback: PlaybackController) {
+class ExportController(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val playback: PlaybackController,
+    /** The clips selected on the timeline, for exporting the selection (EXP-12). */
+    private val selection: () -> Set<String> = { emptySet() },
+) {
     private val appContext = context.applicationContext
     private val _check = MutableStateFlow<ExportCheck>(ExportCheck.Checking)
     val check: StateFlow<ExportCheck> = _check.asStateFlow()
@@ -72,6 +87,10 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
     private val _setup = MutableStateFlow<ExportSetup?>(null)
     val setup: StateFlow<ExportSetup?> = _setup.asStateFlow()
     val state: StateFlow<ExportState> = ExportJobs.state
+    /** Exports waiting behind the running one (EXP-14). */
+    val queue: StateFlow<List<QueuedExport>> = ExportJobs.queue
+    /** Every export that ended, newest first (EXP-11). */
+    val history: StateFlow<ExportHistory> = ExportHistoryStore.history
     private var refreshJob: Job? = null
 
     /** The sheet opened: start from the Settings defaults (SET-06) for the project as it is now. */
@@ -84,20 +103,29 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
             baseName = defaultBaseName(m.name, now),
             destination = if (defaults.location == ExportLocation.GALLERY) ExportDestination.Gallery(fileName(defaultBaseName(m.name, now))) else null,
         )
+        scope.launch(Dispatchers.IO) { ExportHistoryStore.load(appContext) }
         refresh()
     }
 
     fun setOptions(options: ExportOptions) {
         val s = _setup.value ?: return
         if (s.options == options) return
-        _setup.value = s.copy(options = options)
+        // Another format needs another file: a picked document of the old type is deleted again.
+        val formatChanged = s.options.format != options.format
+        if (formatChanged) (s.destination as? ExportDestination.Document)?.let { discard(it.uri) }
+        val destination = when {
+            s.destination is ExportDestination.Gallery -> ExportDestination.Gallery(fileName(s.baseName, options.format))
+            formatChanged -> null
+            else -> s.destination
+        }
+        _setup.value = s.copy(options = options, destination = destination, documentLabel = if (destination is ExportDestination.Document) s.documentLabel else null)
         refresh()
     }
 
     fun setBaseName(name: String) {
         val s = _setup.value ?: return
         val d = s.destination
-        _setup.value = s.copy(baseName = name, destination = if (d is ExportDestination.Gallery) ExportDestination.Gallery(fileName(name)) else d)
+        _setup.value = s.copy(baseName = name, destination = if (d is ExportDestination.Gallery) ExportDestination.Gallery(fileName(name, s.options.format)) else d)
     }
 
     /** The owner picked a document in the system picker ("Change"). */
@@ -111,7 +139,7 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
     fun useGallery() {
         val s = _setup.value ?: return
         (s.destination as? ExportDestination.Document)?.let { discard(it.uri) }
-        _setup.value = s.copy(destination = ExportDestination.Gallery(fileName(s.baseName)), documentLabel = null)
+        _setup.value = s.copy(destination = ExportDestination.Gallery(fileName(s.baseName, s.options.format)), documentLabel = null)
     }
 
     /** Runs the checks for the project as the preview has it now, with the chosen options. */
@@ -119,26 +147,34 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         val setup = _setup.value ?: return
         _check.value = ExportCheck.Checking
         refreshJob?.cancel()
+        val selected = selection()
         refreshJob = scope.launch {
             val inputs = playback.awaitInputs()
             val (check, choices) = withContext(Dispatchers.IO) {
                 val m = inputs.manifest
                 val options = setup.options
                 val reasons = mutableListOf<String>()
-                val plan = ExportPlanner.plan(m.settings, m.timeline, options, inputs.media).getOrElse { reasons += it.message ?: "Nothing to export."; null }
+                val plan = ExportPlanner.plan(m.settings, m.timeline, options, inputs.media, selected).getOrElse { reasons += it.message ?: "Nothing to export."; null }
                 val sound = inputs.soundUnavailable.associateWith { id ->
                     inputs.checks[id]?.soundProblem ?: inputs.missing[id]?.let { "the file was renamed, moved or deleted. Tap the offline clip in the preview to relink it." } ?: "its sound can't be decoded."
                 }
-                reasons += ExportPlanner.mediaProblems(m.timeline, inputs.media, inputs.pictureUnavailable, sound)
+                // Sound alone needs no picture: only the sound of each clip must be available.
+                val picture = if (options.format.audioOnly) emptyMap() else inputs.pictureUnavailable
+                reasons += ExportPlanner.mediaProblems(m.timeline, inputs.media, picture, sound)
                 val size = ExportPlanner.outputSize(m.settings, options.resolution)
                 var encoder: EncoderDecision.Use? = null
-                when (val d = EncoderSupport.choose(size, options.frameRate)) {
-                    is EncoderDecision.Use -> encoder = d
+                var limits: String? = null
+                if (options.format.audioOnly) encoder = EncoderDecision.Use("", true)
+                else when (val d = EncoderSupport.choose(size, options.frameRate, options.codec)) {
+                    is EncoderDecision.Use -> {
+                        encoder = d
+                        limits = EncoderChoice.limits(EncoderSupport.candidates(size, options.frameRate, options.codec), d.name, size.width, size.height)
+                    }
                     is EncoderDecision.Refuse -> reasons += d.reason
                 }
                 val free = ExportService.freeBytes(appContext)
                 plan?.let { p -> ExportPlanner.storageProblem(p, free)?.let { reasons += it } }
-                val check = if (reasons.isEmpty() && plan != null && encoder != null) ExportCheck.Ready(plan, encoder.name, encoder.hardware, free)
+                val check = if (reasons.isEmpty() && plan != null && encoder != null) ExportCheck.Ready(plan, encoder.name, encoder.hardware, free, limits)
                 else ExportCheck.Refused(reasons, plan)
                 check to ExportAvailability.of(m.settings, options, EncoderSupport::candidates)
             }
@@ -147,7 +183,10 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         }
     }
 
-    /** Starts the export; false if the checks no longer pass, there is no destination, or an export is running. */
+    /**
+     * Starts the export, or queues it behind the running one (EXP-14); false if the checks no longer pass or there
+     * is no destination.
+     */
     fun start(): Boolean {
         val setup = _setup.value ?: return false
         val destination = setup.destination ?: return false
@@ -164,13 +203,22 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
         )
         val name = when (destination) {
             is ExportDestination.Gallery -> destination.fileName
-            is ExportDestination.Document -> setup.documentLabel ?: fileName(setup.baseName)
+            is ExportDestination.Document -> setup.documentLabel ?: fileName(setup.baseName, setup.options.format)
         }
-        VLog.i(TAG, "Export ${ready.plan.resolution} ${ready.plan.frameRate.label} fps (timeline ${ready.plan.timelineRate.label}), ${ready.plan.frameCount} frames, ${ready.plan.videoBitrate} bps with ${ready.encoderName}")
-        val started = ExportJobs.start(appContext, ExportRequest(job, destination, name))
-        if (started) _setup.value = setup.copy(destination = null)
-        return started
+        val p = ready.plan
+        VLog.i(TAG, "Export ${p.format} ${p.resolution} ${p.frameRate.label} fps (timeline ${p.timelineRate.label}) ${p.codec}, frames ${p.startFrame}+${p.frameCount}, ${p.videoBitrate} bps with ${ready.encoderName}")
+        val summary = summary(p, m.settings.frameRate)
+        ExportJobs.start(appContext, ExportRequest(job, destination, name, summary))
+        // A queued export keeps its document; the sheet starts over for the next one.
+        _setup.value = setup.copy(destination = if (destination is ExportDestination.Gallery) destination else null, documentLabel = null)
+        return true
     }
+
+    /** Takes a waiting export out of the queue (EXP-14). */
+    fun removeQueued(id: String) = ExportJobs.remove(appContext, id)
+
+    /** Takes an entry off the export history; the file itself stays (EXP-11). */
+    fun forget(id: String) = scope.launch(Dispatchers.IO) { ExportHistoryStore.remove(appContext, id) }
 
     fun cancel() = ExportJobs.cancel(appContext)
     fun acknowledge() = ExportJobs.acknowledge()
@@ -185,7 +233,8 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
 
     /** Where a finished export is, for "Saved to …". */
     fun describe(done: ExportState.Done): String =
-        if (done.inGallery) "Gallery › ${GallerySave.RELATIVE_PATH} › ${done.displayName}" else describe(done.uri)
+        if (done.inGallery) "Gallery › ${if (done.mimeType.startsWith("audio/")) GallerySave.AUDIO_RELATIVE_PATH else GallerySave.RELATIVE_PATH} › ${done.displayName}"
+        else describe(done.uri)
 
     /** The file name of [uri] and where it is. */
     fun describe(uri: Uri): String {
@@ -221,10 +270,18 @@ class ExportController(context: Context, private val scope: CoroutineScope, priv
             return if (containsDate(safe)) safe else "$safe ${now.format(STAMP)}"
         }
 
-        /** [base] made safe for a file name, with ".mp4". */
-        fun fileName(base: String): String {
-            val safe = base.replace(UNSAFE, "_").trim().removeSuffix(".mp4").removeSuffix(".MP4").trim().ifEmpty { "VEDIT export" }
-            return "$safe.mp4"
+        /** [base] made safe for a file name, with the extension of [format] (".mp4", ".m4a" or ".wav"). */
+        fun fileName(base: String, format: ExportFormat = ExportFormat.MP4): String {
+            var safe = base.replace(UNSAFE, "_").trim()
+            ExportFormat.entries.forEach { f -> if (safe.endsWith(".${f.extension}", ignoreCase = true)) safe = safe.dropLast(f.extension.length + 1) }
+            return "${safe.trim().ifEmpty { "VEDIT export" }}.${format.extension}"
+        }
+
+        /** "1080×1920 · 30 fps · H.264 · 0:04.00 to 0:09.00 (5.0 s)" for the queue and the history. */
+        fun summary(p: ExportPlan, timelineRate: com.vedit.core.model.FrameRate): String {
+            val what = if (p.format.audioOnly) p.format.label else "${p.resolution.width}×${p.resolution.height} · ${p.frameRate.label} fps · ${p.codec.label}"
+            val range = ExportRanges.describe(com.vedit.core.model.FrameMath(timelineRate), p.startFrame, p.startFrame + p.lastTimelineFrame + 1)
+            return "$what · $range"
         }
 
         /** Kept for callers that want the full default name. */

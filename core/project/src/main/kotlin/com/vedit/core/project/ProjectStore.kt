@@ -50,6 +50,8 @@ class ProjectStore(
     fun backupsDir(id: String): File = File(projectDir(id), BACKUPS)
     /** Voiceovers recorded in the app (AUD-07): project files, copied with the project and kept in `.vedit` files. */
     fun recordingsDir(id: String): File = File(projectDir(id), RECORDINGS)
+    /** Media copied into the project (MED-16): project files, copied with the project but never put in `.vedit` files. */
+    fun mediaDir(id: String): File = File(projectDir(id), MEDIA)
 
     fun exists(id: String): Boolean = manifestFile(id).isFile || backupsDir(id).isDirectory
 
@@ -132,17 +134,18 @@ class ProjectStore(
     fun setFolder(id: String, folder: String?): ProjectManifest =
         save(loadOrThrow(id).copy(folder = folder?.trim()?.takeIf { it.isNotEmpty() }))
 
-    /** Copies the manifest, thumbnails and recordings (not backups) into a new project with a new id. */
+    /** Copies the manifest, thumbnails, recordings and copied media (not backups) into a new project with a new id. */
     fun duplicate(id: String, newName: String): ProjectManifest {
         val source = loadOrThrow(id)
         val now = clock()
         val newProjectId = newId()
         val copy = Recordings.relocate(source.copy(
             id = newProjectId, name = cleanName(newName), createdAtMs = now, modifiedAtMs = now, lastOpenedAtMs = null,
-        ), recordingsDir(newProjectId))
+        ), recordingsDir(newProjectId)).let { Recordings.relocateCopies(it, mediaDir(newProjectId)) { _ -> true } }
         installNew(copy.id, codec.encodeBytes(copy)) { staging ->
             thumbsDir(id).takeIf { it.isDirectory }?.copyRecursively(File(staging, THUMBS), overwrite = true)
             recordingsDir(id).takeIf { it.isDirectory }?.copyRecursively(File(staging, RECORDINGS), overwrite = true)
+            mediaDir(id).takeIf { it.isDirectory }?.copyRecursively(File(staging, MEDIA), overwrite = true)
         }
         VLog.i(TAG, "Duplicated project $id as ${copy.id}")
         return copy
@@ -205,6 +208,7 @@ class ProjectStore(
         const val THUMBS = "thumbs"
         const val BACKUPS = "backups"
         const val RECORDINGS = "recordings"
+        const val MEDIA = "media"
         const val DAMAGED_MARKER = ".damaged-"
         const val MAX_NAME_LENGTH = 100
         private const val TAG = "ProjectStore"

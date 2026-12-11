@@ -1,6 +1,8 @@
 package com.vedit.engine.export.plan
 
+import com.vedit.core.model.ExportFormat
 import com.vedit.core.model.ExportOptions
+import com.vedit.core.model.ExportRangeKind
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.Formatting
@@ -9,6 +11,7 @@ import com.vedit.core.model.FrameRate
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.Resolution
+import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
@@ -26,7 +29,7 @@ data class ExportPlan(
     val durationUs: Long,
     /** Output frames 0 until [frameCount]. */
     val frameCount: Long,
-    /** The timeline's last frame index: output frames never show anything later. */
+    /** The last timeline frame of the exported range, counted from [startFrame]: output frames never show anything later. */
     val lastTimelineFrame: Long,
     val videoBitrate: Int,
     val audioBitrate: Int,
@@ -36,6 +39,14 @@ data class ExportPlan(
     val estimatedBytes: Long,
     /** Free space needed before starting: see [ExportPlanner.requiredFreeBytes]. */
     val requiredFreeBytes: Long,
+    /** The video codec (EXP-08). */
+    val codec: VideoCodec = VideoCodec.H264,
+    /** Video, or the sound alone (EXP-13). */
+    val format: ExportFormat = ExportFormat.MP4,
+    /** The timeline frame output frame 0 starts on (EXP-12); 0 for the whole timeline. */
+    val startFrame: Long = 0,
+    /** The timeline time of [startFrame]. */
+    val startUs: Long = 0,
 )
 
 /**
@@ -100,20 +111,31 @@ object ExportPlanner {
         t: Timeline,
         options: ExportOptions = projectOptions(settings),
         media: Map<String, MediaItem> = emptyMap(),
+        /** Clips selected in the editor, for [ExportRangeKind.SELECTION]. */
+        selection: Collection<String> = emptyList(),
     ): Result<ExportPlan> {
         val timelineFm = FrameMath(settings.frameRate)
         val timelineFrames = timelineFm.frameOf(t.durationUs)
         if (t.durationUs <= 0 || timelineFrames <= 0) return Result.failure(IllegalStateException("Nothing to export: the timeline is empty."))
-        val duration = timelineFm.timeOf(timelineFrames)
+        val (startFrame, endFrame) = ExportRanges.frames(t, timelineFm, options.range, selection).getOrElse { return Result.failure(it) }
+        val rangeFrames = endFrame - startFrame
+        val duration = timelineFm.timeOf(endFrame) - timelineFm.timeOf(startFrame)
         val out = FrameMath(options.frameRate)
         val frames = FrameRateConversion.outputFrameCount(duration, out)
         val size = outputSize(settings, options.resolution)
-        val bitrate = ExportBitrates.choose(options.quality, size, options.frameRate, ExportBitrates.sources(t, media))
-        val bytes = estimateBytes(out.timeOf(frames), bitrate.bitsPerSecond, AUDIO_BITRATE)
+        val audioOnly = options.format.audioOnly
+        val bitrate = if (audioOnly) BitrateChoice(0, "") else ExportBitrates.choose(options.quality, size, options.frameRate, ExportBitrates.sources(t, media), options.codec)
+        val audioBits = when (options.format) {
+            ExportFormat.WAV -> AUDIO_SAMPLE_RATE * AUDIO_CHANNELS * 16
+            else -> AUDIO_BITRATE
+        }
+        val outDuration = if (audioOnly) duration else out.timeOf(frames)
+        val bytes = estimateBytes(outDuration, bitrate.bitsPerSecond, audioBits)
         return Result.success(
             ExportPlan(
-                size, options.frameRate, settings.frameRate, out.timeOf(frames), frames, timelineFrames - 1,
-                bitrate.bitsPerSecond, AUDIO_BITRATE, bitrate.explanation, bytes, requiredFreeBytes(bytes),
+                size, options.frameRate, settings.frameRate, outDuration, frames, rangeFrames - 1,
+                bitrate.bitsPerSecond, audioBits, bitrate.explanation, bytes, requiredFreeBytes(bytes), options.codec,
+                options.format, startFrame, timelineFm.timeOf(startFrame),
             ),
         )
     }
