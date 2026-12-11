@@ -76,7 +76,8 @@ class AiStudioTest {
         compose.onAllNodesWithText("Check files")[1].performScrollTo().performClick()
         compose.onAllNodesWithText("Remove")[2].performScrollTo().performClick()
         compose.onAllNodesWithText("Remove").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
-        assertEquals(listOf("default b", "test vad", "verify a", "remove b"), calls)
+        // Cards follow the task order: speech to text (a, b), then voice activity (vad).
+        assertEquals(listOf("default b", "test a", "verify b", "remove vad"), calls)
     }
 
     @Test
