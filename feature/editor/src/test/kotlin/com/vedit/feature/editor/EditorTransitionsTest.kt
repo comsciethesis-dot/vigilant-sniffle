@@ -190,7 +190,7 @@ class EditorTransitionsTest {
         node(EFFECT_ADJUST_DONE).performClick(); compose.waitForIdle()
         vm.actions.clearSelection(); vm.setPlayhead(5_000_000); compose.waitForIdle()
         tool(EFFECTS_TOOL)
-        click(EFFECTS_MINE)
+        node(EFFECTS_MINE).performClick(); compose.waitForIdle()
         compose.capture("m5b-my-effects")
         node("Saved effect Blur 1").performClick(); compose.waitForIdle()
         val fx = timeline.allClips().map { it.second }.filter { it.isEffect }.toList()

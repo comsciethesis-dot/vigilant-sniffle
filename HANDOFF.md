@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 13:45 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, first push)._
+_Last updated: 2026-12-11 13:55 UTC, on branch `claude/project-thread-8jefzm` (Milestone 5 Part B, transitions and presets, first push)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -30,7 +30,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 ## CI status
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch).
-- **This branch:** run 48789688808 (23ba5f3): all app code compiled; a test typo stopped the build. Run 48791942560 (f506903): 112 editor tests, 2 failed in `EditorTransitionsTest`: the settings area didn't recompose after a change of transition (it only took the stable view model; now it takes the transition), and a test scrolled to a button outside a scroll container. Both fixed in the next commit, result not seen yet.
+- **This branch:** runs 48789688808 and 48791942560 found a test typo and a real panel bug (the transition settings didn't follow a change of transition), both fixed. Run 48794166247 (35006cc): 112 editor tests, 1 failed, `EditorTransitionsTest.aSavedEffectIsOfferedInMyEffects`, because the test scrolled to the My effects header button, which isn't in a scroll container. Fixed in the next commit, result not seen yet.
 - `main` (0.5.0-m5a): green (run 48777153070: unit 611 passed, 1 skipped; emulator 31 passed, 1 skipped).
 
 ## Open problems
