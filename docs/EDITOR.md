@@ -322,3 +322,15 @@ The full list of the 52 effects, their settings and the rules they keep is in [E
 - **Selected video or photo clip › Effects:** adds an effect clip over that clip, applied to its layer only.
 - **Effects** in the bottom navigation: Effects Studio, with Try on my video and Add to project.
 - **Settings › Preview › Show preview speed:** frames per second in the preview's top-right corner.
+
+## Colour (Milestone 5 Part C)
+
+### Where the buttons are
+
+- Main toolbar: **Filters** and **Adjust** add an Adjust clip over everything below and open the colour panel.
+- Selected video or photo clip: **Filters**, **Adjust** and **Chroma key** work on that clip's layer only.
+- Selected Adjust clip: **Adjust** reopens the colour panel. Selected Chroma key clip: **Adjust** opens its settings.
+
+The colour panel's tabs (Filters, Adjust, HSL, Curves, Wheels, LUT), the hold-to-compare button and LUT import are
+described in [COLOR.md](COLOR.md).
+

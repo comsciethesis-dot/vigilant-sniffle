@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Part B (transitions, presets), 0.5.0-m5b, on `claude/project-thread-8jefzm`, CI green. Part A (0.5.0-m5a) is merged into `main` (PR 14). Part C and TXT-13 not started._
+_Last updated: 2026-12-11, Milestone 5 Part C (colour), 0.5.0-m5c, on `claude/project-thread-5fs6nx`. Parts A and B (0.5.0-m5b) are merged into `main`. TXT-13 still postponed._
 
 ## Where milestone work stopped
+
+## Part C (colour, in progress)
+
+COL-01..COL-08, PRV-09, VID-11 and colour keyframes (KF-05) are IMPLEMENTED on `claude/project-thread-5fs6nx` (based on `main` 4588562). See docs/COLOR.md and the DECISIONS.md entries of 2026-12-11 from "Colour as effect clips".
+
+- **Model:** `ColorDefs` (Adjust `color`, Chroma key `chroma_key`: effect clips with many settings, outside the effects library), `ColorGrade` (settings → working units, built-in filter added on top), `ColorMath` (CPU reference), `ToneCurve`, `CubeLut`, `ColorPresets` (14 looks), `ColorEdits` (open on a clip, LUT, filter, tab reset, before/after). Schema v12: `VideoEffect.lutId` (`Migrations.v11ToV12`, fixture `manifest-v11.json`).
+- **Storage:** `LutStore` (`files/luts/<id>.cube`, `luts.json`), `EffectPreset.lutId`.
+- **Engine:** `ColorGlsl` (grade and chroma shaders), `ColorRenderer` (curve texture, half-float 3D LUT textures, cached), dispatched from `EffectRenderer`; `ActiveEffect` carries the settings and LUT id; `RenderProject.lutDir`. `Compositor.kt` split into `Compositor.kt` (382 lines) and `CompositorChains.kt`.
+- **Editor:** main toolbar Filters and Adjust; picture clip Filters, Adjust, Chroma key; colour clip tools; `ColorPanel` (Filters, Adjust, HSL, Curves, Wheels, LUT; hold to compare); LUT import through SAF.
+- **Local results (JVM modules, this machine has no Android SDK):** `:core:model:test` and `:core:project:test` passed (all tests, including the new `ColorMathTest`, `ToneCurveTest`, `CubeLutTest`, `ColorDefsTest`, `ColorEditsTest`, `ManifestV12Test`, `LutStoreTest`); the colour shaders compile with glslangValidator 15.1.
+- **CI:** see HANDOFF.md.
+- **Not built:** a chroma key picker that samples the preview (swatches only).
+
 
 ## Part B (complete, CI green, not merged)
 
@@ -68,6 +81,10 @@ Proposed split; the owner may reorder it.
 - Milestone 5 counts as done when every MUST above is at least TESTED. TXT-13 (M3 Part E) is still postponed.
 
 ## Exact next step
+
+**Part C:** CI green on `claude/project-thread-5fs6nx` (build and emulator jobs), then the PR into `main`, merged on green (owner's standing approval, 2026-12-11). Then the owner's phone check of colour: Filters and Adjust from the toolbar and a clip, every tab, keyframed colour, hold to compare, importing a `.cube` LUT, chroma key on a green-screen clip, and an export with grading.
+
+Earlier list (Parts A and B):
 
 1. PR #15 (`claude/project-thread-8jefzm` into `main`) is open; the owner merges it.
 2. **Owner:** install `vedit-studio-debug.apk` (0.5.0-m5b) from `debug-latest` and check, in airplane mode:

@@ -128,25 +128,32 @@ class ColorRenderTest {
         val (w, h) = settings.resolution.width to settings.resolution.height
         val media = patchPicture(w, h)
         val lut = warmLut()
-        val (t, _) = graded(background(1_000_000), fm, grade)
+        val base = background(1_000_000)
+        val (t, _) = graded(base, fm, grade)
+        // The grade's input is what renderFrame draws without it (the photo as decoded and drawn), so only the grade is judged.
+        val plain = ParityHarness.render(context, media, settings.resolution, base, listOf(fm.timeOf(3)), lutDir).single()
         val frame = ParityHarness.render(context, media, settings.resolution, t, listOf(fm.timeOf(3)), lutDir).single()
         val g = ColorGrade.of(ColorDefs.ADJUST.defaults + grade)
         val tables = g.curves.map { ToneCurve.table(it) }
         var worst = 0.0
         var changed = 0
+        val failures = ArrayList<String>()
+        fun rgb(px: Int) = doubleArrayOf(((px shr 16) and 0xFF) / 255.0, ((px shr 8) and 0xFF) / 255.0, (px and 0xFF) / 255.0)
         patches.forEachIndexed { i, col ->
             val x = (w * (i % 6 + 0.5) / 6).toInt(); val y = (h * (i / 6 + 0.5) / 4).toInt()
-            val src = doubleArrayOf(((col shr 16) and 0xFF) / 255.0, ((col shr 8) and 0xFF) / 255.0, (col and 0xFF) / 255.0)
+            val src = rgb(plain.getPixel(x, y))
+            val drawn = (0..2).maxOf { abs(src[it] - rgb(col)[it]) } * 255
             val want = ColorMath.apply(src, g, tables, lut)
-            val px = frame.getPixel(x, y)
-            val got = doubleArrayOf(((px shr 16) and 0xFF) / 255.0, ((px shr 8) and 0xFF) / 255.0, (px and 0xFF) / 255.0)
+            val got = rgb(frame.getPixel(x, y))
             val err = (0..2).maxOf { abs(want[it] - got[it]) } * 255
             if ((0..2).any { abs(want[it] - src[it]) * 255 > 8 }) changed++
             worst = maxOf(worst, err)
-            Log.i(TAG, "patch $i #%06X: CPU %s, GPU %s, error %.2f/255".format(col and 0xFFFFFF, want.joinToString { "%.3f".format(it) }, got.joinToString { "%.3f".format(it) }, err))
-            assertTrue("patch $i #%06X: GPU differs from ColorMath by %.2f/255".format(col and 0xFFFFFF, err), err <= MAX_ERROR)
+            val line = "patch $i #%06X (drawn %.2f/255 from the file): CPU %s, GPU %s, error %.2f/255".format(col and 0xFFFFFF, drawn, want.joinToString { "%.3f".format(it) }, got.joinToString { "%.3f".format(it) }, err)
+            Log.i(TAG, line)
+            if (err > MAX_ERROR) failures += line
         }
         Log.i(TAG, "Grade vs ColorMath: worst %.2f/255 over ${patches.size} patches; $changed changed visibly".format(worst))
+        assertTrue("GPU differs from ColorMath by more than $MAX_ERROR/255:\n" + failures.joinToString("\n"), failures.isEmpty())
         assertTrue("the grade changes most patches ($changed)", changed >= 18)
     }
 
