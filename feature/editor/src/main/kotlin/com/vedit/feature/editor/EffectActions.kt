@@ -10,6 +10,8 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.EffectEdits
+import com.vedit.core.model.timeline.PresetEdits
+import com.vedit.core.model.preset.EffectPreset
 import com.vedit.core.model.timeline.Track
 import com.vedit.engine.render.text.AnimTilePreviews
 import com.vedit.engine.render.text.EffectTileSource
@@ -150,6 +152,35 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
     fun resetAll() {
         val def = selectedEffect()?.videoEffect?.def ?: return
         set(def.defaults)
+    }
+
+    // ---- Presets (FX-11) ----------------------------------------------------------------------------
+
+    /** Saves the selected effect clip's effect and its settings at the playhead as "<effect> N". */
+    fun savePreset() {
+        val clip = selectedEffect() ?: return vm.showMessage(EffectEdits.NOT_EFFECT)
+        val def = clip.videoEffect?.def ?: return vm.showMessage("This effect isn't known to this version of the app, so it can't be saved.")
+        val values = values()
+        vm.launch {
+            val name = vm.transitions.presets.addEffect(def.id, values)
+            if (name == null) vm.showMessage("The preset could not be saved: app storage could not be written.")
+            else vm.showInfo("Saved \"$name\" in My effects.")
+        }
+    }
+
+    /** A saved effect, used like a tile: replaces the selected effect, spans the selected clip, or goes at the playhead. */
+    fun applyPreset(p: EffectPreset) {
+        val fx = selectedEffect()
+        val picture = if (fx == null) selectedPicture() else null
+        val at = view.playheadUs
+        if (vm.edit { t, fm -> PresetEdits.applyEffect(t, fm, p, at, fx?.id, picture?.id) }) playSelected()
+    }
+
+    fun deletePreset(p: EffectPreset) {
+        vm.launch {
+            if (vm.transitions.presets.deleteEffect(p.name)) vm.showInfo("Deleted \"${p.name}\".")
+            else vm.showMessage("The preset could not be deleted: app storage could not be written.")
+        }
     }
 
     // ---- Apply to (FX-02) -------------------------------------------------------------------------

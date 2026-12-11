@@ -2,6 +2,7 @@ package com.vedit.engine.audio.mix
 
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.timeline.Timeline
+import com.vedit.core.model.transition.TransitionAudio
 import com.vedit.engine.audio.dsp.ClipChain
 import com.vedit.engine.audio.dsp.MasterLimiter
 import java.io.IOException
@@ -207,7 +208,8 @@ class MixEngine(private val opener: ClipSourceOpener, private val measure: Boole
         if (t === programFor && unavailable === programUnavailable && (skip === programSkip || skip == programSkip)) return
         val rules = AudioMixPlan.Rules(t)
         val list = ArrayList<MixEntry>()
-        for (track in t.tracks) {
+        // Transitions' sound crossfades (FX-09): linked sound runs past the cut with equal-power fades.
+        for (track in TransitionAudio.apply(t).tracks) {
             if (!rules.trackAudible(track)) continue
             for (clip in track.clips) {
                 if (clip.mediaId in unavailable || clip.mediaId in skip || !rules.clipAudible(clip)) continue

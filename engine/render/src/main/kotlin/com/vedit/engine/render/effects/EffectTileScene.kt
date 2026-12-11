@@ -3,11 +3,20 @@ package com.vedit.engine.render.effects
 import android.opengl.GLES30
 import com.vedit.core.model.effect.DriveInput
 import com.vedit.core.model.effect.EffectDef
+import com.vedit.core.model.effect.EffectRegistry
+import com.vedit.core.model.keyframe.Easing
+import com.vedit.core.model.timeline.Clip
+import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.transition.ActiveTransition
+import com.vedit.core.model.transition.PlacedTransition
+import com.vedit.core.model.transition.Transition
+import com.vedit.core.model.transition.TransitionDef
 import com.vedit.core.model.effect.EffectTarget
 import com.vedit.engine.render.gl.FramebufferPool
 import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.RenderTexture
 import com.vedit.engine.render.plan.ActiveEffect
+import com.vedit.engine.render.transitions.TransitionRenderer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -29,6 +38,37 @@ internal class EffectTileScene(width: Int, height: Int) {
     private val uAspect = GLES30.glGetUniformLocation(program, "uAspect")
     private val aspect = width.toFloat() / height
 
+    private val transitions = TransitionRenderer()
+    private val second = RenderTexture(width, height)
+
+    /**
+     * Draws transition [def] (default settings, linear) at time fraction [x] into [target]: from the sample scene to
+     * the same scene through Neon Edges, so the two pictures differ clearly.
+     */
+    fun drawTransition(def: TransitionDef, x: Double, timeUs: Long) {
+        drawScene(timeUs)
+        val neon = EffectRegistry.byId(SECOND_LOOK)!!
+        val drive = neon.drive(DriveInput(neon, neon.defaults, timeUs, 2_400_000, 1, aspect.toDouble()))
+        effects.apply(ActiveEffect("tile", "tile", 0, neon, drive, EffectTarget.ALL_BELOW, null, 1, timeUs / 1_000_000.0), scene, second, aspect, opaqueEdge = true)
+        val a = Clip("a", "a", ClipKind.IMAGE, 0, 2_000_000)
+        val b = Clip("b", "b", ClipKind.IMAGE, 2_000_000, 4_000_000)
+        val tr = Transition("a", "b", def.id, 1_000_000, Easing.LINEAR, def.defaults)
+        transitions.draw(ActiveTransition(PlacedTransition(tr, a, b), x, x), scene, second, target, aspect)
+        target.bind()
+    }
+
+    private fun drawScene(timeUs: Long) {
+        scene.bind()
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glUseProgram(program)
+        GLES30.glUniform1f(uTime, timeUs / 1_000_000f)
+        GLES30.glUniform1f(uAspect, aspect)
+        GLES30.glEnableVertexAttribArray(aPos)
+        GLES30.glVertexAttribPointer(aPos, 2, GLES30.GL_FLOAT, false, 0, QUAD)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(aPos)
+    }
+
     /** Draws [def] with its default settings at [timeUs] of a [durationUs] effect clip into [target]. */
     fun draw(def: EffectDef, timeUs: Long, durationUs: Long, seed: Int) {
         scene.bind()
@@ -47,6 +87,8 @@ internal class EffectTileScene(width: Int, height: Int) {
     }
 
     fun release() {
+        transitions.release()
+        second.release()
         effects.release()
         pool.clear()
         scene.release()
@@ -55,6 +97,8 @@ internal class EffectTileScene(width: Int, height: Int) {
     }
 
     companion object {
+        /** The incoming picture of transition tiles: the scene through this effect. */
+        private const val SECOND_LOOK = "neon_edges"
         private val QUAD: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }
 

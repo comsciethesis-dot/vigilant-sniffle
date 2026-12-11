@@ -1,0 +1,70 @@
+# Transitions (Milestone 5 Part B)
+
+VEDIT Studio has 16 transitions in 4 tabs. A transition sits at the cut between two clips that touch on the same video
+track. Like effects, every transition is drawn inside `Compositor.renderFrame`, the one function that draws both the
+preview and the export, so a transition looks the same in both.
+
+## How a transition fits the timeline
+
+- The transition is **centred on the cut** and the timeline keeps its length: no clip moves (owner decision,
+  2026-12-11, DECISIONS.md). For the transition's length both clips show at once: the first clip runs on past its end
+  and the second starts before its start.
+- That extra picture comes from footage past each clip's edge in its file. When a file has none there (for example a
+  video used from its very first or last frame), that clip's edge frame **holds** for its half of the transition. The
+  Transitions panel says which clip holds and for how long; trim the clip to give it footage.
+- Photos never hold: a photo is the same picture at any time.
+- A transition is at least 0.1 s and at most 5 s long, and never longer than either clip (it uses at most half of each
+  clip, so the transitions at a clip's two ends never overlap).
+- A split, move, trim or delete that separates the two clips removes the transition; a trim that makes a clip too short
+  for it shortens it.
+- **Sound:** with **Crossfade sound** on (the default), the sound linked to the two clips crossfades over the same span
+  (equal-power curves: the loudness stays even). Each sound runs past the cut only as far as its file has sound; where
+  it has none, its fade ends at the cut. The crossfade replaces the clip's own fade at that edge while the transition
+  is there.
+- While a transition plays, its clips' blend modes are not used (they mix normally), and the track's own effects
+  (Main track only, One layer) change the mixed picture.
+
+## Using transitions in the editor
+
+- Select a video or photo clip that another clip touches at its end: the clip tools get **Transition**. It opens the
+  Transitions panel in place of the timeline: the Basic, Slide, Wipe and Camera tabs, **Mine** (saved transitions), and
+  four moving tiles per row with **None** first. Tapping a tile puts that transition at the cut (keeping the length if
+  there was one) and plays it once with half a second either side. None removes it.
+- Below the tiles, for the transition at that cut: **Transition length**, **Easing** (Linear, Ease in, Ease out, Ease
+  in-out; the default is Ease in-out), the transition's own settings, **Crossfade sound**, **Apply to all** (the same
+  transition at every cut of the track where one fits, each shortened to what its clips allow), **Save preset** and
+  **Play transition**. Each change is one undo step. The check mark closes the panel.
+- On the timeline a transition shows as a white bow-tie over the cut, as wide as the transition.
+
+## Presets (FX-11)
+
+- **Transitions:** Save preset keeps the kind, length, easing, settings and sound choice as "<name> N" under **Mine**.
+  Tapping a saved one puts it at the cut (shortened if the clips are shorter); the × deletes it.
+- **Effects:** an effect clip's **Adjust** has **Save preset**, which keeps the effect and its settings at the
+  playhead. The Effects panel's **My effects** button (folder icon) lists them; tapping one is like tapping an effect
+  tile (it replaces the selected effect clip's effect, spans the selected video or photo clip, or goes at the playhead)
+  with the saved settings. The × deletes it.
+- Presets are kept in app storage (`fx-presets.json`), outside every project, so every project offers them. They are
+  saved atomically; a file that can't be read is set aside as `fx-presets.json.bad`, never overwritten. A preset of a
+  kind this version doesn't know stays in the file but isn't offered.
+
+## The transitions
+
+| Transition | Tab | What it does | Settings |
+|---|---|---|---|
+| Crossfade | Basic | The two pictures mix evenly. | None |
+| Fade | Basic | The first clip fades out, then the second fades in; what is below the track shows between them. | None |
+| Dissolve | Basic | The second clip appears in fine random specks. | Softness: 0 to 100% (default 30%) |
+| Dip to Black | Basic | Fades to black, then from black into the second clip. | None |
+| Dip to White | Basic | Fades to white, then from white into the second clip. | None |
+| Slide | Slide | The second clip slides in over the first. | Direction: Left, Right, Up, Down (default Left) |
+| Push | Slide | The second clip pushes the first out of the frame. | Direction: Left, Right, Up, Down (default Left) |
+| Whip Pan | Slide | A fast push blurred along its motion, like a quick camera swing. | Direction: Left, Right, Up, Down (default Left) · Strength: 0 to 100% (default 60%) |
+| Wipe | Wipe | A straight edge crosses the frame and reveals the second clip. | Direction: Left, Right, Up, Down (default Right) · Softness: 0 to 100% (default 10%) |
+| Clock Wipe | Wipe | A hand sweeps clockwise from twelve o'clock. | Softness: 0 to 100% (default 5%) |
+| Circle | Wipe | A circle opens from the centre. | Softness: 0 to 100% (default 10%) |
+| Zoom In | Camera | Zooms into the first clip and lands on the second. | Strength: 0 to 100% (default 60%) |
+| Zoom Out | Camera | The first clip shrinks away in front of the second. | Strength: 0 to 100% (default 60%) |
+| Spin | Camera | The picture turns while the clips change; Strength sets how far (up to a full half turn). | Strength: 0 to 100% (default 60%) |
+| Blur | Camera | The first clip blurs away and the second comes into focus. | Strength: 0 to 100% (default 60%) |
+| Glitch | Camera | Torn, colour-shifted bands flicker between the clips. | Strength: 0 to 100% (default 60%) |

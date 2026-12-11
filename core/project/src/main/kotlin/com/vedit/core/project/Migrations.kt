@@ -21,7 +21,22 @@ object Migrations {
         Migration(7, ::v7ToV8),
         Migration(8, ::v8ToV9),
         Migration(9, ::v9ToV10),
+        Migration(10, ::v10ToV11),
     )
+
+    /**
+     * M5 Part B: v10 → v11 adds transitions (FX-08): every track gets `transitions` empty. A v10 project has no
+     * transitions, so it opens exactly as it was. A v10 file whose tracks already have the field is refused.
+     */
+    fun v10ToV11(v10: JsonObject): JsonObject {
+        val timeline = v10["timeline"] as? JsonObject ?: error("a format 10 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            require("transitions" !in t) { "a format 10 track already has transitions" }
+            JsonObject(t + ("transitions" to JsonArray(emptyList())))
+        }
+        return JsonObject(v10 + ("schemaVersion" to JsonPrimitive(11)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M5 Part A: v9 → v10 adds video effects (FX-01): every clip gets `videoEffect` null (only effect clips, new in v10, have

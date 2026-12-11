@@ -37,6 +37,8 @@ import com.vedit.engine.render.plan.DrawOrder
 import com.vedit.engine.render.plan.TextLayer
 import com.vedit.engine.render.plan.TextPlanner
 import com.vedit.engine.render.plan.VisualLayer
+import com.vedit.engine.render.plan.TransitionSide
+import com.vedit.engine.render.transitions.TransitionRenderer
 import com.vedit.engine.render.text.AnimatedTextDrawer
 import com.vedit.engine.render.text.AnimatedTextGeometry
 import com.vedit.engine.render.text.FontUnavailable
@@ -104,6 +106,7 @@ class Compositor(
     private val buffers = CanvasBuffers()
     private val pool = FramebufferPool(effectMemoryBytes)
     private val effects = EffectRenderer(pool)
+    private val transitions = TransitionRenderer()
     /** Where layers are drawn: the canvas, or a buffer of their own while a layer gets effects (FX-02). */
     private var home: RenderTexture? = null
 
@@ -154,12 +157,25 @@ class Compositor(
         val items = DrawOrder.of(timeline, layers, texts, p.canvas.width, p.canvas.height, revealing)
         // Effects (FX-02): on everything below their track once it is drawn, or on one track's picture alone.
         val fxPlan = EffectPlanner.plan(timeline, active, items)
-        for ((i, item) in items.withIndex()) {
+        var i = 0
+        while (i < items.size) {
+            val item = items[i]
             applyToCanvas(fxPlan.canvasAt(i), aspect.toFloat(), problems)
             val chain = fxPlan.layers[item.trackId].orEmpty()
+            // A transition (FX-08): its two clips (or the one that can be drawn) become one picture.
+            val side = (item as? DrawItem.Picture)?.layer?.transition
+            if (side != null) {
+                val partner = (items.getOrNull(i + 1) as? DrawItem.Picture)?.takeIf { it.layer.transition?.key == side.key && it.layer.transition?.incoming == true && !side.incoming }
+                val from = if (side.incoming) null else item
+                val to = if (side.incoming) item else partner
+                drawn += drawTransition(side, from, to, chain, p, scale, aspect.toFloat(), problems)
+                i += if (partner != null) 2 else 1
+                continue
+            }
             val ok = if (chain.isEmpty()) drawItem(item, p, scale, problems, neutral = false)
             else drawWithEffects(item, chain, p, scale, aspect.toFloat(), problems)
             if (ok) drawn++
+            i++
         }
         applyToCanvas(fxPlan.canvasAt(items.size), aspect.toFloat(), problems)
         // Copy the canvas into its rectangle on the target (GL's origin is the bottom-left corner).
@@ -254,6 +270,60 @@ class Compositor(
         pool.release(buf)
         buffers.current.bind()
         return ok
+    }
+
+    /**
+     * A transition (FX-08..FX-10): the outgoing and incoming clips are each drawn alone into a transparent buffer with
+     * their own look (normal blending: a transition replaces the clips' blend modes while it plays), the transition
+     * shader makes one picture of them, the track's own effects ("Main track only", "One layer") change it, and it is
+     * composited onto the canvas. Returns how many clips were drawn. Without the memory for the buffers, the clips are
+     * drawn as a plain cut and the reason is reported.
+     */
+    private fun drawTransition(side: TransitionSide, from: DrawItem.Picture?, to: DrawItem.Picture?, chain: List<ActiveEffect>, p: RenderProject, scale: Float, aspect: Float, problems: MutableList<LayerProblem>): Int {
+        val c = buffers.current
+        val bufs = ArrayList<RenderTexture>(3)
+        try {
+            repeat(3) { bufs += pool.acquire(c.width, c.height) }
+        } catch (e: EffectMemoryException) {
+            bufs.forEach(pool::release)
+            problems += LayerProblem(side.key, "Transition", e.message ?: "Not enough memory for the transition.")
+            val shown = if (side.active.progress < 0.5) from ?: to else to ?: from
+            return if (shown != null && drawItem(shown, p, scale, problems, neutral = false)) 1 else 0
+        }
+        val (a, b, mixed) = bufs
+        var n = 0
+        for ((item, buf) in listOf(from to a, to to b)) {
+            buf.bind()
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            if (item == null) continue
+            home = buf
+            val normal = item.copy(layer = item.layer.copy(visual = item.layer.visual.copy(blend = BlendMode.NORMAL)))
+            try { if (drawItem(normal, p, scale, problems, neutral = false)) n++ } finally { home = null }
+        }
+        transitions.draw(side.active, a, b, mixed, aspect)
+        pool.release(a)
+        pool.release(b)
+        var out = mixed
+        for (fx in chain) {
+            var next: RenderTexture? = null
+            try {
+                next = pool.acquire(c.width, c.height)
+                effects.apply(fx, out, next, aspect, opaqueEdge = false)
+            } catch (e: RuntimeException) {
+                problems += effectProblem(fx, e)
+                next?.let(pool::release)
+                continue
+            }
+            pool.release(out)
+            out = next
+        }
+        buffers.current.bind()
+        composite(out.texture, FULL_QUAD, FBO_TEX, ClipVisual.DEFAULT)
+        pool.release(out)
+        buffers.current.bind()
+        return n
     }
 
     /** "All layers below" (FX-02): each effect changes the whole canvas drawn so far, in order. */
@@ -390,6 +460,7 @@ class Compositor(
         releaseCaches()
         buffers.release()
         effects.release()
+        transitions.release()
         animated.release()
         blur.release()
         sources.release()

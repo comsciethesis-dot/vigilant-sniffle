@@ -1,8 +1,20 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Part A (video effects, Effects Studio), 0.5.0-m5a. Milestone 5 Parts B and C and TXT-13 not started._
+_Last updated: 2026-12-11, Milestone 5 Part B (transitions, presets), 0.5.0-m5b, on `claude/project-thread-8jefzm`. Part A (0.5.0-m5a) is merged into `main` (PR 14). Part C and TXT-13 not started._
 
 ## Where milestone work stopped
+
+## Part B (in progress, waiting for CI)
+
+Code for FX-08..FX-11 is written on `claude/project-thread-8jefzm` (based on `main` 4338ad9). No Android SDK in the session, so only the pure-JVM modules were built locally.
+
+- **Model:** `Transition` on the track (schema v11, `Migrations.v10ToV11`), `TransitionRegistry` (16 transitions in Basic, Slide, Wipe, Camera), `Transitions` (placement centred on the cut, length kept, edge frame held when a clip has no spare footage), `TransitionEdits`, `TransitionAudio` (equal-power sound crossfade), `Transitions.prune` after every edit in `ProjectSession`.
+- **Engine:** `TransitionGlsl` and `TransitionRenderer` inside `Compositor.renderFrame` (one path for preview, export and tiles); `FramePlanner` plans both clips during a transition; `MixEngine` and `AudioMixPlan` mix the crossfade.
+- **Presets:** `FxPresetStore` (`fx-presets.json`, atomic write, damaged file kept as `.bad`); effect presets in the Effects panel (Mine) and Adjust (Save preset); transition presets in the Transitions panel.
+- **Editor:** a clip touching the next clip gets a **Transition** tool; the panel replaces the timeline and toolbar (tabs, moving tiles, None, length, easing, settings, Crossfade sound, Apply to all cuts, Save preset, Play); the timeline shows a bow-tie mark on each cut with a transition.
+- **Local JVM build (stand-alone Gradle, repo sources):** `:core:model`, `:core:project`, `:engine:audio` and the planner/shader part of `:engine:render` compile and their tests pass, new ones included. The Android modules (Compositor, tiles, editor UI, Robolectric and emulator tests) have not been compiled yet.
+
+## Part A (complete)
 
 **Milestone 5 Part A is complete and passes CI** (run 48777153070, workflow_dispatch, commit 4386991 on `claude/project-thread-fuoghn`: both jobs success). It is not merged into `main` yet (`main` is still 0.4.0-m4b, 86dddd9). Awaiting the owner's check on the GT 50 Pro.
 
@@ -57,13 +69,12 @@ Proposed split; the owner may reorder it.
 
 ## Exact next step
 
-1. **Merge Part A:** open a PR from `claude/project-thread-fuoghn` (Part A plus the parity fix and this status update) into `main`.
-2. **Owner:** install `vedit-studio-debug.apk` (0.5.0-m5a) from `debug-latest` over 0.4.0-m4b and check, in airplane mode:
-   1. Main toolbar › Effects: tiles move, search and bookmarks work, a tap adds a 3 s effect clip and plays it.
-   2. Adjust, Replace and Apply to on an effect clip; the keyframe diamond animates a setting.
-   3. A video clip's own Effects button changes only that clip.
-   4. Export a short 1080p and a 4K project with three stacked effects; the export looks like the preview, RGB Split in particular.
-   5. Effects Studio: Try on my video with a video and a photo; Add to project lands at the last playhead.
-   6. Settings › Show preview speed with several effects stacked during playback.
-   7. Old projects open unchanged (schema v10).
-3. After the owner's report: Milestone 5 Part B (transitions).
+1. Push `claude/project-thread-8jefzm` and read CI; fix compile or test failures in the Android modules (likely spots: Compose opt-ins in the panels, editor tests that count header buttons, `Compositor.kt` now ~477 lines and due for a split).
+2. Run the emulator job (`TransitionsRenderTest`: all 16 transitions before/during/after, export parity for six).
+3. When green, set FX-08..FX-11 TESTED with the run number and counts, then ask the owner before opening the PR into `main`.
+4. **Owner:** install the latest `vedit-studio-debug.apk` from `debug-latest` and check, in airplane mode:
+   1. Part A: Effects panel tiles, search and bookmarks; Adjust, Replace, Apply to; a clip's own Effects button; 1080p and 4K exports with stacked effects (RGB Split especially); Effects Studio Try on my video; Show preview speed.
+   2. Part B: select a clip that touches the next one, tap Transition, try each tab; length, easing and direction change the preview; Crossfade sound; Apply to all cuts; a transition at a clip with no spare footage shows the held-frame note.
+   3. Save and reuse an effect preset and a transition preset; they survive an app restart.
+   4. Export a project with transitions; it looks and sounds like the preview.
+   5. Old projects open unchanged (schema v11).

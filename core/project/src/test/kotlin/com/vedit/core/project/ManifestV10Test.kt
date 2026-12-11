@@ -33,7 +33,7 @@ class ManifestV10Test {
         val v9Json = ManifestCodec.json.parseToJsonElement(v9Fixture()).jsonObject
         assertEquals(9, (v9Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v9Fixture())
-        assertEquals(10, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         val clips = m.timeline.allClips().map { it.second }.toList()
         assertTrue("every clip has no video effect", clips.all { it.videoEffect == null })
         assertTrue("keyframes have no effect settings", clips.flatMap { it.keyframes }.all { it.values.params.isEmpty() })
@@ -42,7 +42,7 @@ class ManifestV10Test {
 
         val v10Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v10 fields are added", v9Json, stripV10(v10Json))
-        assertEquals("the migration writes exactly what the v10 code writes", v10Json, Migrations.v9ToV10(v9Json))
+        assertEquals("the migration writes exactly what the v10 code writes", stripV11(v10Json), Migrations.v9ToV10(v9Json))
     }
 
     @Test fun aV9FileThatAlreadyHasVideoEffectsIsRefused() {
@@ -67,7 +67,7 @@ class ManifestV10Test {
         if (video != null) t = EffectEdits.setTarget(t, fxId, EffectTarget.ONE_LAYER, video.id).t()
         val changed = m.copy(timeline = t)
         val back = codec.decode(codec.encode(changed))
-        assertEquals(changed.copy(schemaVersion = 10), back)
+        assertEquals(changed.copy(schemaVersion = ManifestCodec.CURRENT_SCHEMA_VERSION), back)
         val clip = back.timeline.clip(fxId)!!
         assertEquals(ClipKind.EFFECT, clip.kind)
         assertEquals(2, clip.keyframes.size)
