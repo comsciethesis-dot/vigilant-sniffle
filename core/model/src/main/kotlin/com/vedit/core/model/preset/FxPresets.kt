@@ -5,9 +5,9 @@ import com.vedit.core.model.transition.Transition
 import com.vedit.core.model.transition.TransitionRegistry
 import kotlinx.serialization.Serializable
 
-/** A saved effect (FX-11): the effect and its settings, without keyframes. */
+/** A saved effect (FX-11): the effect and its settings, without keyframes; a colour preset (COL-07) keeps its LUT too. */
 @Serializable
-data class EffectPreset(val name: String, val effectId: String, val values: Map<String, Double>) {
+data class EffectPreset(val name: String, val effectId: String, val values: Map<String, Double>, val lutId: String? = null) {
     /** False for an effect this version doesn't know (kept in the file, not offered). */
     val usable: Boolean get() = EffectRegistry.byId(effectId) != null
 }

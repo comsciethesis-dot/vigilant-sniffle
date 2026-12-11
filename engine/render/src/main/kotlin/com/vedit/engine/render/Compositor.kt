@@ -6,6 +6,7 @@ import android.os.Handler
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.Resolution
 import com.vedit.core.model.VLog
+import com.vedit.engine.render.color.LutFiles
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.decode.Transfer
@@ -82,6 +83,8 @@ data class RenderProject(
     val canvas: Resolution,
     /** Media that can't be decoded on this device or can't be read, with the reason (DEV-04, MED-09). */
     val unavailable: Map<String, String>,
+    /** The app's LUT library (COL-06): `<id>.cube` files; null where none is set up (an Adjust clip with a LUT then reports it). */
+    val lutDir: java.io.File? = null,
 )
 
 /**
@@ -108,12 +111,12 @@ class Compositor(
     private val texts = TextTextures(text)
     private val animated = AnimatedTextDrawer(text)
     private val blur = LayerProgram.texture2d(Shaders.BLUR)
-    private val buffers = CanvasBuffers()
-    private val pool = FramebufferPool(effectMemoryBytes)
-    private val effects = EffectRenderer(pool)
-    private val transitions = TransitionRenderer()
+    internal val buffers = CanvasBuffers()
+    internal val pool = FramebufferPool(effectMemoryBytes)
+    internal val effects = EffectRenderer(pool).also { it.lutOf = { id -> LutFiles.read(project.lutDir, id) } }
+    internal val transitions = TransitionRenderer()
     /** Where layers are drawn: the canvas, or a buffer of their own while a layer gets effects (FX-02). */
-    private var home: RenderTexture? = null
+    internal var home: RenderTexture? = null
 
     private fun bindHome() = (home ?: buffers.current).bind()
 
@@ -210,7 +213,7 @@ class Compositor(
      * blending, for a layer that gets effects before its own opacity and blend mode apply. False if it drew
      * nothing (no frame yet, or a problem, which is added to [problems]).
      */
-    private fun drawItem(item: DrawItem, p: RenderProject, scale: Float, problems: MutableList<LayerProblem>, neutral: Boolean): Boolean {
+    internal fun drawItem(item: DrawItem, p: RenderProject, scale: Float, problems: MutableList<LayerProblem>, neutral: Boolean): Boolean {
         when (item) {
             is DrawItem.Picture -> {
                 val layer = if (neutral) item.layer.copy(visual = item.layer.visual.neutral()) else item.layer
@@ -240,105 +243,6 @@ class Compositor(
 
     private fun ClipVisual.neutral() = copy(opacity = 1.0, blend = BlendMode.NORMAL)
 
-    /**
-     * "Main track only" and "One layer" (FX-02): the item is drawn alone into a transparent buffer, the effects
-     * of [chain] change it in turn (lowest Effects track first), and the result is composited onto the canvas
-     * with the item's own opacity and blend mode. Nothing else is changed.
-     */
-    private fun drawWithEffects(item: DrawItem, chain: List<ActiveEffect>, p: RenderProject, scale: Float, aspect: Float, problems: MutableList<LayerProblem>): Boolean {
-        val c = buffers.current
-        var buf = try {
-            pool.acquire(c.width, c.height)
-        } catch (e: EffectMemoryException) {
-            problems += LayerProblem(chain.first().clipId, chain.first().def.name, e.message ?: "Not enough memory for effects.")
-            return drawItem(item, p, scale, problems, neutral = false)
-        }
-        buf.bind()
-        GLES30.glClearColor(0f, 0f, 0f, 0f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        GLES30.glClearColor(0f, 0f, 0f, 1f)
-        home = buf
-        val ok = try { drawItem(item, p, scale, problems, neutral = true) } finally { home = null }
-        if (ok) {
-            for (fx in chain) {
-                var out: RenderTexture? = null
-                try {
-                    out = pool.acquire(c.width, c.height)
-                    effects.apply(fx, buf, out, aspect, opaqueEdge = false)
-                } catch (e: RuntimeException) {
-                    problems += effectProblem(fx, e)
-                    out?.let(pool::release)
-                    continue
-                }
-                pool.release(buf)
-                buf = out
-            }
-            buffers.current.bind()
-            val visual = when (item) {
-                is DrawItem.Picture -> item.layer.visual
-                is DrawItem.Words -> item.layer.visual
-            }
-            composite(buf.texture, FULL_QUAD, FBO_TEX, visual)
-        }
-        pool.release(buf)
-        buffers.current.bind()
-        return ok
-    }
-
-    /**
-     * A transition (FX-08..FX-10): the outgoing and incoming clips are each drawn alone into a transparent buffer with
-     * their own look (normal blending: a transition replaces the clips' blend modes while it plays), the transition
-     * shader makes one picture of them, the track's own effects ("Main track only", "One layer") change it, and it is
-     * composited onto the canvas. Returns how many clips were drawn. Without the memory for the buffers, the clips are
-     * drawn as a plain cut and the reason is reported.
-     */
-    private fun drawTransition(side: TransitionSide, from: DrawItem.Picture?, to: DrawItem.Picture?, chain: List<ActiveEffect>, p: RenderProject, scale: Float, aspect: Float, problems: MutableList<LayerProblem>): Int {
-        val c = buffers.current
-        val bufs = ArrayList<RenderTexture>(3)
-        try {
-            repeat(3) { bufs += pool.acquire(c.width, c.height) }
-        } catch (e: EffectMemoryException) {
-            bufs.forEach(pool::release)
-            problems += LayerProblem(side.key, "Transition", e.message ?: "Not enough memory for the transition.")
-            val shown = if (side.active.progress < 0.5) from ?: to else to ?: from
-            return if (shown != null && drawItem(shown, p, scale, problems, neutral = false)) 1 else 0
-        }
-        val (a, b, mixed) = bufs
-        var n = 0
-        for ((item, buf) in listOf(from to a, to to b)) {
-            buf.bind()
-            GLES30.glClearColor(0f, 0f, 0f, 0f)
-            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-            GLES30.glClearColor(0f, 0f, 0f, 1f)
-            if (item == null) continue
-            home = buf
-            val normal = item.copy(layer = item.layer.copy(visual = item.layer.visual.copy(blend = BlendMode.NORMAL)))
-            try { if (drawItem(normal, p, scale, problems, neutral = false)) n++ } finally { home = null }
-        }
-        transitions.draw(side.active, a, b, mixed, aspect)
-        pool.release(a)
-        pool.release(b)
-        var out = mixed
-        for (fx in chain) {
-            var next: RenderTexture? = null
-            try {
-                next = pool.acquire(c.width, c.height)
-                effects.apply(fx, out, next, aspect, opaqueEdge = false)
-            } catch (e: RuntimeException) {
-                problems += effectProblem(fx, e)
-                next?.let(pool::release)
-                continue
-            }
-            pool.release(out)
-            out = next
-        }
-        buffers.current.bind()
-        composite(out.texture, FULL_QUAD, FBO_TEX, ClipVisual.DEFAULT)
-        pool.release(out)
-        buffers.current.bind()
-        return n
-    }
-
     /** "All layers below" (FX-02): each effect changes the whole canvas drawn so far, in order. */
     private fun applyToCanvas(list: List<ActiveEffect>, aspect: Float, problems: MutableList<LayerProblem>) {
         for (fx in list) {
@@ -352,7 +256,7 @@ class Compositor(
         buffers.current.bind()
     }
 
-    private fun effectProblem(fx: ActiveEffect, e: RuntimeException): LayerProblem {
+    internal fun effectProblem(fx: ActiveEffect, e: RuntimeException): LayerProblem {
         VLog.w(TAG, "Effect ${fx.def.id} on ${fx.clipId} failed: ${e.message}")
         return LayerProblem(fx.clipId, fx.def.name, e.message ?: "The effect could not be drawn.")
     }
@@ -416,7 +320,7 @@ class Compositor(
     }
 
     /** Draws a premultiplied text texture with the clip's opacity and blend mode. */
-    private fun composite(texture: Int, posMatrix: FloatArray, texMatrix: FloatArray, v: ClipVisual) {
+    internal fun composite(texture: Int, posMatrix: FloatArray, texMatrix: FloatArray, v: ClipVisual) {
         val opacity = v.opacity.toFloat()
         if (v.blend == BlendMode.NORMAL) {
             GLES30.glEnable(GLES30.GL_BLEND)
@@ -467,6 +371,7 @@ class Compositor(
         sources.releaseCaches()
         texts.clear()
         animated.clearCaches()
+        effects.clearCaches()
         pool.clear()
     }
 
@@ -481,8 +386,8 @@ class Compositor(
         photo.release()
     }
 
-    private companion object {
-        const val TAG = "Compositor"
+    internal companion object {
+        private const val TAG = "Compositor"
         /** Quad (u, v) to the whole viewport. */
         val FULL_QUAD: FloatArray = LayerGeometry.affine(2.0, 0.0, 0.0, -2.0, -1.0, 1.0)
         /** Quad (u, v) to an offscreen buffer's texture coordinates (its row 0 is the bottom). */

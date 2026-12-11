@@ -22,7 +22,30 @@ object Migrations {
         Migration(8, ::v8ToV9),
         Migration(9, ::v9ToV10),
         Migration(10, ::v10ToV11),
+        Migration(11, ::v11ToV12),
     )
+
+    /**
+     * M5 Part C: v11 → v12 adds a LUT to colour clips (COL-06): every clip's `videoEffect`, where there is one, gets `lutId`
+     * null. Colour clips are new effect ids that v11 can't contain, so a v11 project opens exactly as it was. A v11 file whose
+     * video effects already have the field is refused.
+     */
+    fun v11ToV12(v11: JsonObject): JsonObject {
+        val timeline = v11["timeline"] as? JsonObject ?: error("a format 11 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                val fx = c["videoEffect"]
+                if (fx is JsonObject) {
+                    require("lutId" !in fx) { "a format 11 video effect already has a LUT" }
+                    JsonObject(c + ("videoEffect" to JsonObject(fx + ("lutId" to JsonNull))))
+                } else c
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v11 + ("schemaVersion" to JsonPrimitive(12)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M5 Part B: v10 → v11 adds transitions (FX-08): every track gets `transitions` empty. A v10 project has no

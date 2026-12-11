@@ -426,3 +426,30 @@ Two 4K 60 fps decodes exceed the GT 50 Pro's measured budget (one 3840×2160@60 
 
 ### 2026-12-11 — Version code 17
 0.5.1-m5b, same key. No schema change.
+
+### 2026-12-11 — Colour as effect clips
+Adjust (the grade) and Chroma key are effect clips on Effects tracks (`ColorDefs`), not a new per-clip property. They reuse what Part A built and the owner checked: Apply to (All layers below / Main track only / One layer), keyframes of every setting (KF-05), split carrying settings on, presets, undo, and the one draw path in `Compositor.renderFrame`. CapCut has both an adjustment layer and per-clip Adjust; here the toolbar's Filters and Adjust add the adjustment layer, and a clip's Filters, Adjust and Chroma key add a colour clip spanning that clip on its layer only, reopening it rather than adding a second one. The trade-off, as with a clip's Effects button in Part A: moving the clip later does not move its colour clip. Colour tools are not in the effects library (52 effects stay 52) and have their own shaders (`ColorRenderer`).
+
+### 2026-12-11 — Grade order and the CPU reference
+The grade runs on unpremultiplied, gamma-encoded BT.709 colour in this fixed order: exposure and white balance in linear light (sRGB curve), brightness (a power curve that keeps black and white), contrast around middle grey, highlights and shadows (luma masks), whites and blacks (levels), saturation (around BT.709 luma), HSL by hue range (eight bands, each hue shared linearly by its two neighbours; lightness scaled by saturation so greys never change), lift/gamma/gain wheels, curves, LUT. `ColorMath` in `:core:model` is the reference; the GLSL follows it line by line and skips the same steps when their settings are at rest, so a clip at rest draws its input unchanged. `ColorRenderTest` compares GPU and CPU on 24 patches (within 4/255).
+
+### 2026-12-11 — Curves with five points
+Each curve has five points: the two ends move up and down, the three middle points move freely between their neighbours. Every point is a number setting, so curves are keyframed like any setting. The curve through them is monotone cubic (Fritsch–Carlson), so it never overshoots. A curve editor with any number of points would need a list in the manifest that keyframes can't blend; five points cover the usual S-curves, fades and channel tints.
+
+### 2026-12-11 — LUT library
+An imported `.cube` file is read once through the Storage Access Framework (no permission kept, the original never changed), fully checked (`CubeLut.parse`: 3D only, sizes 2–65, every value present and finite, domain respected) and copied atomically into `files/luts/<id>.cube`, id = the first 16 hex digits of its SHA-256, so importing the same file twice gives one entry. Clips refer to the LUT by id (`VideoEffect.lutId`, schema v12). LUTs are kept outside projects and `.vedit` archives (archives hold the manifest and thumbnails only, CLAUDE.md); a missing LUT is reported on the frame with the reason, never skipped silently, and the export refuses such a frame like any other drawing problem. On the GPU a LUT is a half-float RGBA 3D texture (alpha unused), sampled trilinearly with half-texel scaling; four channels are what GPUs store anyway. (RGB16F was used first; it was suspected in a CI failure but the cause turned out to be the HSL shader, see below, so RGBA is a precaution, not a proven fix. The LUT alone matches ColorMath within 0.50/255, run 48840133397.)
+
+### 2026-12-11 — Built-in filters
+Filters are looks made from the grade's own settings (no bundled files), stored by their place in `ColorPresets.BUILT_IN` (append only). A filter is added on top of the clip's sliders, scaled by its strength, then kept in range, so the sliders still work under a filter and the strength can be keyframed. Saved looks ("Mine") use the FX-11 preset file with the LUT id added (`EffectPreset.lutId`, lenient JSON, so older files load).
+
+### 2026-12-11 — Before/after is preview only
+Holding the compare button sets a flag that makes the preview draw the timeline without its Adjust clips (`ColorEdits.withoutGrading` in `PlaybackInputs.render`). The export reads the manifest's timeline directly, so it can't be affected. Chroma keys and effects stay in the before view.
+
+### 2026-12-11 — Chroma key without a picker from the preview
+The key colour is chosen from swatches (pure, studio green and blue first, then the effect colours). CapCut's picker that samples the preview needs a read-back of the decoded frame under the finger; it is not built in Part C (see FEATURES.md VID-11 notes).
+
+### 2026-12-11 — Version code 18
+0.5.2-m5c, same key. Manifest schema v12. Part C was started as 0.5.0-m5c (code 17); the transition follow-ups took 0.5.1-m5b with code 17 on `main` first, so Part C moved up to keep both numbers rising.
+
+### 2026-12-11 — HSL bands without a loop over a constant array
+The first grade shader picked each pixel's two hue bands with a loop over a `const float[9]` array of band centres. On the CI emulator's GPU every colour with an HSL setting came out with its hue turned by tens to over a hundred degrees, while ColorMath was right (run 48840133397: LUT alone within 0.50/255, the grade without LUT up to 229/255 off; only hues sitting on band centres matched). The shader now chooses the band with a fixed if-chain and reads the setting arrays with constant indices only. Driver-safe GLSL for colour maths: no dynamic indexing into constant arrays.

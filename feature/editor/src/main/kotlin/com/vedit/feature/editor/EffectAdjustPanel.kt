@@ -145,7 +145,9 @@ private fun numberRuler(s: EffectSetting.Number, values: Map<String, Double>): E
 @Composable
 private fun Swatches(fx: EffectActions, s: EffectSetting.Colour, values: Map<String, Double>) {
     val now = rgb(values["${s.id}.r"] ?: 1.0, values["${s.id}.g"] ?: 1.0, values["${s.id}.b"] ?: 1.0)
-    val choices = (listOf(s.default and 0xFFFFFF) + EFFECT_COLOURS).distinct()
+    // VID-11: a chroma key offers the usual screen colours first.
+    val screens = if (s.id == com.vedit.core.model.color.ColorDefs.KEY_COLOUR) CHROMA_SCREENS else emptyList()
+    val choices = (listOf(s.default and 0xFFFFFF) + screens + EFFECT_COLOURS).distinct()
     Text(s.label, Modifier.padding(start = 16.dp, top = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (c in choices) {
@@ -231,6 +233,9 @@ private fun trimNumber(v: Double): String = if (abs(v - Math.rint(v)) < 1e-9) "$
 private val ANGLE_SCALE = RulerScale(step = 5.0, majorEvery = 9, spacing = 8.dp, default = 0.0, range = EffectSetting.Angle.MIN..EffectSetting.Angle.MAX, quantum = 1.0)
 private val POINT_SCALE = RulerScale(step = 1.0, majorEvery = 10, spacing = 6.dp, default = 50.0, range = 0.0..100.0, quantum = 1.0)
 private val ADJUST_MAX_HEIGHT = RULER_HEIGHT * 3 + 40.dp
+
+/** Green and blue screen colours (pure, and the common studio greens and blues) for a chroma key (VID-11). */
+private val CHROMA_SCREENS = listOf(0x00FF00, 0x00B140, 0x3CB043, 0x0000FF, 0x0047BB, 0x2A5CAA)
 
 /** Swatches offered for colour settings, after the setting's own default. */
 private val EFFECT_COLOURS = listOf(0xFFFFFF, 0xFF4D4D, 0xFF9E3D, 0xFFE14D, 0x5DFF7A, 0x3DE0FF, 0x4D7BFF, 0xB45DFF, 0xFF5DC8, 0x000000)

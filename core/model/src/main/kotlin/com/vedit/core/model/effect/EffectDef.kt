@@ -89,10 +89,15 @@ class EffectDef(
     val particles: ParticleKind? = null,
     /** Effects that move the picture (motion, distortion): pictures under the layer may show at its edges. */
     val movesPicture: Boolean = false,
+    /**
+     * Colour tools (COL-01..COL-07, VID-11) have many settings and their own panel and shader, so they may have more
+     * than three; they are not in the effects library ([EffectRegistry.ALL]).
+     */
+    val manySettings: Boolean = false,
     private val driver: DriveBuilder.(DriveInput) -> Unit,
 ) {
     init {
-        require(settings.size in 1..3) { "$id has ${settings.size} settings; 1 to 3 allowed" }
+        require(settings.size in 1..3 || (manySettings && settings.isNotEmpty())) { "$id has ${settings.size} settings; 1 to 3 allowed" }
         require(settings.map { it.id }.toSet().size == settings.size) { "$id has two settings with one id" }
     }
 

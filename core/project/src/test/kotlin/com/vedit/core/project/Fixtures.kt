@@ -159,8 +159,26 @@ fun stripV6(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization
 
 /** A v10 (or later) manifest's JSON without the v10 fields (clip video effects, keyframed effect settings), as format 9. */
 /** A v11 manifest as the v10 code wrote it: tracks without `transitions` (FX-08). */
-fun stripV11(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+/** A v12 manifest (or newer) as v11 wrote it: no `lutId` on video effects (COL-06). */
+fun stripV12(root: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(root.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c ->
+            val clip = obj(c)
+            val fx = clip["videoEffect"]
+            if (fx is kotlinx.serialization.json.JsonObject) kotlinx.serialization.json.JsonObject(clip + ("videoEffect" to kotlinx.serialization.json.JsonObject(fx - "lutId"))) else clip
+        }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(11)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+fun stripV11(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val root = if ((newer["schemaVersion"] as kotlinx.serialization.json.JsonPrimitive).content.toInt() > 11) stripV12(newer) else newer
     val tl = obj(root.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr -> kotlinx.serialization.json.JsonObject(obj(tr) - "transitions") }
     return kotlinx.serialization.json.JsonObject(root + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(10)) +

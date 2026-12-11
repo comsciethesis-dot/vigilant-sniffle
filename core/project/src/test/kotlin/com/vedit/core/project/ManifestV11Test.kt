@@ -28,12 +28,12 @@ class ManifestV11Test {
         val v10Json = ManifestCodec.json.parseToJsonElement(v10Fixture()).jsonObject
         assertEquals(10, (v10Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v10Fixture())
-        assertEquals(11, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertTrue(m.timeline.tracks.all { it.transitions.isEmpty() })
         assertTrue("the fixture has an effect clip", m.timeline.allClips().any { it.second.isEffect })
         val v11Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v11 field is added", v10Json, stripV11(v11Json))
-        assertEquals("the migration writes exactly what the v11 code writes", v11Json, Migrations.v10ToV11(v10Json))
+        assertEquals("the migration writes exactly what the v11 code writes", stripV12(v11Json), Migrations.v10ToV11(v10Json))
     }
 
     @Test fun aV10FileThatAlreadyHasTransitionsIsRefused() {
@@ -63,7 +63,7 @@ class ManifestV11Test {
         assertTrue(text.contains("\"typeId\": \"wipe\""))
         assertTrue("crossfade is runtime only", !text.contains("crossfade\":"))
         val back = codec.decode(text)
-        assertEquals(changed.copy(schemaVersion = 11), back)
+        assertEquals(changed.copy(schemaVersion = ManifestCodec.CURRENT_SCHEMA_VERSION), back)
         val tr = back.timeline.track("tv")!!.transitions.single()
         assertEquals(Easing.EASE_OUT, tr.easing)
         assertEquals(3.0, tr.values["direction"]!!, 0.0)

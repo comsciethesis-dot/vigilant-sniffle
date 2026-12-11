@@ -22,7 +22,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The effect panels (FX-01, FX-02, KF-05): the tile browser, Adjust and Apply to. */
-enum class EffectPanel { BROWSE, ADJUST, APPLY_TO }
+enum class EffectPanel {
+    BROWSE, ADJUST, APPLY_TO,
+    /** The colour panel of an Adjust clip (COL-01..COL-07), in place of the timeline and toolbar. */
+    COLOR,
+}
 
 /** Effect settings while a ruler is still moving: shown live, one undoable edit when the finger lifts. */
 data class LiveEffect(val clipId: String, val atUs: Long, val changes: Map<String, Double>)
@@ -69,6 +73,7 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
     fun panelShown(v: EditorView): EffectPanel? = when (v.effectPanel) {
         null -> null
         EffectPanel.BROWSE -> EffectPanel.BROWSE
+        EffectPanel.COLOR -> EffectPanel.COLOR.takeIf { vm.color.selectedAdjust() != null }
         else -> v.effectPanel.takeIf { selectedEffect() != null }
     }
 

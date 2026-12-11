@@ -122,6 +122,8 @@ class EditorViewModel @Inject constructor(
     internal val effects = EffectActions(this)
     /** Transitions and effect/transition presets (FX-08..FX-11). */
     internal val transitions = TransitionActions(this)
+    /** Colour: Adjust, filters, LUTs, chroma key and before/after (COL-01..COL-07, PRV-09, VID-11). */
+    internal val color = ColorActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
@@ -195,7 +197,8 @@ class EditorViewModel @Inject constructor(
             combine(manifests.map { it.media }.distinctUntilChanged(), _missing) { media, miss -> media to miss.keys }
                 .collect { (media, miss) -> playback.check(media, miss) }
         }
-        val inputs = combine(manifests, _missing, playback.checks) { m, miss, checks -> PlaybackInputs(m, miss, checks) }
+        val lutDir = ColorActions.lutDir(context)
+        val inputs = combine(manifests, _missing, playback.checks, color.comparing) { m, miss, checks, before -> PlaybackInputs(m, miss, checks, lutDir, before) }
         viewModelScope.launch { inputs.collect { playback.update(it, _view.value.playheadUs) } }
         // While paused, the frame under the playhead is drawn live as it moves (PRV-03).
         viewModelScope.launch { _view.map { it.playheadUs }.distinctUntilChanged().collect { playback.seek(it) } }

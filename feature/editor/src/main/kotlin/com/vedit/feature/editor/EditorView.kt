@@ -49,6 +49,8 @@ data class EditorView(
     val soundPanel: SoundPanel? = null,
     /** The effect tiles, Adjust or Apply to (FX-01, FX-02) are open; null when closed. */
     val effectPanel: EffectPanel? = null,
+    /** The colour panel's open tab (COL-01..COL-07), kept while the panel is closed. */
+    val colorTab: ColorTab = ColorTab.ADJUST,
     /** The Transitions panel (FX-08) is open for the cut after this clip; null when closed. */
     val transitionFrom: String? = null,
 )

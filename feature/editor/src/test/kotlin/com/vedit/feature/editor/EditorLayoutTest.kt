@@ -171,7 +171,7 @@ class EditorLayoutTest {
         val video = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.first()
         vm.actions.select(video.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Effects", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
         described(TOOLBAR_BACK)
         assertTrue(vm.view.value.selection.isEmpty())
         assertEquals(MAIN, tools())
@@ -180,7 +180,7 @@ class EditorLayoutTest {
         val photo = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.last()
         vm.actions.select(photo.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Layer", "Blend", "Replace", "Effects", "Duration", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Layer", "Blend", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Duration", "Copy", "Ripple delete"), tools())
 
         // The control row: play/pause, time, undo, redo, full screen, and nothing else.
         for (c in listOf("Play", "Undo", "Redo", "Full screen")) compose.onNodeWithContentDescription(c).assertExists()
@@ -232,7 +232,7 @@ class EditorLayoutTest {
     }
 
     private companion object {
-        val MAIN = listOf("Add media", "Audio", "Overlay", "Text", "Effects", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
+        val MAIN = listOf("Add media", "Audio", "Overlay", "Text", "Effects", "Filters", "Adjust", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
         /** The look sub-levels of a selected video or photo clip (M3 Part A). */
         val LOOK = listOf("Transform", "Stretch", "Crop", "Flip", "Opacity", "Canvas")
         val GROUPS = listOf("Audio", "Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")

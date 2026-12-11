@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 5 Parts A and B merged into `main` (0.5.0-m5b) and checked by the owner on the GT 50 Pro; transition follow-ups (0.5.1-m5b) on `claude/project-thread-8jefzm`. Part A (0.5.0-m5a) is merged into `main` (PR 14). Part C and TXT-13 not started._
+_Last updated: 2026-12-11, Milestone 5 Part C (colour), 0.5.2-m5c, on `claude/project-thread-5fs6nx`. Parts A and B (0.5.0-m5b, VERIFIED by the owner) and the transition follow-ups (0.5.1-m5b, PR #16) are merged into `main`, and `main` is merged into this branch. TXT-13 still postponed._
 
 ## Where milestone work stopped
+
+## Part C (colour, complete, CI green)
+
+COL-01..COL-08, PRV-09, VID-11 and colour keyframes (KF-05) are TESTED on `claude/project-thread-5fs6nx` (based on `main` 4588562, with `main` after PR #16 merged in). See docs/COLOR.md and the DECISIONS.md entries of 2026-12-11 from "Colour as effect clips".
+
+- **Model:** `ColorDefs` (Adjust `color`, Chroma key `chroma_key`: effect clips with many settings, outside the effects library), `ColorGrade` (settings → working units, built-in filter added on top), `ColorMath` (CPU reference), `ToneCurve`, `CubeLut`, `ColorPresets` (14 looks), `ColorEdits` (open on a clip, LUT, filter, tab reset, before/after). Schema v12: `VideoEffect.lutId` (`Migrations.v11ToV12`, fixture `manifest-v11.json`).
+- **Storage:** `LutStore` (`files/luts/<id>.cube`, `luts.json`), `EffectPreset.lutId`.
+- **Engine:** `ColorGlsl` (grade and chroma shaders), `ColorRenderer` (curve texture, half-float 3D LUT textures, cached), dispatched from `EffectRenderer`; `ActiveEffect` carries the settings and LUT id; `RenderProject.lutDir`. `Compositor.kt` split into `Compositor.kt` (382 lines) and `CompositorChains.kt`.
+- **Editor:** main toolbar Filters and Adjust; picture clip Filters, Adjust, Chroma key; colour clip tools; `ColorPanel` (Filters, Adjust, HSL, Curves, Wheels, LUT; hold to compare); LUT import through SAF.
+- **Local results (JVM modules, this machine has no Android SDK):** `:core:model:test` and `:core:project:test` passed (all tests, including the new `ColorMathTest`, `ToneCurveTest`, `CubeLutTest`, `ColorDefsTest`, `ColorEditsTest`, `ManifestV12Test`, `LutStoreTest`); the colour shaders compile with glslangValidator 15.1.
+- **CI:** run 48849308964 (commit 90d4704): unit 701 tests, 698 passed, 0 failed, 3 skipped; emulator 38 tests, 37 passed, 0 failed, 1 skipped (4K export). `ColorRenderTest`: GPU vs ColorMath worst 0.54/255 (full grade), each part alone ≤ 0.51/255; export parity YUV 44.42–44.60 dB. Fixed on the way: the HSL band lookup (a loop over a const array gave wrong hues on the emulator GPU; DECISIONS.md).
+- **Not built:** a chroma key picker that samples the preview (swatches only).
+
 
 ## Part B (complete, merged in PR #15, VERIFIED by the owner 2026-12-11)
 
@@ -73,5 +86,7 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-1. Owner: phone check of the follow-ups (split clip with Clock Wipe; two 4K 60 fps videos with a transition; the cut button).
-2. Part C (colour) is being built in its own thread.
+**Part C:** CI is green (run 48849308964); the PR into `main` is merged on a green push build (owner's standing approval, 2026-12-11). Then Milestone 6 (export, proxies, performance) starts in a new thread. Owner's phone check of colour: Filters and Adjust from the toolbar and a clip, every tab, keyframed colour, hold to compare, importing a `.cube` LUT, chroma key on a green-screen clip, and an export with grading.
+
+
+Also open: the owner's phone check of the transition follow-ups (split clip with Clock Wipe; two 4K 60 fps videos with a transition; the cut button).
