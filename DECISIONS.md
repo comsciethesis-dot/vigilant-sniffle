@@ -453,3 +453,27 @@ The key colour is chosen from swatches (pure, studio green and blue first, then 
 
 ### 2026-12-11 — HSL bands without a loop over a constant array
 The first grade shader picked each pixel's two hue bands with a loop over a `const float[9]` array of band centres. On the CI emulator's GPU every colour with an HSL setting came out with its hue turned by tens to over a hundred degrees, while ColorMath was right (run 48840133397: LUT alone within 0.50/255, the grade without LUT up to 229/255 off; only hues sitting on band centres matched). The shader now chooses the band with a fixed if-chain and reads the setting arrays with constant indices only. Driver-safe GLSL for colour maths: no dynamic indexing into constant arrays.
+
+### 2026-12-11 — Milestone 6 in two parts
+Milestone 6 is built as Part A (preview performance: proxies PRV-08, adaptive resolution PRV-07, rendering status PRV-10, heat DEV-06, low-memory test QA-04, 500-clip test TL-26, preview settings SET-05) and Part B (export: HEVC, hardware limits, history, range and audio-only export, queue, copy-into-project, A/V drift, multi-track parity, large-file test, benchmark). Each part is its own PR, merged on fully green CI under the owner's standing authorization of 2026-12-12. Part A first, because the owner's 4K 60 fps transitions showed "Preview can't keep up".
+
+### 2026-12-11 — Proxies keep every frame and its timestamp
+A proxy (PRV-08) is the original's video only, decoded frame by frame, drawn smaller with the preview's own video programs and encoded as H.264 with the same presentation times and the same coded orientation, a sync frame every 0.5 s. So the preview maps clip time and rotation exactly as for the original (it keeps using the original's metadata), seeks fast, and never needs a second time model. HDR originals are tone-mapped into an SDR proxy by the same shader the preview uses, so the preview looks the same; the "HDR shown as SDR" badge still shows. Sound always comes from the original. Export never reads proxies: `RenderProject.proxies` is only set by the editor's preview.
+
+### 2026-12-11 — Where proxies live and when they are made
+Proxies live in `no_backup/proxies`, named from the media fingerprint and the proxy size, so one file serves every project that uses the same video and a relinked file with other contents never uses a stale proxy. They are written as `.part` and renamed when complete. Automatic mode makes one for each video on the timeline that is larger than the proxy size and takes more than a quarter of the decoders' measured budget (so four such videos, or a transition between two, play together); it waits for the measured budget, never the fallback guess. "Only when I ask" uses Project menu › Make proxies; "Off" never makes or uses them. They are made one at a time in a mediaProcessing foreground service with Cancel, wait while an export runs, pause when the phone is hot, refuse to start without free space (DEV-03), and a proxy that fails to decode is skipped and the original decoded instead (logged; the original is the truth, so this is not a substitution of results).
+
+### 2026-12-11 — Adaptive preview resolution changes the canvas, not the frame
+PRV-07 composes the preview's canvas at 100/75/50/35% of the preview area's size and stretches it onto the screen (linear filter). Auto lowers one step per second only while playback drops frames and composing (not waiting for decoders) takes more than 60% of a frame; it climbs back after 4 s without drops; paused frames are always full size. Decoding-bound playback is helped by proxies, not by a smaller canvas. Export never sets the scale.
+
+### 2026-12-11 — Heat levels
+DEV-06 maps PowerManager's status and 10-second headroom forecast to Normal, Warm (MODERATE or forecast ≥ 0.95), Hot (SEVERE) and Critical (CRITICAL and above). Warm caps the preview at 75% during playback and makes export and proxy jobs rest 25% of each frame's working time; Hot caps the preview at 50%, and export and proxy jobs pause until MODERATE (the existing gate); Critical also stops playback. The owner sees a badge on the preview and a message when the level changes; the export sheet and notification say when an export runs slower.
+
+### 2026-12-11 — Pure performance rules in :core:model
+`Proxies`, `ProxyQuality`, `ProxyMode`, `PreviewResolution`, `Heat`, `ThermalPolicy` and `CodecPreference` are pure Kotlin in `:core:model` (packages `proxy`, `perf`), because Settings (`:core:data`), the engines and the app all need them and only `:core:model` is shared by all. They hold no Android code.
+
+### 2026-12-11 — Hardware acceleration switch
+SET-05's "Hardware acceleration" (on by default) is read by every video decoder and encoder choice through `CodecPreference`. Off uses software codecs only; when none supports a file or an export size, the reason names the setting. It is never quietly handed to hardware.
+
+### 2026-12-11 — Version code 19
+0.6.0-m6a, same key.

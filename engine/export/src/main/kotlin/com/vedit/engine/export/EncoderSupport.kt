@@ -4,6 +4,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.Resolution
+import com.vedit.core.model.perf.CodecPreference
 import com.vedit.engine.export.plan.EncoderCandidate
 import com.vedit.engine.export.plan.EncoderChoice
 import com.vedit.engine.export.plan.EncoderDecision
@@ -21,7 +22,8 @@ object EncoderSupport {
 
     fun candidates(size: Resolution, rate: FrameRate): List<EncoderCandidate> {
         val fps = rate.numerator.toDouble() / rate.denominator
-        return avcEncoders
+        // Settings › Preview › Hardware acceleration off (SET-05): software encoders only.
+        return avcEncoders.filter { CodecPreference.hardware || it.isSoftwareOnly }
             .mapNotNull { info ->
                 val video = runCatching { info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities }.getOrNull() ?: return@mapNotNull null
                 val sizeOk = video.isSizeSupported(size.width, size.height)
@@ -37,5 +39,8 @@ object EncoderSupport {
     }
 
     fun choose(size: Resolution, rate: FrameRate): EncoderDecision =
-        EncoderChoice.choose(candidates(size, rate), size.width, size.height, rate.label)
+        when (val d = EncoderChoice.choose(candidates(size, rate), size.width, size.height, rate.label)) {
+            is EncoderDecision.Refuse -> EncoderDecision.Refuse(CodecPreference.prefix() + d.reason)
+            else -> d
+        }
 }

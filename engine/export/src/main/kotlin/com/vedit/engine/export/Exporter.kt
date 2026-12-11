@@ -8,6 +8,7 @@ import com.vedit.core.model.FrameMath
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.TimeFormat
 import com.vedit.core.model.VLog
+import com.vedit.core.model.perf.ThermalPolicy
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.audio.AudioSnapshot
 import com.vedit.engine.audio.TimelineMixer
@@ -47,7 +48,14 @@ data class ExportJob(
 )
 
 /** Where an export is, for the progress UI and the notification. */
-data class ExportProgress(val fraction: Double, val remainingMs: Long?, val thermalPaused: Boolean, val measuring: Boolean = false)
+data class ExportProgress(
+    val fraction: Double,
+    val remainingMs: Long?,
+    val thermalPaused: Boolean,
+    val measuring: Boolean = false,
+    /** Running slower because the phone is warm (DEV-06, [ThermalPolicy]). */
+    val slowed: Boolean = false,
+)
 
 /**
  * Makes the MP4 (EXP-01..EXP-04): each frame n at `FrameMath.timeOf(n)` is drawn by the preview's own
@@ -125,8 +133,10 @@ class Exporter(
             var last = System.nanoTime()
             var paused = false
             var lastReport = 0L
+            var slowed = false
             for (n in 0 until plan.frameCount) {
                 if (isCancelled()) throw CancellationException("Export cancelled")
+                val frameStart = System.nanoTime()
                 paused = waitWhileHot(paused, fm.timeOf(n)) { p -> onProgress(ExportProgress(n.toDouble() / plan.frameCount, null, p)) }
                 if (paused) last = System.nanoTime()
                 paused = false
@@ -152,13 +162,17 @@ class Exporter(
                     nextSample += frames
                 }
 
+                // Warm phone (DEV-06): rest a share of this frame's working time, so the export runs slower and cooler.
+                val rest = ThermalPolicy.restNanos(ThermalPolicy.heat(thermalStatus(), null), System.nanoTime() - frameStart)
+                slowed = rest > 0
+                if (rest > 0) Thread.sleep(rest / 1_000_000, (rest % 1_000_000).toInt())
                 val now = System.nanoTime()
                 activeMs += (now - last) / 1_000_000
                 last = now
                 if (activeMs - lastReport >= PROGRESS_EVERY_MS || n + 1 == plan.frameCount) {
                     lastReport = activeMs
                     val fraction = (n + 1).toDouble() / plan.frameCount
-                    onProgress(ExportProgress(fraction, Eta.remainingMs(activeMs, fraction), false))
+                    onProgress(ExportProgress(fraction, Eta.remainingMs(activeMs, fraction), false, slowed = slowed))
                 }
             }
             if (isCancelled()) throw CancellationException("Export cancelled")

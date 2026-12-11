@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.os.Handler
 import com.vedit.core.model.VLog
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.visual.VisualGeometry
 import com.vedit.engine.render.decode.PhotoTextures
@@ -11,7 +12,7 @@ import com.vedit.engine.render.decode.Transfer
 import com.vedit.engine.render.decode.VideoClipDecoder
 import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.gl.LayerProgram
-import com.vedit.engine.render.gl.Shaders
+import com.vedit.engine.render.gl.VideoPrograms
 import com.vedit.engine.render.plan.DecodeBudget
 import com.vedit.engine.render.plan.Fit
 import com.vedit.engine.render.plan.TexCoords
@@ -28,6 +29,8 @@ internal class LayerSource(
     val pictureHeight: Int,
     val transfer: Transfer,
     val fullRange: Boolean,
+    /** Decoded from the media's proxy file (PRV-08) rather than the original. */
+    val proxy: Boolean = false,
 )
 
 /**
@@ -43,12 +46,16 @@ internal class LayerSources(
     /** The photo program, shared with the compositor. */
     private val photo: LayerProgram,
 ) {
-    private val sdr = LayerProgram.external(Shaders.VIDEO_SDR)
-    /** HDR programs compile on first use; a missing GL_EXT_YUV_target falls back to the RGB path. */
-    private var hdrYuv: LayerProgram? = null
-    private var hdrRgb: LayerProgram? = null
-    private var hdrYuvFailed = !egl.extensions.contains("GL_EXT_YUV_target")
+    private val videoPrograms = VideoPrograms(egl)
     private val decoders = HashMap<String, VideoClipDecoder>()
+    /** The file each open decoder reads: the original's URI or its proxy's. */
+    private val decoderUris = HashMap<String, String>()
+    /** Proxy files that failed to decode; their originals are used instead (the proxy is remade later). */
+    val failedProxies = HashSet<String>()
+    /** Time spent in decoders since the compositor last reset it (adaptive resolution, PRV-07). */
+    var decodeNanos = 0L
+    /** Pictures drawn from proxies since the compositor last reset it (PRV-10). */
+    var proxied = 0
     private val photos = PhotoTextures(resolver)
     /** Media that failed to decode during this session, with the decoder's reason. */
     val failed = HashMap<String, String>()
@@ -57,12 +64,28 @@ internal class LayerSources(
     /** Decodes [layer]'s picture for this moment, or null if the decoder has no frame yet. */
     fun sourceFor(layer: VisualLayer, p: RenderProject, scale: Float): LayerSource? {
         if (layer.kind == ClipKind.VIDEO) {
-            val d = decoders.getOrPut(layer.clipId) { VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks) }
-            if (!d.frameAt(layer.sourceUs)) return null
+            val proxy = p.proxies[layer.media.id]?.takeIf { it.uri !in failedProxies }
+            val uri = proxy?.uri ?: layer.media.uri
+            if (decoderUris[layer.clipId] != uri) decoders.remove(layer.clipId)?.close()
+            val started = System.nanoTime()
+            val d = try {
+                decoders.getOrPut(layer.clipId) { open(uri).also { decoderUris[layer.clipId] = uri } }.takeIf { it.frameAt(layer.sourceUs) }
+            } catch (e: IOException) {
+                if (proxy == null) throw e
+                // A damaged proxy is never a reason not to show the clip: the original is decoded instead.
+                VLog.w(TAG, "Proxy of ${layer.media.displayName} failed, using the original: ${e.message}")
+                failedProxies += proxy.uri
+                decoders.remove(layer.clipId)?.close()
+                return sourceFor(layer, p, scale)
+            } finally {
+                decodeNanos += System.nanoTime() - started
+            }
+            if (d == null) return null
+            if (proxy != null) proxied++
             val m = layer.media.metadata
             val rotation = Fit.normalizeRotation(m.rotationDegrees)
             val (w, h) = VisualGeometry.upright(m.width ?: p.canvas.width, m.height ?: p.canvas.height, rotation)
-            return LayerSource(programFor(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange)
+            return LayerSource(videoPrograms.forTransfer(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange, proxy != null)
         }
         // Photos are decoded upright, at most at the size they can be shown on this canvas.
         val zoom = maxOf(1.0, layer.visual.scale * maxOf(layer.visual.scaleX, layer.visual.scaleY))
@@ -78,6 +101,8 @@ internal class LayerSources(
         decoders.remove(layer.clipId)?.close()
     }
 
+    private fun open(uri: String) = VideoClipDecoder(resolver, Uri.parse(uri), callbacks)
+
     /** Closes the decoders of clips not in [shown] and not prepared for what comes next. */
     fun retire(shown: Set<String>) {
         val keep = shown + prepared
@@ -88,17 +113,20 @@ internal class LayerSources(
      * During playback: opens decoders for videos in [soon] (clips about to start) and decodes their first
      * frame, so cuts don't stall. Within the decoder budget only.
      */
-    fun prepare(soon: List<VisualLayer>) {
+    fun prepare(soon: List<VisualLayer>, proxies: Map<String, ProxyRef> = emptyMap()) {
         val fresh = soon.filter { it.kind == ClipKind.VIDEO && it.clipId !in decoders }
         prepared = fresh.map { it.clipId }.toSet() + prepared.filter { it in decoders }
         for (layer in fresh) {
             if (decoders.size >= budget.maxDecoders) break
+            val uri = proxies[layer.media.id]?.uri?.takeIf { it !in failedProxies } ?: layer.media.uri
             try {
-                val d = VideoClipDecoder(resolver, Uri.parse(layer.media.uri), callbacks)
+                val d = open(uri)
                 decoders[layer.clipId] = d
+                decoderUris[layer.clipId] = uri
                 d.frameAt(layer.sourceUs)
             } catch (e: IOException) {
-                fail(layer, e.message ?: "It could not be decoded.")
+                if (uri == layer.media.uri) fail(layer, e.message ?: "It could not be decoded.")
+                else { failedProxies += uri; decoders.remove(layer.clipId)?.close(); decoderUris.remove(layer.clipId) }
             }
         }
     }
@@ -107,29 +135,14 @@ internal class LayerSources(
     fun releaseCaches() {
         decoders.values.forEach { it.close() }
         decoders.clear()
+        decoderUris.clear()
         prepared = emptySet()
         photos.clear()
     }
 
     fun release() {
         releaseCaches()
-        sdr.release()
-        hdrYuv?.release()
-        hdrRgb?.release()
-    }
-
-    private fun programFor(transfer: Transfer): LayerProgram {
-        if (transfer == Transfer.SDR) return sdr
-        if (!hdrYuvFailed) {
-            hdrYuv?.let { return it }
-            try {
-                return LayerProgram.external(Shaders.VIDEO_HDR_YUV).also { hdrYuv = it }
-            } catch (e: IllegalStateException) {
-                VLog.w(TAG, "YUV HDR shader unavailable, using the RGB path: ${e.message}")
-                hdrYuvFailed = true
-            }
-        }
-        return hdrRgb ?: LayerProgram.external(Shaders.VIDEO_HDR_RGB).also { hdrRgb = it }
+        videoPrograms.release()
     }
 
     private companion object {

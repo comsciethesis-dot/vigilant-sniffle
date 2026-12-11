@@ -15,7 +15,15 @@ import kotlin.random.Random
 class ExportFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** The H.264 encoder fed by GL through its input surface (EXP-01). */
-internal class VideoEncoder(name: String, size: Resolution, rate: FrameRate, bitrate: Int, private val sink: MuxerSink) : AutoCloseable {
+internal class VideoEncoder(
+    name: String,
+    size: Resolution,
+    rate: FrameRate,
+    bitrate: Int,
+    private val sink: MuxerSink,
+    /** Seconds between sync frames: 1 for exports, shorter for proxies so they seek fast (PRV-08). */
+    keyFrameIntervalS: Float = 1f,
+) : AutoCloseable {
     private val codec: MediaCodec = MediaCodec.createByCodecName(name)
     val inputSurface: Surface
     private val info = MediaCodec.BufferInfo()
@@ -27,7 +35,7 @@ internal class VideoEncoder(name: String, size: Resolution, rate: FrameRate, bit
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setFloat(MediaFormat.KEY_FRAME_RATE, rate.numerator.toFloat() / rate.denominator)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setFloat(MediaFormat.KEY_I_FRAME_INTERVAL, keyFrameIntervalS)
             // 8-bit SDR BT.709, limited range (CLAUDE.md "Rendering").
             setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
             setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)

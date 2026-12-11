@@ -6,8 +6,8 @@ import android.os.Handler
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.Resolution
 import com.vedit.core.model.VLog
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.engine.render.color.LutFiles
-import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.decode.Transfer
 import com.vedit.core.model.visual.BackgroundKind
@@ -28,7 +28,6 @@ import com.vedit.engine.render.gl.EglCore
 import com.vedit.engine.render.gl.LayerProgram
 import com.vedit.engine.render.gl.Shaders
 import com.vedit.engine.render.plan.DecodeBudget
-import com.vedit.engine.render.plan.DecodeLoads
 import com.vedit.engine.render.plan.TransitionHold
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
@@ -75,6 +74,12 @@ data class FrameReport(
     val toneMapped: Boolean,
     /** True if one side of a transition held a still frame to keep the preview up ([Compositor.holdTransitions]). */
     val simplified: Boolean = false,
+    /** The share of the viewport's size the frame was composed at ([Compositor.renderScale]). */
+    val renderScale: Float = 1f,
+    /** How many pictures came from proxy files (PRV-08, PRV-10). */
+    val proxied: Int = 0,
+    /** Time spent waiting for decoders while drawing the frame. */
+    val decodeNanos: Long = 0L,
 )
 
 /** The project media and canvas the compositor draws with; set before [Compositor.renderFrame]. */
@@ -85,6 +90,8 @@ data class RenderProject(
     val unavailable: Map<String, String>,
     /** The app's LUT library (COL-06): `<id>.cube` files; null where none is set up (an Adjust clip with a LUT then reports it). */
     val lutDir: java.io.File? = null,
+    /** Preview only (PRV-08): proxy files by media id, decoded instead of the originals. Export never sets these. */
+    val proxies: Map<String, ProxyRef> = emptyMap(),
 )
 
 /**
@@ -107,6 +114,8 @@ class Compositor(
     var project: RenderProject = RenderProject(emptyMap(), Resolution(1920, 1080), emptyMap())
     /** Preview playback only: let one side of a transition hold a still when both can't be decoded ([TransitionHold]). */
     var holdTransitions: Boolean = false
+    /** Preview only (PRV-07): the share of the viewport's size the frame is composed at; export leaves it at 1. */
+    var renderScale: Float = 1f
 
     private val texts = TextTextures(text)
     private val animated = AnimatedTextDrawer(text)
@@ -136,25 +145,10 @@ class Compositor(
         val revealing = EffectPlanner.revealing(timeline, active)
         val plan = FramePlanner.plan(timeline, p.media, p.canvas, timeUs, p.unavailable + sources.failed, revealing)
         val problems = plan.problems.toMutableList()
-        var layers = plan.layers
-        var load = DecodeLoads.of(layers)
-        var simplified = false
-        if (holdTransitions && load.exceeds(budget) && layers.any { it.transition != null }) {
-            val held = TransitionHold.apply(layers, timeUs)
-            layers = held.layers
-            load = TransitionHold.load(layers, held.heldClipIds)
-            simplified = held.heldClipIds.isNotEmpty()
-        }
-        val videos = layers.filter { it.kind == ClipKind.VIDEO }
-        val overBudget = load.exceeds(budget)
-        if (videos.size > budget.maxDecoders) {
-            // Keep the topmost decoders; lower videos wait for proxies (Milestone 6). Never silently:
-            // the dropped clips are reported, and export refuses such a frame.
-            val dropped = videos.dropLast(budget.maxDecoders)
-            dropped.forEach { problems += LayerProblem(it.clipId, it.media.displayName, "more videos overlap here than this device can decode at once (${budget.maxDecoders}).") }
-            val ids = dropped.map { it.clipId }.toSet()
-            layers = layers.filter { it.clipId !in ids }
-        }
+        val chosen = FrameLayers.choose(plan.layers, timeUs, budget, p.proxies, holdTransitions, problems)
+        val layers = chosen.layers
+        val overBudget = chosen.overBudget
+        val simplified = chosen.simplified
         target.makeCurrent()
         // Clear the whole surface (glClear ignores the viewport); the canvas is copied into its rectangle.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -163,7 +157,14 @@ class Compositor(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         val vp = target.viewport
         if (vp.width <= 0 || vp.height <= 0) return FrameReport(timeUs, 0, problems, overBudget, false, simplified)
-        buffers.prepare(vp.width, vp.height)
+        // Adaptive preview resolution (PRV-07): the canvas may be composed smaller and stretched onto the viewport.
+        val q = renderScale.coerceIn(MIN_RENDER_SCALE, 1f)
+        val bw = maxOf(1, Math.round(vp.width * q))
+        val bh = maxOf(1, Math.round(vp.height * q))
+        val scale = scale * bw / vp.width
+        buffers.prepare(bw, bh)
+        sources.decodeNanos = 0L
+        sources.proxied = 0
         buffers.current.bind()
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         var drawn = 0
@@ -199,10 +200,11 @@ class Compositor(
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, c.framebuffer)
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
         val y0 = target.height - vp.bottom
-        GLES30.glBlitFramebuffer(0, 0, c.width, c.height, vp.left, y0, vp.left + vp.width, y0 + vp.height, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+        GLES30.glBlitFramebuffer(0, 0, c.width, c.height, vp.left, y0, vp.left + vp.width, y0 + vp.height, GLES30.GL_COLOR_BUFFER_BIT,
+            if (bw == vp.width && bh == vp.height) GLES30.GL_NEAREST else GLES30.GL_LINEAR)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         sources.retire(layers.map { it.clipId }.toSet())
-        return FrameReport(timeUs, drawn, problems, overBudget, toneMapped, simplified)
+        return FrameReport(timeUs, drawn, problems, overBudget, toneMapped, simplified, q, sources.proxied, sources.decodeNanos)
     }
 
     /** True once a source of the frame being drawn is HDR and was tone-mapped. */
@@ -219,7 +221,7 @@ class Compositor(
                 val layer = if (neutral) item.layer.copy(visual = item.layer.visual.neutral()) else item.layer
                 try {
                     val source = sources.sourceFor(layer, p, scale) ?: return false
-                    if (source.transfer != Transfer.SDR) toneMapped = true
+                    if (source.transfer != Transfer.SDR || (source.proxy && layer.media.metadata.isHdr)) toneMapped = true
                     drawLayer(layer, source, p.canvas)
                     return true
                 } catch (e: IOException) {
@@ -363,7 +365,7 @@ class Compositor(
     fun prepare(timeline: Timeline, fromUs: Long, untilUs: Long) {
         val p = project
         val next = FramePlanner.upcoming(timeline, p.media, p.canvas, fromUs, untilUs, p.unavailable + sources.failed)
-        sources.prepare(if (holdTransitions) next.map { TransitionHold.prepareAt(timeline, it, p.media, budget) } else next)
+        sources.prepare(if (holdTransitions) next.map { TransitionHold.prepareAt(timeline, it, p.media, budget, p.proxies) } else next, p.proxies)
     }
 
     /** Frees decoders and photo textures (DEV-05); they are recreated when needed. */
@@ -388,6 +390,7 @@ class Compositor(
 
     internal companion object {
         private const val TAG = "Compositor"
+        const val MIN_RENDER_SCALE = 0.25f
         /** Quad (u, v) to the whole viewport. */
         val FULL_QUAD: FloatArray = LayerGeometry.affine(2.0, 0.0, 0.0, -2.0, -1.0, 1.0)
         /** Quad (u, v) to an offscreen buffer's texture coordinates (its row 0 is the bottom). */

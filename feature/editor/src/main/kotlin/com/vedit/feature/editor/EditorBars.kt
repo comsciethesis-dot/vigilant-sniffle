@@ -63,7 +63,16 @@ import com.vedit.core.project.AutosaveState
 
 /** Slim top bar: back, project name (tap to rename), save state, Export (EXP-01) and the project menu. */
 @Composable
-fun EditorTopBar(name: String, saveState: AutosaveState, onBack: () -> Unit, onExport: () -> Unit, onRename: () -> Unit, onProjectWorkspace: () -> Unit) {
+fun EditorTopBar(
+    name: String,
+    saveState: AutosaveState,
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+    onRename: () -> Unit,
+    /** More project-menu items (label, action), shown only when they can be used. */
+    moreItems: List<Pair<String, () -> Unit>> = emptyList(),
+    onProjectWorkspace: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surfaceContainerLow), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to projects") }
@@ -81,6 +90,7 @@ fun EditorTopBar(name: String, saveState: AutosaveState, onBack: () -> Unit, onE
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Project menu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Project media, settings and backups") }, onClick = { menu = false; onProjectWorkspace() })
+                moreItems.forEach { (label, action) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; action() }) }
             }
         }
     }

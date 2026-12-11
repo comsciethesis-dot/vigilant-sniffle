@@ -59,7 +59,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Confirm { CLEAR_CACHE, CLEAR_THUMBS, CLEAR_LOGS, STOP_MIRROR }
+private enum class Confirm { CLEAR_CACHE, CLEAR_THUMBS, CLEAR_LOGS, STOP_MIRROR, CLEAR_PROXIES }
 
 /** Settings (SET-01 to SET-04, SET-06 export defaults, PRJ-17, PRJ-19, INF-08) and the entry to device capabilities (DEV-01). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -138,6 +138,7 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
 
             SectionHeader("Preview")
             PreviewSpeedSwitch(s.showPreviewSpeed, viewModel::setShowPreviewSpeed)
+            PreviewPerformanceSettings(s, viewModel.proxyBytes.collectAsStateWithLifecycle().value, viewModel, onDeleteProxies = { confirm = Confirm.CLEAR_PROXIES })
 
             SectionHeader("Appearance")
             ThemeMode.entries.forEach { t ->
@@ -188,6 +189,8 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
         Confirm.CLEAR_THUMBS -> ConfirmDialog("Clear thumbnails?", "Removes all media thumbnails. They are recreated the next time each project's media is shown.", "Clear",
             { confirm = null; viewModel.clearThumbnails() }, { confirm = null })
         Confirm.CLEAR_LOGS -> ConfirmDialog("Clear the log?", "The local log file is deleted.", "Clear", { confirm = null; viewModel.clearLogs() }, { confirm = null })
+        Confirm.CLEAR_PROXIES -> ConfirmDialog("Delete proxy files?", "Proxies are smaller copies of large videos for a smooth preview. Your videos and projects are not affected; exports never use proxies.", "Delete",
+            { confirm = null; viewModel.clearProxies() }, { confirm = null })
         Confirm.STOP_MIRROR -> ConfirmDialog("Stop mirroring backups?", "New backups will no longer be copied to the folder. Files already there are kept.", "Stop",
             { confirm = null; viewModel.stopMirroring() }, { confirm = null })
         null -> Unit
@@ -244,7 +247,7 @@ fun PreviewSpeedSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(SHOW_PREVIEW_SPEED, style = MaterialTheme.typography.bodyLarge)
-            Text("Frames per second in a corner of the editor's preview. Never part of an export.", style = MaterialTheme.typography.bodySmall,
+            Text("Frames per second, the size frames are composed at, proxies in use and dropped frames, in a corner of the editor's preview. Never part of an export.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = on, onCheckedChange = null)

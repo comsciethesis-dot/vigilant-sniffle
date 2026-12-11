@@ -8,8 +8,11 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
 import com.vedit.core.model.VLog
+import com.vedit.core.model.perf.Heat
+import com.vedit.core.model.perf.PreviewResolution
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.engine.render.gl.EglCore
+import com.vedit.engine.render.plan.AdaptiveScale
 import com.vedit.engine.render.plan.CanvasPlacement
 import com.vedit.engine.render.plan.DecodeBudget
 import com.vedit.engine.render.plan.EffectMemory
@@ -23,7 +26,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** What to draw: the timeline and the media it uses. */
-data class RenderSnapshot(val timeline: Timeline, val project: RenderProject)
+data class RenderSnapshot(
+    val timeline: Timeline,
+    val project: RenderProject,
+    /** One frame of the project's rate, for adaptive resolution (PRV-07). */
+    val frameNanos: Long = 1_000_000_000L / 30,
+)
 
 /** What the preview is showing, for the editor's overlays. */
 data class PreviewStatus(
@@ -37,6 +45,12 @@ data class PreviewStatus(
     val toneMapped: Boolean = false,
     /** During playback one side of a transition holds a still so the preview keeps up (FX-08, [TransitionHold]). */
     val simplified: Boolean = false,
+    /** The share of the preview size frames are composed at (PRV-07, PRV-10). */
+    val renderScale: Float = 1f,
+    /** Frames dropped in the last second of playback (PRV-10). */
+    val droppedPerSecond: Int = 0,
+    /** Pictures in the frame decoded from proxy files (PRV-08, PRV-10). */
+    val proxied: Int = 0,
 )
 
 /**
@@ -67,6 +81,9 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
     private var canvasRect = PixelRect(0, 0, 0, 0)
     private var lastDrawn: Request? = null
     private val meter = KeepUpMeter()
+    private val adaptive = AdaptiveScale()
+    private var resolution = PreviewResolution.AUTO
+    private var heat = Heat.NORMAL
 
     private data class Request(val snapshot: RenderSnapshot, val timeUs: Long, val playing: Boolean)
 
@@ -154,20 +171,33 @@ class PreviewRenderer(context: Context, private val budget: () -> DecodeBudget) 
             val scale = canvasRect.width.toFloat() / canvas.width
             // Only while playing: paused frames always show both sides of a transition in full.
             c.holdTransitions = req.playing
+            c.renderScale = adaptive.scale(resolution, heat, req.playing)
+            val started = System.nanoTime()
             val report = c.renderFrame(req.snapshot.timeline, req.timeUs, target, scale)
             e.swap(w)
             lastDrawn = req
             val now = System.nanoTime()
+            val dropping = req.playing && synchronized(lock) { meter.onDrawn(now); meter.behind(now) }
             if (req.playing) {
-                synchronized(lock) { meter.onDrawn(now) }
+                adaptive.onFrame(now, dropping, now - started - report.decodeNanos, req.snapshot.frameNanos)
                 c.prepare(req.snapshot.timeline, req.timeUs, req.timeUs + PREPARE_AHEAD_US)
             }
-            val behind = req.playing && (synchronized(lock) { meter.behind(now) } || report.overBudget)
-            _status.value = PreviewStatus(req.timeUs, report.problems, null, behind, report.toneMapped, req.playing && report.simplified)
+            val behind = dropping || (req.playing && report.overBudget)
+            val dropped = if (req.playing) synchronized(lock) { meter.droppedPerSecond(now) } else 0
+            _status.value = PreviewStatus(
+                req.timeUs, report.problems, null, behind, report.toneMapped, req.playing && report.simplified,
+                report.renderScale, dropped, report.proxied,
+            )
         } catch (t: Throwable) {
             fail("The preview could not draw this frame: ${t.message ?: t.javaClass.simpleName}", t)
         }
     }
+
+    /** Preview resolution setting (SET-05, PRV-07); the current frame is redrawn with it. */
+    fun setResolution(r: PreviewResolution) = handler.post { if (resolution != r) { resolution = r; lastDrawn = null; drawLatest() } }
+
+    /** How hot the phone is (DEV-06): caps the preview resolution during playback. */
+    fun setHeat(h: Heat) = handler.post { heat = h }
 
     /** Frames drawn in the last second of playback; 0 while paused. Never drawn into the picture or an export. */
     fun framesPerSecond(): Int = synchronized(lock) { meter.framesPerSecond(System.nanoTime()) }

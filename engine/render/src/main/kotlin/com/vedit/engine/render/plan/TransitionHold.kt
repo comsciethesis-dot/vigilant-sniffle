@@ -1,6 +1,7 @@
 package com.vedit.engine.render.plan
 
 import com.vedit.core.model.MediaItem
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.transition.Transitions
@@ -41,16 +42,16 @@ object TransitionHold {
      * need more decoding than [budget] with both clips playing, at the frame it will hold (its first), so playback
      * never decodes forward in a burst; otherwise unchanged.
      */
-    fun prepareAt(t: Timeline, upcoming: VisualLayer, media: Map<String, MediaItem>, budget: DecodeBudget): VisualLayer {
+    fun prepareAt(t: Timeline, upcoming: VisualLayer, media: Map<String, MediaItem>, budget: DecodeBudget, proxies: Map<String, ProxyRef> = emptyMap()): VisualLayer {
         if (upcoming.kind != ClipKind.VIDEO) return upcoming
         val track = t.tracks.firstOrNull { it.id == upcoming.trackId } ?: return upcoming
         val p = Transitions.placed(track).firstOrNull { it.to.id == upcoming.clipId } ?: return upcoming
         val outgoing = media[p.from.mediaId] ?: return upcoming
-        if (p.from.kind != ClipKind.VIDEO || !DecodeLoads.of(listOf(upcoming, upcoming.copy(clipId = p.from.id, media = outgoing))).exceeds(budget)) return upcoming
+        if (p.from.kind != ClipKind.VIDEO || !DecodeLoads.of(listOf(upcoming, upcoming.copy(clipId = p.from.id, media = outgoing)), proxies).exceeds(budget)) return upcoming
         return upcoming.copy(sourceUs = p.to.sourceTimeAt(p.cutUs))
     }
 
     /** The decoding [layers] need when the clips in [held] don't advance (their decoders stay open). */
-    fun load(layers: List<VisualLayer>, held: Set<String>): DecodeLoad =
-        DecodeLoad(DecodeLoads.of(layers.filter { it.clipId !in held }).pixelsPerSecond, DecodeLoads.of(layers).decoders)
+    fun load(layers: List<VisualLayer>, held: Set<String>, proxies: Map<String, ProxyRef> = emptyMap()): DecodeLoad =
+        DecodeLoad(DecodeLoads.of(layers.filter { it.clipId !in held }, proxies).pixelsPerSecond, DecodeLoads.of(layers).decoders)
 }

@@ -1,5 +1,6 @@
 package com.vedit.engine.render.plan
 
+import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.core.model.timeline.ClipKind
 
 /**
@@ -31,14 +32,15 @@ object DecodeLoads {
     /**
      * The load of playing [layers] together: each video is decoded at its own frame rate and size
      * (every frame must be decoded in order, even when the project rate is lower). Photos cost nothing
-     * once uploaded.
+     * once uploaded. A video played from its proxy ([proxies], PRV-08) costs the proxy's size.
      */
-    fun of(layers: List<VisualLayer>): DecodeLoad {
+    fun of(layers: List<VisualLayer>, proxies: Map<String, ProxyRef> = emptyMap()): DecodeLoad {
         val videos = layers.filter { it.kind == ClipKind.VIDEO }
         val pixels = videos.sumOf { layer ->
             val m = layer.media.metadata
-            val w = (m.width ?: 0).toLong()
-            val h = (m.height ?: 0).toLong()
+            val proxy = proxies[layer.media.id]
+            val w = (proxy?.width ?: m.width ?: 0).toLong()
+            val h = (proxy?.height ?: m.height ?: 0).toLong()
             val fps = m.frameRate?.takeIf { it > 0 } ?: ASSUMED_FPS
             (w * h * fps).toLong()
         }

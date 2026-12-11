@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.core.model.Resolution
+import com.vedit.engine.render.PreviewStatus
 import com.vedit.engine.render.plan.CanvasPlacement
 
 /** Shown while a transition plays with one side held still to keep up (FX-08); the export plays both sides. */
@@ -88,15 +89,21 @@ fun PreviewPane(vm: EditorViewModel, canvas: Resolution, modifier: Modifier = Mo
         }
         if (playing && status.cantKeepUp) Badge("Preview can't keep up", Color(0xFFFFD54F), Modifier.align(Alignment.BottomEnd).padding(6.dp))
         else if (playing && status.simplified) Badge(TRANSITION_SIMPLIFIED, Color(0xFFB0BEC5), Modifier.align(Alignment.BottomEnd).padding(6.dp))
-        if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5), Modifier.align(Alignment.BottomStart).padding(6.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (status.toneMapped) Badge("HDR shown as SDR", Color(0xFFB0BEC5))
+            PerformanceBadges(vm)
+        }
         // Settings › Show preview speed: a Compose label over the preview, never drawn into the picture or an export.
-        if (vm.showPreviewSpeed.collectAsStateWithLifecycle().value) PreviewSpeed(vm, playing, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        if (vm.showPreviewSpeed.collectAsStateWithLifecycle().value) PreviewSpeed(vm, playing, status, Modifier.align(Alignment.TopEnd).padding(6.dp))
     }
 }
 
-/** The preview's measured frames per second, read twice a second; "Paused" when nothing plays. */
+/**
+ * Rendering status (PRV-10): the preview's measured frames per second (read twice a second), the size frames are
+ * composed at when below full (PRV-07), pictures from proxies (PRV-08) and frames dropped in the last second.
+ */
 @Composable
-private fun PreviewSpeed(vm: EditorViewModel, playing: Boolean, modifier: Modifier) {
+private fun PreviewSpeed(vm: EditorViewModel, playing: Boolean, status: PreviewStatus, modifier: Modifier) {
     val fps by produceState(0, playing) {
         while (true) {
             value = vm.playback.framesPerSecond()
@@ -104,7 +111,8 @@ private fun PreviewSpeed(vm: EditorViewModel, playing: Boolean, modifier: Modifi
             withContext(Dispatchers.Default) { delay(PREVIEW_SPEED_MS) }
         }
     }
-    Badge(if (playing) "$fps fps" else "Paused", Color.White, modifier.semantics { contentDescription = PREVIEW_SPEED_TAG })
+    Badge(RenderingStatus.label(playing, fps, status.renderScale, status.proxied, status.droppedPerSecond), Color.White,
+        modifier.semantics { contentDescription = PREVIEW_SPEED_TAG })
 }
 
 /** The offline-file notice (MED-09): one line saying a file is offline, its name, and a Relink button. */
@@ -128,7 +136,7 @@ private fun OfflineBanner(o: OfflineNotice, onRelink: () -> Unit) {
 }
 
 @Composable
-private fun Badge(text: String, color: Color, modifier: Modifier = Modifier) {
+internal fun Badge(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text, modifier.background(Color.Black.copy(alpha = 0.65f), MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall, color = color, maxLines = 3,

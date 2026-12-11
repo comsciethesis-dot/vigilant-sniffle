@@ -4,6 +4,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import com.vedit.core.model.perf.CodecPreference
 
 /**
  * Which video decoder opens a file. On a real phone this is the platform's own choice
@@ -19,6 +20,7 @@ object DecoderChoice {
     /** The decoder name for [format], or null if the device has none. */
     fun videoDecoderFor(format: MediaFormat): String? {
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        if (!CodecPreference.hardware) return softwareDecoderFor(list, format)
         if (isEmulator) softwareDecoderFor(list, format)?.let { return it }
         return list.findDecoderForFormat(format)
     }

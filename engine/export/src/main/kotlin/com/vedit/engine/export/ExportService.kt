@@ -121,6 +121,7 @@ class ExportService : Service() {
             p == null -> "Starting…"
             p.thermalPaused -> "Paused: the phone is too hot. It continues once it cools down."
             p.measuring -> "Measuring loudness… $percent%"
+            p.slowed -> "$percent% · running slower: the phone is warm"
             else -> "$percent%" + (p.remainingMs?.let { " · about ${formatRemaining(it)} left" } ?: "")
         }
         val cancel = PendingIntent.getService(this, 1, Intent(this, ExportService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE)

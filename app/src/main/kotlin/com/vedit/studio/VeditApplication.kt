@@ -9,6 +9,7 @@ import com.vedit.core.data.di.ApplicationScope
 import com.vedit.core.data.log.FileLogSink
 import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.model.VLog
+import com.vedit.core.model.perf.CodecPreference
 import com.vedit.core.project.BackupManager
 import com.vedit.core.ui.ThumbnailMemoryCache
 import dagger.hilt.android.HiltAndroidApp
@@ -53,6 +54,10 @@ class VeditApplication : Application() {
             } finally {
                 _startupDone.value = true
             }
+        }
+        appScope.launch {
+            // Settings › Preview › Hardware acceleration (SET-05): read by every video decoder and encoder choice.
+            settings.settings.map { it.hardwareAcceleration }.distinctUntilChanged().collect { CodecPreference.hardware = it }
         }
         appScope.launch {
             // When the owner changes the backup count, trim existing backups to it.
