@@ -115,8 +115,9 @@ class ExportPartBTest {
         return ex to (0 until ex.trackCount).map { ex.getTrackFormat(it) }
     }
 
+    /** White at a quarter of the width and height: the photo fixture's white disc is in the centre, its corners are coloured. */
     private fun isWhite(b: Bitmap): Boolean {
-        val p = b.getPixel(b.width / 2, b.height / 2)
+        val p = b.getPixel(b.width / 4, b.height / 4)
         return Color.red(p) > 235 && Color.green(p) > 235 && Color.blue(p) > 235
     }
 
