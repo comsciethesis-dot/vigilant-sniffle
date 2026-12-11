@@ -1,6 +1,6 @@
 # CLAUDE.md — VEDIT Studio
 
-Read this file at the start of every session. It holds the rules and the decisions already made. `FEATURES.md` holds every feature, its milestone and its status.
+Read this file at the start of every session, then `HANDOFF.md` for the current state. This file holds the rules and the decisions already made. `FEATURES.md` holds every feature, its milestone and its status.
 
 ## The product
 
@@ -26,6 +26,7 @@ VEDIT Studio is an offline, multi-track video editor for Android, built for one 
 
 ## Files you keep up to date
 
+- `HANDOFF.md` — short entry point for whoever continues the work: current branch and version, latest work, CI status, open problems, next steps. **Update it in every commit, before every push.** Link to the files below rather than copying them.
 - `FEATURES.md` — status of every feature. Update it in the same commit as the code.
 - `DEVELOPMENT_STATUS.md` — where work stopped, what builds, what's broken, the exact next step. Update it at the end of every session and whenever context is running low.
 - `DECISIONS.md` — dated, one-paragraph entries for any decision not covered below.
@@ -135,7 +136,7 @@ Keep source files under roughly 400 lines; split by responsibility.
 
 ## How to work
 
-For each feature: implement → `./gradlew assembleDebug` → run its tests → fix → update FEATURES.md → commit with the feature IDs in the message.
+For each feature: implement → `./gradlew assembleDebug` → run its tests → fix → update FEATURES.md and HANDOFF.md → commit with the feature IDs in the message.
 
 One milestone per session. Stop at the milestone boundary.
 
