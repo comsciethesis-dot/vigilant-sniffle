@@ -9,6 +9,7 @@ import com.vedit.core.data.ProjectSort
 import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.ExportDefaults
 import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
@@ -50,6 +51,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
     suspend fun setExportQuality(q: ExportQuality) {
         store.edit { it[EXPORT_QUALITY] = q.name }
+    }
+    suspend fun setExportCodec(c: VideoCodec) {
+        store.edit { it[EXPORT_CODEC] = c.name }
     }
     suspend fun setExportLocation(l: ExportLocation) {
         store.edit { it[EXPORT_LOCATION] = l.name }
@@ -122,6 +126,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 frameRate = exportFps,
                 quality = p[EXPORT_QUALITY]?.let { n -> ExportQuality.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.quality,
                 location = p[EXPORT_LOCATION]?.let { n -> ExportLocation.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.location,
+                codec = p[EXPORT_CODEC]?.let { n -> VideoCodec.entries.firstOrNull { it.name == n } } ?: d.exportDefaults.codec,
             ),
             // Ids of presets this version doesn't have are kept in the file but not listed.
             animationBookmarks = p[BOOKMARKS]?.split('\n')?.filter { TextAnimPresets.byId(it) != null }.orEmpty(),
@@ -144,6 +149,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val EXPORT_FPS_DEN = intPreferencesKey("export_fps_den")
         val EXPORT_QUALITY = stringPreferencesKey("export_quality")
         val EXPORT_LOCATION = stringPreferencesKey("export_location")
+        val EXPORT_CODEC = stringPreferencesKey("export_codec")
         val AUTOSAVE = intPreferencesKey("autosave_interval_sec")
         val BACKUPS = intPreferencesKey("backup_count")
         val THEME = stringPreferencesKey("theme")

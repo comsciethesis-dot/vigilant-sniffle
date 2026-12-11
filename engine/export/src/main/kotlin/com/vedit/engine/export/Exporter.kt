@@ -86,7 +86,7 @@ class Exporter(
         output.parentFile?.mkdirs()
         var ok = false
         try {
-            encode()
+            if (job.plan.format.audioOnly) SoundExport(resolver, job, output, isCancelled, onProgress).run(loudnessPass()) else encode()
             ok = true
         } catch (e: ExportFailure) {
             throw e
@@ -106,6 +106,7 @@ class Exporter(
         val timelineFm = FrameMath(plan.timelineRate)
         val callbackThread = HandlerThread("VeditExportFrames").apply { start() }
         val sink = MuxerSink(output)
+        val startSample = AudioTime.sampleAt(plan.startUs)
         var video: VideoEncoder? = null
         var audio: AudioEncoder? = null
         var egl: EglCore? = null
@@ -114,7 +115,7 @@ class Exporter(
         val mixer = TimelineMixer(resolver, ::SincResampler)
         try {
             val sound = loudnessPass()
-            video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink)
+            video = VideoEncoder(job.encoderName, plan.resolution, plan.frameRate, plan.videoBitrate, sink, videoCodec = plan.codec)
             audio = AudioEncoder(sink)
             val e = EglCore().also { egl = it }
             val w = e.createWindowSurface(video.inputSurface).also { window = it }
@@ -143,7 +144,7 @@ class Exporter(
 
                 // Output frame n at its own time shows the nearest timeline frame (EXP-07; same rate: the same frame).
                 val timeUs = fm.timeOf(n)
-                val report = c.renderFrame(job.timeline, FrameRateConversion.timelineTimeFor(n, fm, timelineFm, plan.lastTimelineFrame), target, 1f)
+                val report = c.renderFrame(job.timeline, FrameRateConversion.timelineTimeFor(n, fm, timelineFm, plan.lastTimelineFrame, plan.startFrame), target, 1f)
                 report.problems.firstOrNull()?.let { p ->
                     throw ExportFailure("At ${TimeFormat.clock(timeUs, plan.durationUs, fm, frames = true)}, \"${p.mediaName}\" can't be drawn: ${p.reason.trim()}")
                 }
@@ -156,7 +157,7 @@ class Exporter(
                 while (nextSample < until) {
                     val frames = minOf(AudioEncoder.MAX_FRAMES.toLong(), until - nextSample).toInt()
                     java.util.Arrays.fill(mix, 0, frames * 2, 0f)
-                    val failures = mixer.mix(sound, nextSample, frames, mix)
+                    val failures = mixer.mix(sound, startSample + nextSample, frames, mix)
                     failures.firstOrNull()?.let { f -> throw ExportFailure("The sound of \"${f.displayName}\" can't be exported: ${f.reason.trim()}") }
                     audio.encode(mix, frames, nextSample)
                     nextSample += frames
@@ -192,16 +193,17 @@ class Exporter(
     }
 
     /**
-     * Export loudness (AUD-10): with a target, the whole mix is measured first (BS.1770, through the same mixer with
+     * Export loudness (AUD-10): with a target, the exported range of the mix is measured first (BS.1770, through the same mixer with
      * every effect, before the master gain and the limiter), and one gain (target − measured, at most ±30 dB) goes
      * on the master, followed by the limiter. Returns the sound to encode. A silent mix gets no gain.
      */
     private fun loudnessPass(): AudioSnapshot {
         val target = job.loudness.lufs ?: return job.audio
+        val from = AudioTime.sampleAt(job.plan.startUs)
         val total = AudioTime.sampleAt(job.plan.durationUs)
         val lufs = try {
             LoudnessScan.measure(
-                TimelineMixer.opener(resolver, ::SincResampler), job.audio.timeline, job.audio.media, job.audio.unavailable, 0, total,
+                TimelineMixer.opener(resolver, ::SincResampler), job.audio.timeline, job.audio.media, job.audio.unavailable, from, from + total,
                 progress = { onProgress(ExportProgress(it, null, false, measuring = true)) },
                 cancelled = isCancelled,
             )

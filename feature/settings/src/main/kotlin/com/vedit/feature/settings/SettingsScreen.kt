@@ -48,6 +48,7 @@ import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.Formatting
 import com.vedit.core.model.ExportDefaults
 import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.ui.ConfirmDialog
@@ -107,10 +108,13 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
             Group("Quality") {
                 ExportQuality.entries.forEach { q -> FilterChip(s.exportDefaults.quality == q, { viewModel.setExportQuality(q) }, { Text(q.label) }) }
             }
+            Group("Codec") {
+                VideoCodec.entries.forEach { c -> FilterChip(s.exportDefaults.codec == c, { viewModel.setExportCodec(c) }, { Text(c.label) }) }
+            }
             Group("Save location") {
                 ExportLocation.entries.forEach { l -> FilterChip(s.exportDefaults.location == l, { viewModel.setExportLocation(l) }, { Text(l.label) }) }
             }
-            Note("Auto quality matches your clips' bitrate. Gallery saves to Movies/VEDIT Studio. Each export can still change these.")
+            Note("Auto quality matches your clips' bitrate. HEVC makes smaller files; where this phone can't encode it at a size, the export sheet says why. Gallery saves videos to Movies/VEDIT Studio and sound to Music/VEDIT Studio. Each export can still change these.")
 
             SectionHeader("Saving and backups")
             Group("Autosave interval") {

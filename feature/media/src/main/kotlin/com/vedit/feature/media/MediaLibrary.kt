@@ -12,6 +12,7 @@ import com.vedit.core.model.Formatting
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.MediaType
 import com.vedit.core.model.VLog
+import com.vedit.core.model.media.MediaCopies
 import com.vedit.core.model.timeline.RelinkChange
 import com.vedit.core.model.timeline.RelinkEdits
 import com.vedit.engine.media.MediaProber
@@ -125,6 +126,63 @@ class MediaLibrary(
         onProgress(uris.size, uris.size, "")
         failures.forEach { VLog.w(TAG, "Import refused: ${it.name}: ${it.reason}") }
         ImportReport(added, duplicates, failures, inOrder)
+    }
+
+    /**
+     * Copies every readable picked file of [session] into the project's own `media/` folder (MED-16), one at a time:
+     * free space is checked first; each copy is written to a `.part` file, synced, checked against the item's size and
+     * renamed into place, and only then does the item point at it. The picked files are only read. Cancelling or a
+     * failure deletes the unfinished copy; the items copied before it stay copied. Returns how many were copied.
+     */
+    suspend fun copyIntoProject(
+        session: ProjectSession,
+        missing: Set<String>,
+        onProgress: (index: Int, total: Int, fraction: Double, name: String) -> Unit,
+        cancelled: () -> Boolean,
+    ): Result<Int> = withContext(io) {
+        val items = MediaCopies.toCopy(session.manifest.value.media, missing)
+        if (items.isEmpty()) return@withContext Result.success(0)
+        val dir = repository.mediaDir(session.id).apply { mkdirs() }
+        MediaCopies.storageProblem(items, dir.usableSpace)?.let { return@withContext Result.failure(IllegalStateException(it)) }
+        var copied = 0
+        for ((i, item) in items.withIndex()) {
+            if (cancelled()) break
+            val target = java.io.File(dir, MediaCopies.fileName(item))
+            val part = java.io.File(dir, target.name + ".part")
+            try {
+                val input = resolver.openInputStream(Uri.parse(item.uri)) ?: throw java.io.IOException("the file could not be opened")
+                var done = 0L
+                input.use { inp ->
+                    java.io.FileOutputStream(part).use { out ->
+                        val buf = ByteArray(1 shl 20)
+                        while (true) {
+                            if (cancelled()) throw kotlin.coroutines.cancellation.CancellationException("Copy cancelled")
+                            val n = inp.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            done += n
+                            onProgress(i, items.size, if (item.fingerprint.sizeBytes > 0) done.toDouble() / item.fingerprint.sizeBytes else 0.0, item.displayName)
+                        }
+                        out.flush()
+                        out.fd.sync()
+                    }
+                }
+                if (done != item.fingerprint.sizeBytes) throw java.io.IOException("it is ${Formatting.bytes(done)} now, but ${Formatting.bytes(item.fingerprint.sizeBytes)} when it was imported")
+                if (!part.renameTo(target)) throw java.io.IOException("the copy could not be put in place")
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                part.delete()
+                break
+            } catch (e: Exception) {
+                part.delete()
+                VLog.w(TAG, "Copy of ${item.id} failed: ${e.message}")
+                return@withContext Result.failure(IllegalStateException("\"${item.displayName}\" could not be copied: ${e.message ?: e.javaClass.simpleName}. $copied of ${items.size} were copied.", e))
+            }
+            val uri = Uri.fromFile(target).toString()
+            session.update { m -> m.copy(media = m.media.map { if (it.id == item.id) it.copy(uri = uri) else it }) }
+            copied++
+            VLog.i(TAG, "Copied media ${item.id} into ${session.id} (${target.length()} bytes)")
+        }
+        Result.success(copied)
     }
 
     private val pending = java.util.concurrent.ConcurrentHashMap<String, ImportReport>()

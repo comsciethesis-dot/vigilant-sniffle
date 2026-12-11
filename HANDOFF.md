@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 21:10 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part A, preview performance, 0.6.0-m6a: fix for the first CI run pushed, CI pending)._
+_Last updated: 2026-12-11 21:00 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part B, export options, 0.6.1-m6b: CI memory fix pushed, CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -11,37 +11,38 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 1. [CLAUDE.md](CLAUDE.md): rules, locked decisions, how to work, the report format.
 2. [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md): detailed status, build and test results, known gaps.
 3. [FEATURES.md](FEATURES.md): every feature with its milestone and status.
-4. [DECISIONS.md](DECISIONS.md), [DEPENDENCIES.md](DEPENDENCIES.md), [docs/](docs/) (BUILD, INSTALL, EDITOR, EFFECTS, TRANSITIONS, TEXT_ANIMATIONS, COLOR).
+4. [DECISIONS.md](DECISIONS.md), [DEPENDENCIES.md](DEPENDENCIES.md), [docs/](docs/) (BUILD, INSTALL, EDITOR, EFFECTS, TRANSITIONS, TEXT_ANIMATIONS, COLOR, PERFORMANCE, EXPORT, BENCHMARK).
 
 ## Branches and version
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.5.2-m5c` (versionCode 18) | Milestone 5 complete: Parts A and B (VERIFIED 2026-12-11), transition follow-ups (PR #16) and Part C colour (PR #17); the last two not yet checked on the phone. |
-| `claude/project-thread-ln1zm6` | `0.6.0-m6a` (versionCode 19) | Milestone 6 Part A: proxies (PRV-08), adaptive preview resolution (PRV-07), rendering status (PRV-10), heat (DEV-06), preview settings (SET-05), 500-clip test (TL-26), low-memory test (QA-04). Branched from `main` after PR #17. CI pending. |
+| `main` | `0.6.0-m6a` (versionCode 19) | Milestone 5 complete, plus Milestone 6 Part A, preview performance (PR #18, merged 2026-12-11 on fully green CI). Part A, colour and the transition follow-ups not yet checked on the phone. |
+| `claude/project-thread-ln1zm6` | `0.6.1-m6b` (versionCode 20) | Milestone 6 Part B: export options (EXP-08, EXP-10..EXP-14), copy media into project (MED-16), codec default (SET-06), drift test (AUD-14), multi-track parity (QA-02); QA-03/QA-05 owner-run. Restarted from `main` after PR #18. CI pending. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 6 Part A (preview performance), IMPLEMENTED, CI pending.** Plan and rules: DECISIONS.md 2026-12-11 entries from "Milestone 6 in two parts"; user doc: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
-  - Proxies: `core/model/proxy/Proxies.kt` (sizes, bitrate, file name by fingerprint, Automatic rule), `engine/export/proxy/` (`ProxyMaker`, `ProxyJobs`, `ProxyService`), `engine/media/proxy/ProxyStore.kt`; the preview decodes them through `RenderProject.proxies` → `LayerSources` (damaged proxy → original); export clears them (`ExportController`).
-  - Adaptive resolution: `Compositor.renderScale`, `plan/AdaptiveScale.kt`, `PreviewRenderer.setResolution`. Frame-layer choice moved to `FrameLayers.kt` (Compositor stays under 400 lines).
-  - Heat: `core/model/perf/Performance.kt` (`ThermalPolicy`, `Heat`, `PreviewResolution`, `CodecPreference`), `engine/render/device/ThermalMonitor.kt`, export rests when warm (`Exporter`), proxies too.
-  - Editor: `PerformanceActions` (settings → preview, automatic proxies, heat), `PerformanceBadges` (status label, heat, proxy progress), project menu › Make proxies. Settings: `PreviewSettings.kt`.
-  - Tests: `ProxiesTest`, `ThermalPolicyTest`, `LargeTimelineTest`, `AdaptiveScaleTest`, `LargeTimelinePlanTest`, `RenderingStatusTest` (unit); `PerformanceRenderTest` (emulator, 6 tests). Local JVM runs (no Android SDK here): `:core:model` and the render/export plan tests all passed except the three doc-file tests, which only fail because the local harness runs outside the repo root.
-- **Milestone 5 Part C (colour)** merged in PR #17 (0.5.2-m5c). Details: docs/COLOR.md.
+- **Milestone 6 Part B (export options), IMPLEMENTED, CI pending.** User doc: [docs/EXPORT.md](docs/EXPORT.md); owner-run tests: [docs/BENCHMARK.md](docs/BENCHMARK.md); design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
+  - Options model: `core/model/ExportOptions.kt` (`VideoCodec`, `ExportFormat`, `ExportRangeKind`); planning: `ExportPlanner.plan(..., selection)`, `plan/ExportRanges.kt`, HEVC share in `ExportBitrates`; encoders per codec: `EncoderSupport`, `EncoderChoice.limits`.
+  - Encoding: `Exporter` (range offset for picture, sound and loudness), `SoundExport.kt` (M4A via `MuxerSink` audio-only, WAV via `WavWriter`), `GallerySave` (Music/ for sound).
+  - Queue and history: `ExportJobs` (queue, `next`, `remove`), `ExportService` (runs the queue in one service, records every ending), `ExportHistoryStore` + `core/model/export/ExportHistory.kt`.
+  - UI: `ExportSetupForm` (Make, Part, Codec, encoder limits, Add to queue), `ExportQueueHistory.kt`, `ExportSheet`; Settings › Export defaults › Codec.
+  - MED-16: `core/model/media/MediaCopies.kt`, `MediaLibrary.copyIntoProject`, `ProjectStore.mediaDir` + `Recordings.relocateCopies`, editor `MediaCopyActions` (menu item, progress badge).
+  - Tests: listed in DEVELOPMENT_STATUS.md "Milestone 6 Part B".
+- **Milestone 6 Part A (preview performance)** merged in PR #18 (0.6.0-m6a). Details: [docs/PERFORMANCE.md](docs/PERFORMANCE.md), DEVELOPMENT_STATUS.md.
 
 ## CI status
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `PerformanceRenderTest` and `ProxyMaker`.
-- `main` (0.5.2-m5c): green, run 48849308964 on the PR #17 branch (build 701 unit tests, 698 passed, 3 skipped; emulator 38 tests, 37 passed, 1 skipped).
-- This branch: run 48863380133 compiled everything but `:feature:editor:testDebugUnitTest` failed 95 of 121 tests, all with `RuntimeException: Thermal status listener failed to set` (Robolectric refuses `PowerManager.addThermalStatusListener`). Fixed: `ThermalMonitor.start` now treats a refused listener as "poll only" (the 10 s poll reads the status too). Re-run pending.
+- `main` (0.6.0-m6a): green, run 48865365671 on the PR #18 branch (unit 720 tests, 717 passed, 3 skipped; emulator 44 tests, 43 passed, 1 skipped).
+- This branch (Part B): run 48873100932 failed to compile (`VideoEncoder` parameter shadowing; fixed). Run 48874037280: build green, unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 48 passed, 2 skipped, 2 failed. Both failures were the test's own picture check: it read the centre pixel, and the photo fixture has a white disc in the centre, so the photo already counted as "white". The measured values were right: range tone at 499 999 µs (500 000 expected), WAV onset at sample 72 000 exactly, 10-minute export 18 000 frames, video and audio both 600 000 000 µs, tone at 598 499 999 µs (598 500 000 expected), multi-track PSNR 49.0–50.8 dB. The check now reads a corner quadrant. HEVC was skipped: the emulator's only HEVC encoder stops at 512×512. Run 48883405714 (same unit-test code as the green run before it): the runner's memory watchdog stopped an editor test JVM at 471 MB free, with the Kotlin compile daemon still holding about 1.8 GB. The build step now compiles first, stops the Kotlin daemon, then runs the unit tests. Re-run pending. The emulator log filter now includes `ExportPartBTest`, `MultiTrackParityTest` and `SoundExport`.
 
 ## Open problems
 
-- Part A compiles on CI (run 48863380133); unit tests and the emulator job still have to pass. This environment has no Android SDK.
-- Colour, the transition follow-ups and everything in Part A haven't been checked on the phone (list in DEVELOPMENT_STATUS.md).
+- Part B is not built yet: this environment has no Android SDK; CI is the first build. The export queue has no automated end-to-end test.
+- Colour, the transition follow-ups, Part A and Part B haven't been checked on the phone (lists in DEVELOPMENT_STATUS.md); QA-03 and QA-05 need the owner (docs/BENCHMARK.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
 - LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
 - Known gaps from earlier milestones: "Known gaps" in DEVELOPMENT_STATUS.md.
@@ -57,6 +58,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get Part A fully green on CI (push build, then the emulator job by workflow_dispatch), fix what fails, merge into `main` (owner's standing authorization).
-2. Milestone 6 Part B: EXP-08 HEVC, EXP-10 hardware limits, EXP-11 history, EXP-12 range/clips, EXP-13 audio-only, EXP-14 queue, MED-16 copy into project, AUD-14 drift test, QA-02 multi-track parity, QA-03 large file, QA-05 benchmark report.
-3. Then tell the coordinator so Milestone 7 can start.
+1. Get Part B fully green on CI (push build, then the emulator job by workflow_dispatch), fix what fails, merge into `main` (owner's standing authorization).
+2. Then tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.

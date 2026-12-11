@@ -13,6 +13,7 @@ import com.vedit.core.model.MediaMetadata
 import com.vedit.core.model.MediaType
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.Resolution
+import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
@@ -63,7 +64,7 @@ class ExportOptionsTest {
 
     @Test fun optionsAboveTheEncoderLimitsAreDisabledWithTheReason() {
         // As the GT 50 Pro reports: MediaTek hardware up to 3840×3840, software up to 1808×1808.
-        val phone = { size: Resolution, _: FrameRate ->
+        val phone = { size: Resolution, _: FrameRate, _: VideoCodec ->
             listOf(encoder("c2.mtk.avc.encoder", true, 3840, size), encoder("c2.android.avc.encoder", false, 1808, size))
         }
         val portrait = ProjectSettings.of(AspectRatio.PORTRAIT_9_16, 1080, FrameRate.FPS_30)
@@ -78,7 +79,7 @@ class ExportOptionsTest {
         assertTrue(k4.disabledReason!!, k4.disabledReason!!.contains("c2.mtk.avc.encoder (hardware) supports up to 3840×3840, not 5040×2160"))
         assertNull(wide.resolutions.single { it.value == ExportResolution.P1440 }.disabledReason)
         // A device whose only encoder stops at 1080p, and can't do 1080p above 30 fps.
-        val small = { size: Resolution, rate: FrameRate ->
+        val small = { size: Resolution, rate: FrameRate, _: VideoCodec ->
             listOf(encoder("hw", true, 1920, size, maxFps = if (size.width * size.height > 1280 * 720) 30.0 else 60.0, rate = rate))
         }
         val landscape = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 1080, FrameRate.FPS_30)

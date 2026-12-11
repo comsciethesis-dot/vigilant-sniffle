@@ -26,4 +26,23 @@ object Recordings {
         }
         return if (changed) m.copy(media = media) else m
     }
+
+    /** True for a media URI that points into some project's copied-media folder (MED-16). */
+    fun isCopiedMedia(uri: String): Boolean = uri.startsWith("file://") && "/${ProjectStore.MEDIA}/" in uri && "/projects/" in uri
+
+    /**
+     * [m] with every copied media file's URI (MED-16) pointing into [dir] where [dir] holds that file (a duplicate);
+     * a copy that isn't there (a `.vedit` import, which never carries media) keeps its URI.
+     */
+    fun relocateCopies(m: ProjectManifest, dir: File, exists: (File) -> Boolean = File::isFile): ProjectManifest {
+        var changed = false
+        val media = m.media.map { item ->
+            if (!isCopiedMedia(item.uri)) return@map item
+            val target = File(dir, fileName(item.uri))
+            if (!exists(target)) return@map item
+            val uri = "file://" + target.absolutePath
+            if (uri == item.uri) item else { changed = true; item.copy(uri = uri) }
+        }
+        return if (changed) m.copy(media = media) else m
+    }
 }

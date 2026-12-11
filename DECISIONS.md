@@ -477,3 +477,15 @@ SET-05's "Hardware acceleration" (on by default) is read by every video decoder 
 
 ### 2026-12-11 — Version code 19
 0.6.0-m6a, same key.
+
+### 2026-12-11 — HEVC bitrates (EXP-08)
+HEVC exports use 0.6 of every H.264 bitrate (the quality tables and Auto), the usual rule of thumb that HEVC needs 50–60% of H.264's bitrate for the same picture; 0.6 is the cautious end. Auto first converts HEVC, VP9 or AV1 sources to their H.264 equivalent (÷ 0.6), so an HEVC source exported as HEVC keeps about its own bitrate. HEVC is offered only where `MediaCodecList` reports an encoder for the size and rate; otherwise the chip is disabled with the encoder's reason.
+
+### 2026-12-11 — Ranges, sound alone, queue and history (EXP-11..EXP-14)
+A range export (in to out, or the span of the selected clips) shifts the whole export: output frame 0 shows the range's first timeline frame and the mixer starts at that sample, so picture and sound stay on the same clock as a whole-timeline export. Sound-only exports use the same mixer, effects and loudness pass; M4A is MediaMuxer with only an AAC track, WAV is the recorder's `WavWriter` (16-bit, the AAC path's one-LSB triangular dither). Queued exports run one after another in the one export service, so the screen-off behaviour and the cancel rules are unchanged. The history is a small JSON file (`export-history.json`, 100 entries, atomic write), not Room: it is a log of files outside the project, and losing it loses nothing of a project.
+
+### 2026-12-11 — Copy media into project (MED-16)
+Copies go to `projects/<id>/media/`, are named by media id, and replace the item's URI only after a synced, size-checked rename, so a crash leaves either the original link or a complete copy. The manifest schema is unchanged: a copy is recognised by its `file://…/projects/<id>/media/` URI. Duplicates copy the folder; `.vedit` files still never carry media (CLAUDE.md). Copying runs in the editor with progress and Stop rather than in a foreground service: it reads local files at storage speed, and a stopped copy only leaves files uncopied. If long copies prove a problem on the phone, it moves into a service.
+
+### 2026-12-11 — Version code 20
+0.6.1-m6b, same key.

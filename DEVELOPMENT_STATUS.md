@@ -1,12 +1,32 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 6 Part A (preview performance), 0.6.0-m6a, on `claude/project-thread-ln1zm6`, branched from `main` after PR #17 (Milestone 5 complete). TXT-13 still postponed._
+_Last updated: 2026-12-11, Milestone 6 Part B (export options), 0.6.1-m6b, on `claude/project-thread-ln1zm6`, restarted from `main` after PR #18 (Part A) merged. TXT-13 still postponed._
 
 ## Where milestone work stopped
 
-## Milestone 6 Part A (preview performance, IMPLEMENTED, CI pending)
+## Milestone 6 Part B (export options, IMPLEMENTED, CI pending)
 
-PRV-07, PRV-08, PRV-10, SET-05, DEV-06, TL-26 and QA-04 are written and reachable; nothing is built yet (no Android SDK in this environment, CI is the first build). Design: DECISIONS.md 2026-12-11 from "Milestone 6 in two parts"; user doc: docs/PERFORMANCE.md.
+EXP-08 (HEVC), EXP-10 (encoder limits shown before export), EXP-11 (history), EXP-12 (range: in to out, selected clips), EXP-13 (sound only: M4A, WAV), EXP-14 (queue), MED-16 (copy media into project), SET-06 codec default, AUD-14 (10-minute drift test), QA-02 (multi-track parity test). QA-03 and QA-05 are owner-run on the phone: procedure and template in docs/BENCHMARK.md. User doc: docs/EXPORT.md. Design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
+
+- **Local JVM runs (no Android SDK here):** `ExportPartBTest` (unit) 6/6, `ExportHistoryTest` 3/3, `MediaCopiesTest` 3/3, all `:core:project` tests pass, all render/export plan tests pass; `:core:model` passes except the three doc-file tests (working-directory only; they pass on CI).
+- **New emulator tests (pending CI):** `ExportPartBTest` (range, M4A, WAV, HEVC where available, 10-minute drift), `MultiTrackParityTest`, `MediaLibraryTest` copy and cancelled copy. New Robolectric test: `EditorExportPartBTest` (3).
+- **Not covered by an automated test:** the export queue (EXP-14) end to end.
+
+### Phone checks pending for the owner (GT 50 Pro, Part B)
+
+1. Export sheet: Make (Video, Sound only M4A, Sound only WAV), Part (Whole, In to out, Selected clips), Codec (H.264, HEVC). The line under Estimated size names the encoder and its limits.
+2. Export a 1080p clip as HEVC: the file is smaller than H.264 at the same quality and plays in the gallery.
+3. Set in and out points, export In to out: only that part, picture and sound in sync. Select two clips, export Selected clips: their span.
+4. Sound only M4A and WAV: files appear in Music/VEDIT Studio and play.
+5. Start an export, then add a second one (Add to queue): it waits in "Waiting to export", starts by itself, Remove works. Screen off while both run.
+6. Export history in the sheet: entries with size and time, a failed or cancelled one with its reason; Open, Share, Remove from list.
+7. Project menu › Copy media into project: progress over the preview, then move or delete an original in the gallery and reopen the project: it still plays. Stop copying works.
+8. Settings › Export defaults › Codec: HEVC preselects HEVC in the sheet.
+9. QA-03 and QA-05 in docs/BENCHMARK.md: fill in the template.
+
+## Milestone 6 Part A (preview performance, merged in PR #18, CI green)
+
+PRV-07, PRV-08, PRV-10, SET-05, DEV-06, TL-26 and QA-04 are TESTED on CI run 48865365671: unit 720 tests, 717 passed, 3 skipped; emulator 44 tests, 43 passed, 1 skipped (`PerformanceRenderTest`: proxy vs original 31.0–32.6 dB, half-size compose 40.6–43.8 dB vs full, QA-04 trims identical). Design: DECISIONS.md 2026-12-11 from "Milestone 6 in two parts"; user doc: docs/PERFORMANCE.md.
 
 - **Proxies (PRV-08):** made by `ProxyMaker` in `ProxyService` (mediaProcessing, Cancel, waits for exports, pauses when hot, free-space check), stored by `ProxyStore` in `no_backup/proxies`, used only by the preview (`RenderProject.proxies`), counted at their own size in the decode budget, so two 4K 60 fps clips in a transition should no longer need the "hold one side" workaround once both have proxies.
 - **Adaptive resolution (PRV-07), status (PRV-10), settings (SET-05), heat (DEV-06):** see HANDOFF.md "Latest work".
@@ -105,6 +125,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-1. CI for Milestone 6 Part A: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
-2. Milestone 6 Part B (export: HEVC, hardware limits, history, range and audio-only export, queue, copy into project, drift, parity, large file, benchmark).
-3. Owner's phone checks still open: colour (Part C list above), the transition follow-ups, and Part A (list above).
+1. CI for Milestone 6 Part B: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
+2. Tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.
+3. Owner's phone checks still open: colour (Part C), the transition follow-ups, Part A and Part B (lists above), and QA-03/QA-05 (docs/BENCHMARK.md).

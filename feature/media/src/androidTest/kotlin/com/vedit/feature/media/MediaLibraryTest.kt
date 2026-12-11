@@ -131,6 +131,49 @@ class MediaLibraryTest {
     }
 
     /** Deterministic 16-bit stereo 48 kHz WAV, so equal durations give byte-identical files. */
+    /** MED-16: picked files are copied into the project's media folder; the originals are unchanged. */
+    @Test fun mediaIsCopiedIntoTheProjectAndTheOriginalIsUntouched() = runBlocking {
+        val p = repo.create("Copies", ProjectSettings.DEFAULT, null)
+        val s = open(p.id)
+        val a = File(media, "a.wav").also { wav(it, 1_000) }
+        val original = a.readBytes()
+        val modified = a.lastModified()
+        import(s, a)
+        var last = 0.0
+        val copied = library.copyIntoProject(s, emptySet(), { _, _, f, _ -> last = f }) { false }.getOrThrow()
+        assertEquals(1, copied)
+        assertEquals(1.0, last, 1e-9)
+        val item = s.manifest.value.media.single()
+        val copy = File(Uri.parse(item.uri).path!!)
+        assertEquals(repo.mediaDir(p.id), copy.parentFile)
+        assertArrayEquals(original, copy.readBytes())
+        assertArrayEquals(original, a.readBytes())
+        assertEquals(modified, a.lastModified())
+        assertTrue(repo.mediaDir(p.id).listFiles()!!.none { it.name.endsWith(".part") })
+        // Copies are not copied again, and readability still holds after the original is gone.
+        assertEquals(0, library.copyIntoProject(s, emptySet(), { _, _, _, _ -> }) { false }.getOrThrow())
+        a.delete()
+        assertTrue(library.findMissing(s.manifest.value.media).isEmpty())
+        // A duplicate project gets its own copy.
+        assertTrue(s.flush())
+        val dup = repo.duplicate(p.id, "Copies 2")
+        val dupUri = dup.media.single().uri
+        assertTrue(dupUri, dupUri.contains(dup.id) && File(Uri.parse(dupUri).path!!).isFile)
+    }
+
+    /** MED-16: a cancelled copy leaves no partial file and the item keeps pointing at the picked file. */
+    @Test fun aCancelledCopyLeavesNothing() = runBlocking {
+        val p = repo.create("Cancel copy", ProjectSettings.DEFAULT, null)
+        val s = open(p.id)
+        val a = File(media, "long.wav").also { wav(it, 30_000) }
+        import(s, a)
+        val before = s.manifest.value.media.single().uri
+        var calls = 0
+        assertEquals(0, library.copyIntoProject(s, emptySet(), { _, _, _, _ -> calls++ }) { calls > 0 }.getOrThrow())
+        assertEquals(before, s.manifest.value.media.single().uri)
+        assertTrue(repo.mediaDir(p.id).listFiles().orEmpty().isEmpty())
+    }
+
     private fun wav(file: File, durationMs: Int) {
         val frames = 48_000L * durationMs / 1000
         val dataBytes = (frames * 4).toInt()

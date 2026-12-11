@@ -135,7 +135,7 @@ class EditorViewModel @Inject constructor(
     internal val live = MutableStateFlow<LiveVisual?>(null)
     internal val playback = PlaybackController(context, viewModelScope)
     /** MP4 export of this project (EXP-01..EXP-05). */
-    val export = ExportController(context, viewModelScope, playback)
+    val export = ExportController(context, viewModelScope, playback) { _view.value.selection }
     val playing: StateFlow<Boolean> = playback.playing
     /** What the live preview shows (PRV-01): its errors and the "can't keep up" flag. */
     val previewStatus: StateFlow<PreviewStatus> = playback.status
@@ -146,6 +146,8 @@ class EditorViewModel @Inject constructor(
     private val sessionFlow = _load.map { (it as? EditorLoad.Ready)?.session }.distinctUntilChanged()
     /** Preview resolution, proxies and heat (PRV-07, PRV-08, DEV-06). */
     internal val performance = PerformanceActions(this, sessionFlow.flatMapLatest { it?.manifest ?: emptyFlow() })
+    /** Copying media into the project (MED-16). */
+    internal val mediaCopy = MediaCopyActions(this, library)
 
     init {
         open()

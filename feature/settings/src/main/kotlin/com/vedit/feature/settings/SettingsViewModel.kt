@@ -18,6 +18,7 @@ import com.vedit.core.data.settings.ThemeMode
 import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.Formatting
 import com.vedit.core.model.ExportLocation
+import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
@@ -73,6 +74,7 @@ class SettingsViewModel @Inject constructor(
     fun setExportFrameRate(f: FrameRate?) = viewModelScope.launch { settingsRepository.setExportFrameRate(f) }
     fun setExportQuality(q: ExportQuality) = viewModelScope.launch { settingsRepository.setExportQuality(q) }
     fun setExportLocation(l: ExportLocation) = viewModelScope.launch { settingsRepository.setExportLocation(l) }
+    fun setExportCodec(c: VideoCodec) = viewModelScope.launch { settingsRepository.setExportCodec(c) }
     fun setAutosave(sec: Int) = viewModelScope.launch { settingsRepository.setAutosaveInterval(sec) }
     fun setTheme(t: ThemeMode) = viewModelScope.launch { settingsRepository.setTheme(t) }
     fun setShowPreviewSpeed(on: Boolean) { viewModelScope.launch { settingsRepository.setShowPreviewSpeed(on) } }

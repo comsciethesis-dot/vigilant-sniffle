@@ -38,4 +38,8 @@ internal fun PerformanceBadges(vm: EditorViewModel) {
         val more = if (proxy.queued > 0) " (+${proxy.queued})" else ""
         Badge(proxy.waiting?.let { "Proxy: $it" } ?: "Making proxy$more · ${(proxy.fraction * 100).toInt()}%", Color(0xFFB0BEC5))
     }
+    // Copying media into the project (MED-16).
+    vm.mediaCopy.progress.collectAsStateWithLifecycle().value?.let { c ->
+        Badge(if (c.total == 0) "Copying media…" else "Copying media ${c.index + 1} of ${c.total} · ${(c.fraction * 100).toInt()}%", Color(0xFFB0BEC5))
+    }
 }

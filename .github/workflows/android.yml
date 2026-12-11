@@ -53,7 +53,11 @@ jobs:
         # itself in the log) and the build is stopped, instead of the job timing out with no log at all.
         run: |
           free -m
-          ./gradlew --max-workers=2 assembleDebug testDebugUnitTest :core:model:test :core:project:test --stacktrace &
+          # Compile everything first, then stop the Kotlin compile daemon (about 1.8 GB) before the test JVMs start:
+          # with it still running, run 48883405714 ran the runner down to 471 MB and a test JVM was killed.
+          ( ./gradlew --max-workers=2 assembleDebug compileDebugUnitTestKotlin :core:model:testClasses :core:project:testClasses --stacktrace &&
+            { pkill -f kotlin-build-tools-compat; pkill -f KotlinCompileDaemon; sleep 2; free -m; true; } &&
+            ./gradlew --max-workers=2 testDebugUnitTest :core:model:test :core:project:test --stacktrace ) &
           pid=$!
           # It also watches memory and disk: a test using either up gets the runner killed with no log. Below 1.5 GB
           # free it dumps the test JVMs' main threads; below 500 MB (or 3 GB of disk) it stops the biggest test JVM.
@@ -238,7 +242,7 @@ jobs:
           # The device log is printed into the job log (crashes, and the PSNR and AAC delay lines), because the
           # uploaded artifacts can't be read from every environment. The tests' own result decides the step.
           script: |
-            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I | tail -n 800; echo "::endgroup::"; exit $s
+            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I ExportPartBTest:I MultiTrackParityTest:I SoundExport:I | tail -n 800; echo "::endgroup::"; exit $s
 
       - name: Summarise instrumented tests
         if: always()
