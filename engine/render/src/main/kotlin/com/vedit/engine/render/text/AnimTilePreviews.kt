@@ -8,6 +8,7 @@ import android.util.LruCache
 import com.vedit.core.model.VLog
 import com.vedit.core.model.effect.EffectRegistry
 import com.vedit.core.model.text.TextStyle
+import com.vedit.core.model.transition.TransitionRegistry
 import com.vedit.core.model.text.anim.AnimTab
 import com.vedit.core.model.text.anim.PieceUnit
 import com.vedit.core.model.text.anim.TextAnimPresets
@@ -35,6 +36,12 @@ interface EffectTileSource {
     suspend fun effectFrames(effectId: String, large: Boolean = false): TileFrames
 }
 
+/** Where the Transitions panel gets its tiles from (the GPU renderer in the app, a stand-in in tests). */
+interface TransitionTileSource {
+    /** The moving tile of transition [typeId] with its default settings. Throws if it can't be drawn. */
+    suspend fun transitionFrames(typeId: String): TileFrames
+}
+
 /** Where the Animations panel gets its tile previews from (the GPU renderer in the app, a stand-in in tests). */
 interface AnimTileSource {
     /** The tile of preset [presetId] ([tab]'s None when null). Throws if it can't be drawn. */
@@ -48,7 +55,7 @@ interface AnimTileSource {
  * ask only while they are on screen, so off-screen tiles cost nothing. The same renderer, thread and cache draw
  * the effect tiles (FX-03): the built-in sample scene with each effect ([EffectTileScene]).
  */
-class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes: Int = 48 * 1024 * 1024) : AnimTileSource, EffectTileSource {
+class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes: Int = 48 * 1024 * 1024) : AnimTileSource, EffectTileSource, TransitionTileSource {
     private val thread = Executors.newSingleThreadExecutor { r -> Thread(r, "anim-tiles").apply { isDaemon = true } }
     private val dispatcher = thread.asCoroutineDispatcher()
     private val cache = object : LruCache<String, TileFrames>(maxBytes) {
@@ -86,6 +93,35 @@ class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes:
             coroutineContext.ensureActive()
             scene.draw(def, i * FRAME_US, EFFECT_LOOP_US, SEED)
             frames += readBack(g, w, h, flip = true)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        return TileFrames(frames, FRAME_US / 1000)
+    }
+
+    override suspend fun transitionFrames(typeId: String): TileFrames {
+        val key = "tr:$typeId"
+        cache.get(key)?.let { return it }
+        return withContext(dispatcher) {
+            cache.get(key) ?: renderTransition(typeId).also { cache.put(key, it) }
+        }
+    }
+
+    /**
+     * A transition tile (FX-08): the sample scene, then the transition into the same scene seen through Neon Edges,
+     * drawn by the compositor's [com.vedit.engine.render.transitions.TransitionRenderer]; it holds a moment at each end.
+     */
+    private suspend fun renderTransition(typeId: String): TileFrames {
+        val def = TransitionRegistry.byId(typeId) ?: error("Unknown transition $typeId")
+        val g = gl ?: Gl(renderer).also { gl = it }
+        g.egl.makeDefaultCurrent()
+        val count = (EFFECT_LOOP_US / FRAME_US).toInt()
+        val frames = ArrayList<Bitmap>(count)
+        for (i in 0 until count) {
+            coroutineContext.ensureActive()
+            val t = i * FRAME_US
+            val x = ((t - TILE_HOLD_US).toDouble() / (EFFECT_LOOP_US - 2 * TILE_HOLD_US)).coerceIn(0.0, 1.0)
+            g.small.drawTransition(def, x, t)
+            frames += readBack(g, WIDTH, HEIGHT, flip = true)
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         return TileFrames(frames, FRAME_US / 1000)
@@ -154,6 +190,8 @@ class AnimTilePreviews(private val renderer: TextRenderer, private val maxBytes:
         /** Effect tiles loop over this long (Slow Zoom runs once through). */
         private const val EFFECT_LOOP_US = 2_400_000L
         private const val FRAME_US = 1_000_000L / 15
+        /** Transition tiles show each picture still for this long at the loop's ends. */
+        private const val TILE_HOLD_US = 400_000L
         private const val TRANSITION_US = 800_000L
         private const val HOLD_US = 600_000L
         private const val LOOP_US = 2_400_000L

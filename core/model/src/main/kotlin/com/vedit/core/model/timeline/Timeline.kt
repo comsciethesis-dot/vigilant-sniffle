@@ -9,8 +9,11 @@ import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.keyframe.Keyframes
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.text.anim.TextAnimation
+import com.vedit.core.model.transition.Crossfade
+import com.vedit.core.model.transition.Transition
 import com.vedit.core.model.visual.ClipVisual
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Video tracks hold video and image clips; audio tracks hold audio clips. Text tracks hold text clips
@@ -99,6 +102,11 @@ data class Clip(
     val effects: AudioEffects = AudioEffects.NONE,
     /** An effect clip's video effect (FX-01); null for every other clip. Its settings are animated by [keyframes] (KF-05). Schema v10. */
     val videoEffect: VideoEffect? = null,
+    /**
+     * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
+     * sets it on the copy of the timeline the mixer plays.
+     */
+    @Transient val crossfade: Crossfade? = null,
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -121,6 +129,7 @@ data class Clip(
         if (fin > 0 && timeUs < startUs + fin) g *= AudioGain.fadeCurve((timeUs - startUs).toDouble() / fin)
         val fout = fadeOutHeardUs
         if (fout > 0 && timeUs > endUs - fout) g *= AudioGain.fadeCurve((endUs - timeUs).toDouble() / fout)
+        crossfade?.let { g *= it.gainAt(timeUs) }
         return g
     }
 
@@ -201,6 +210,8 @@ data class Track(
     val animation: TextAnimation? = null,
     /** Solo (TL-05): while any audio track is soloed, only soloed tracks are heard; mute still wins. Schema v8. */
     val solo: Boolean = false,
+    /** Transitions at the cuts between this video track's clips (FX-08), by their clips. Schema v11. */
+    val transitions: List<Transition> = emptyList(),
 ) {
     companion object {
         const val DEFAULT_SUBTITLE_Y = 0.36

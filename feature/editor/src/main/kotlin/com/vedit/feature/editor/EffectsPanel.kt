@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +57,7 @@ import com.vedit.core.model.VLog
 import com.vedit.core.model.effect.EffectDef
 import com.vedit.core.model.effect.EffectGroup
 import com.vedit.core.model.effect.EffectRegistry
+import com.vedit.core.model.preset.EffectPreset
 import com.vedit.core.ui.CyclingFrames
 import com.vedit.engine.render.text.TileFrames
 
@@ -65,11 +68,12 @@ const val EFFECTS_SEARCH_FIELD = "Effect name"
 const val EFFECTS_GRID = "Effects"
 const val EFFECTS_DONE = "Close Effects"
 const val EFFECTS_TOOL = "Effects"
+const val EFFECTS_MINE = "My effects"
 
 fun effectGroupTag(g: EffectGroup) = "effect-group-${g.label}"
 
 /** What the grid lists: one group, search results across all groups, or the bookmarks. */
-private enum class FxMode { GROUP, SEARCH, BOOKMARKS }
+private enum class FxMode { GROUP, SEARCH, BOOKMARKS, MINE }
 
 /**
  * The Effects panel (FX-01, FX-03), in place of the timeline and the toolbar, like the text Animations tab: search
@@ -85,6 +89,7 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
     val group = EffectGroup.entries[groupIndex]
     val mode = FxMode.entries[modeIndex]
     val bookmarks by vm.effects.bookmarks.collectAsStateWithLifecycle()
+    val saved by vm.transitions.presets.presets.collectAsStateWithLifecycle()
     // Read as state, so the chosen tile follows edits, undo and the selection.
     vm.session?.manifest?.collectAsStateWithLifecycle()?.value
     vm.view.collectAsStateWithLifecycle().value
@@ -97,6 +102,10 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
             }
             HeaderButton(if (mode == FxMode.BOOKMARKS) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, EFFECTS_BOOKMARKS, mode == FxMode.BOOKMARKS) {
                 modeIndex = if (mode == FxMode.BOOKMARKS) FxMode.GROUP.ordinal else FxMode.BOOKMARKS.ordinal
+            }
+            // FX-11: the owner's saved effects.
+            HeaderButton(Icons.Outlined.FolderSpecial, EFFECTS_MINE, mode == FxMode.MINE) {
+                modeIndex = if (mode == FxMode.MINE) FxMode.GROUP.ordinal else FxMode.MINE.ordinal
             }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 for (g in EffectGroup.entries) {
@@ -126,11 +135,21 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
             FxMode.GROUP -> EffectRegistry.inGroup(group)
             FxMode.SEARCH -> if (query.isBlank()) emptyList() else EffectRegistry.search(query)
             FxMode.BOOKMARKS -> bookmarks.mapNotNull { EffectRegistry.byId(it) }
+            FxMode.MINE -> emptyList()
         }
+        val mine = saved.effects.filter { it.usable }
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            if (entries.isEmpty()) {
+            if (mode == FxMode.MINE && mine.isNotEmpty()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4), modifier = Modifier.fillMaxSize().semantics { contentDescription = EFFECTS_GRID },
+                    contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(mine, key = { it.name }) { p -> EffectPresetTile(vm, p) }
+                }
+            } else if (entries.isEmpty()) {
                 val hint = when (mode) {
                     FxMode.SEARCH -> if (query.isBlank()) "Type a name to search every effect." else "No effect is called \"$query\"."
+                    FxMode.MINE -> "No saved effects yet. Adjust an effect clip and tap Save preset."
                     else -> "No bookmarks yet. Press and hold an effect to bookmark it."
                 }
                 Text(hint, Modifier.align(Alignment.Center).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -187,6 +206,27 @@ private fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, b
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
         )
+    }
+}
+
+/** A saved effect (FX-11): the effect's moving tile, the preset's name, and a delete button. */
+@Composable
+private fun EffectPresetTile(vm: EditorViewModel, p: EffectPreset) {
+    val def = EffectRegistry.byId(p.effectId) ?: return
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Use") { vm.effects.applyPreset(p) }
+            .semantics(mergeDescendants = true) { contentDescription = "Saved effect ${p.name}" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).background(EFFECT_TILE_BG, shape), contentAlignment = Alignment.Center) {
+            EffectMovingTile(vm, def)
+            IconButton(onClick = { vm.effects.deletePreset(p) }, modifier = Modifier.align(Alignment.TopEnd).size(TOUCH)) {
+                Icon(Icons.Outlined.Close, contentDescription = "Delete ${p.name}", Modifier.size(16.dp), tint = Color.White)
+            }
+        }
+        Text(p.name, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
     }
 }
 

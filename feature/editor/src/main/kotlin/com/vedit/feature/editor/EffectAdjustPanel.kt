@@ -16,7 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +50,7 @@ const val EFFECT_ADJUST_TAG = "effect-adjust-panel"
 const val EFFECT_APPLY_TAG = "effect-apply-panel"
 const val EFFECT_ADJUST_DONE = "Close Adjust"
 const val EFFECT_APPLY_DONE = "Close Apply to"
+const val EFFECT_SAVE_PRESET = "Save preset"
 
 fun effectTargetTag(t: EffectTarget) = "effect-target-${t.name}"
 fun effectLayerTag(trackId: String) = "effect-layer-$trackId"
@@ -84,6 +89,11 @@ internal fun EffectAdjustPanel(vm: EditorViewModel) {
                 is EffectSetting.Colour -> Swatches(fx, s, values)
                 is EffectSetting.Choice -> Options(s.label, s.options, (values[s.key] ?: s.default.toDouble()).roundToInt()) { i -> fx.set(mapOf(s.key to i.toDouble())) }
             }
+        }
+        // FX-11: keep these settings as a preset for any project.
+        TextButton(onClick = fx::savePreset, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, Modifier.size(20.dp))
+            Text(EFFECT_SAVE_PRESET, Modifier.padding(start = 4.dp), fontSize = 13.sp)
         }
         HorizontalDivider()
         PanelFooter(def.name, EFFECT_ADJUST_DONE, onReset = fx::resetAll, onDone = fx::close)

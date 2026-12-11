@@ -26,6 +26,7 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.Track
+import com.vedit.core.model.transition.Transitions
 import com.vedit.engine.media.timeline.FilmstripLayout
 import com.vedit.engine.media.timeline.Waveform
 import kotlin.math.roundToInt
@@ -115,6 +116,13 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
                         drawClip(s, track, clip, l, r, top + 2 * s.dp, row.height - 4 * s.dp)
                     }
                 }
+                // Transitions (FX-08): a white bow-tie over the cut, as wide as the transition.
+                for (p in Transitions.placed(track)) {
+                    val l = s.axis.x(p.startUs)
+                    val r = s.axis.x(p.endUs)
+                    if (r < 0f || l > size.width) continue
+                    drawTransitionMark(s, l, r, top + 2 * s.dp, row.height - 4 * s.dp)
+                }
                 if (track.locked) drawLocked(s, top, row.height)
             }
             s.ghost?.let { g ->
@@ -200,6 +208,17 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
 }
 
 /** KF-06: a diamond per keyframe along the clip's lower edge; the selected or dragged one is larger and white. */
+private fun DrawScope.drawTransitionMark(s: TimelineScene, l: Float, r: Float, top: Float, h: Float) {
+    val mid = top + h / 2
+    val half = minOf(h / 4, maxOf((r - l) / 2, 6 * s.dp))
+    val cx = (l + r) / 2
+    drawRect(Color.White.copy(alpha = 0.18f), Offset(l, top), Size(r - l, h))
+    val bow = Path().apply {
+        moveTo(cx - half, mid - half); lineTo(cx + half, mid + half); lineTo(cx + half, mid - half); lineTo(cx - half, mid + half); close()
+    }
+    drawPath(bow, Color.White)
+}
+
 private fun DrawScope.drawDiamonds(s: TimelineScene, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
     val y = top + h - 7 * s.dp
     for (k in clip.keyframes) {

@@ -7,6 +7,7 @@ import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.ProjectState
 import com.vedit.core.model.timeline.Conform
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.transition.Transitions
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.UndoHistory
 import com.vedit.core.project.AutosaveController
@@ -69,7 +70,8 @@ class ProjectSession internal constructor(
     fun edit(op: (Timeline) -> EditResult): EditResult = synchronized(editLock) {
         val m = _manifest.value
         val current = m.timeline
-        val result = op(current)
+        // Transitions whose clips no longer touch are dropped here, once for every kind of edit (FX-08).
+        val result = op(current).let { r -> if (r is EditResult.Applied) r.copy(timeline = Transitions.prune(r.timeline)) else r }
         if (result is EditResult.Applied && result.timeline != current) {
             val settings = CanvasRules.afterEdit(m.settings, current, result.timeline, m.media.associateBy { it.id })
             _history.value = _history.value.record(ProjectState(result.timeline, settings))

@@ -120,6 +120,8 @@ class EditorViewModel @Inject constructor(
     internal val animations = AnimationActions(this)
     /** Video effects (FX-01..FX-07, KF-05). */
     internal val effects = EffectActions(this)
+    /** Transitions and effect/transition presets (FX-08..FX-11). */
+    internal val transitions = TransitionActions(this)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */

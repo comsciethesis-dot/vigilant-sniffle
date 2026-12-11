@@ -4,6 +4,7 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.Track
 import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.model.transition.TransitionAudio
 
 /** The internal audio format (CLAUDE.md): 48 kHz stereo float. Sample ↔ time conversion, integer maths. */
 object AudioTime {
@@ -50,7 +51,8 @@ object AudioMixPlan {
         val blockEnd = firstSample + frames
         val out = mutableListOf<MixSegment>()
         val rules = Rules(t)
-        for (track in t.tracks) {
+        // Transitions' sound crossfades (FX-09), exactly as the mixer plays them.
+        for (track in TransitionAudio.apply(t).tracks) {
             if (!rules.trackAudible(track)) continue
             for (clip in track.clips) {
                 if (clip.mediaId in unavailable || !rules.clipAudible(clip)) continue

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Crop169
 import androidx.compose.material.icons.outlined.Crop54
@@ -107,6 +108,8 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
         // FX-01: an effect clip spanning this clip, applied to this clip's layer.
         Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
     }
+    // FX-08: the transition at this clip's end, shown only when a clip touches that end on its track.
+    if (vm.transitions.selectedCutClip() != null) Tool(Icons.Outlined.Compare, TRANSITION_TOOL, onClick = vm.transitions::open)
 }
 
 /** The tools of a selected effect clip (FX-01, FX-02): Replace, Adjust, Apply to, Split, Duplicate and Delete. */

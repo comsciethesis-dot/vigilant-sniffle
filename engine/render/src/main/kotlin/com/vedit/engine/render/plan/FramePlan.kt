@@ -7,6 +7,8 @@ import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
+import com.vedit.core.model.transition.ActiveTransition
+import com.vedit.core.model.transition.Transitions
 import com.vedit.core.model.visual.BackgroundKind
 import com.vedit.core.model.visual.BlendMode
 import com.vedit.core.model.visual.ClipVisual
@@ -34,14 +36,25 @@ data class VisualLayer(
     val visual: ClipVisual = ClipVisual.DEFAULT,
     /** Where the clip lands on the canvas, from its recorded size and [visual]; null if the size is unknown. */
     val geometry: LayerGeometry? = null,
+    /** Set while the clip is one side of a transition under the playhead (FX-08). */
+    val transition: TransitionSide? = null,
 ) {
     /**
      * True if nothing below this layer can show: a background fills the canvas, or the picture is opaque,
      * at full opacity, normally blended and covers the whole canvas.
      */
-    fun hidesBelow(canvasWidth: Int, canvasHeight: Int): Boolean =
+    fun hidesBelow(canvasWidth: Int, canvasHeight: Int): Boolean = transition == null && (
         visual.background != BackgroundKind.NONE ||
-            (opaque && visual.opacity >= 1.0 && visual.blend == BlendMode.NORMAL && geometry?.coversCanvas(canvasWidth, canvasHeight) == true)
+            (opaque && visual.opacity >= 1.0 && visual.blend == BlendMode.NORMAL && geometry?.coversCanvas(canvasWidth, canvasHeight) == true))
+}
+
+/**
+ * One side of a transition (FX-08): the outgoing ([incoming] false) or incoming clip of [active]. While a transition
+ * plays, its track never hides what is below it: a fade, a slide or a zoom may let the lower layers show.
+ */
+data class TransitionSide(val active: ActiveTransition, val incoming: Boolean) {
+    /** The same for both sides of one transition. */
+    val key: String get() = active.transition.fromClipId
 }
 
 /** A clip that should be visible but can't be drawn, and why (DEV-04, MED-09). */
@@ -67,6 +80,8 @@ data class FramePlan(
  * - A layer completely hidden by a layer above it ([VisualLayer.hidesBelow]: an opaque full-canvas
  *   picture, or a background) is not decoded at all, which saves the decoder budget.
  * - Missing or unplayable media is reported, never drawn as something else.
+ * - During a transition (FX-08) both of its clips are layers of their track, the outgoing one first, marked with
+ *   their [TransitionSide]; the compositor mixes them.
  */
 object FramePlanner {
     fun plan(
@@ -84,6 +99,25 @@ object FramePlanner {
         var hidden = false
         for (track in t.tracks) {
             if (track.kind != TrackKind.VIDEO || track.hidden) continue
+            // A transition under the playhead (FX-08): both clips are drawn, the outgoing one first.
+            val tr = Transitions.active(track, timeUs)
+            if (tr != null) {
+                if (hidden) {
+                    covered += tr.placed.from.id
+                    covered += tr.placed.to.id
+                    continue
+                }
+                for ((clip, incoming) in listOf(tr.placed.to to true, tr.placed.from to false)) {
+                    val item = media[clip.mediaId]
+                    val reason = if (item == null) null else unavailable[item.id]
+                    when {
+                        item == null -> problems += LayerProblem(clip.id, "Unknown media", "The clip refers to media that is not in this project.")
+                        reason != null -> problems += LayerProblem(clip.id, item.displayName, reason)
+                        else -> topDown += layerFor(track.id, clip, item, canvas, timeUs).copy(transition = TransitionSide(tr, incoming))
+                    }
+                }
+                continue
+            }
             val clip = track.clips.firstOrNull { it.covers(timeUs) } ?: continue
             if (hidden) {
                 covered += clip.id
@@ -119,10 +153,10 @@ object FramePlanner {
         unavailable: Map<String, String> = emptyMap(),
     ): List<VisualLayer> = t.tracks.asSequence()
         .filter { it.kind == TrackKind.VIDEO && !it.hidden }
-        .flatMap { track -> track.clips.asSequence().filter { it.startUs in (fromUs + 1)..untilUs }.map { track.id to it } }
-        .mapNotNull { (trackId, clip) ->
+        .flatMap { track -> track.clips.asSequence().map { track to it }.filter { (tr, c) -> Transitions.visibleFromUs(tr, c) in (fromUs + 1)..untilUs } }
+        .mapNotNull { (track, clip) ->
             val item = media[clip.mediaId]?.takeIf { it.id !in unavailable } ?: return@mapNotNull null
-            layerFor(trackId, clip, item, canvas, clip.startUs)
+            layerFor(track.id, clip, item, canvas, Transitions.visibleFromUs(track, clip))
         }
         .toList()
 
@@ -155,7 +189,8 @@ object FramePlanner {
             trackId = trackId,
             media = item,
             kind = clip.kind,
-            sourceUs = clip.sourceTimeAt(timeUs),
+            // Outside the clip only during a transition: footage past its edges, or its edge frame held.
+            sourceUs = if (clip.covers(timeUs)) clip.sourceTimeAt(timeUs) else Transitions.sourceUs(clip, timeUs),
             clipStartUs = clip.startUs,
             clipEndUs = clip.endUs,
             placement = placement,

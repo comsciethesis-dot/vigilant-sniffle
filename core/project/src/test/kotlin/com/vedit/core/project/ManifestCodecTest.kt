@@ -19,19 +19,19 @@ class ManifestCodecTest {
         val decoded = codec.decode(text)
         assertEquals(manifest, decoded)
         assertEquals(text, codec.encode(decoded))
-        assertTrue(text.contains("\"schemaVersion\": 10"))
+        assertTrue(text.contains("\"schemaVersion\": 11"))
     }
 
     @Test fun newerSchemaIsRefusedWithClearMessage() {
-        val text = codec.encode(manifest).replace("\"schemaVersion\": 10", "\"schemaVersion\": 11")
+        val text = codec.encode(manifest).replace("\"schemaVersion\": 11", "\"schemaVersion\": 12")
         try {
             codec.decode(text)
             fail("expected refusal")
         } catch (e: ManifestException.NewerVersion) {
-            assertEquals(11, e.found)
-            assertEquals(10, e.supported)
+            assertEquals(12, e.found)
+            assertEquals(11, e.supported)
             assertTrue(e.message!!.contains("newer version of VEDIT Studio"))
-            assertTrue(e.message!!.contains("project format 11"))
+            assertTrue(e.message!!.contains("project format 12"))
         }
     }
 
@@ -70,12 +70,12 @@ class ManifestCodecTest {
 
     @Test fun migrationStepsRunInOrder() {
         val steps = Migrations.ALL + listOf(
-            Migration(10) { rename(it, "name", "projectTitle", 11) },
-            Migration(11) { rename(it, "projectTitle", "name", 12) { t -> t.uppercase() } },
+            Migration(11) { rename(it, "name", "projectTitle", 12) },
+            Migration(12) { rename(it, "projectTitle", "name", 13) { t -> t.uppercase() } },
         )
-        val decoded = ManifestCodec(steps, currentVersion = 12).decode(v1Fixture())
+        val decoded = ManifestCodec(steps, currentVersion = 13).decode(v1Fixture())
         assertEquals("BEACH DAY", decoded.name)
-        assertEquals(12, decoded.schemaVersion)
+        assertEquals(13, decoded.schemaVersion)
         assertEquals(2, decoded.media.size)
     }
 
