@@ -123,17 +123,29 @@ class ColorRenderTest {
     }
 
     @Test fun renderFrameMatchesTheCpuReferenceOnEveryPatch() {
+        val changed = comparePatches("full grade", grade)
+        assertTrue("the grade changes most patches ($changed)", changed >= 18)
+    }
+
+    /** The LUT alone and the sliders alone, so a mismatch points at one part of the shader. */
+    @Test fun eachPartOfTheGradeMatchesTheCpuReference() {
+        comparePatches("LUT only", mapOf(ColorKeys.LUT_AMOUNT to 100.0))
+        comparePatches("no LUT", grade + (ColorKeys.LUT_AMOUNT to 0.0))
+    }
+
+    /** Grades the patch picture with [values] (and the warm LUT), compares every patch with ColorMath, logs each and returns how many changed visibly. */
+    private fun comparePatches(label: String, values: Map<String, Double>): Int {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 360, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
         val (w, h) = settings.resolution.width to settings.resolution.height
         val media = patchPicture(w, h)
         val lut = warmLut()
         val base = background(1_000_000)
-        val (t, _) = graded(base, fm, grade)
+        val (t, _) = graded(base, fm, values)
         // The grade's input is what renderFrame draws without it (the photo as decoded and drawn), so only the grade is judged.
         val plain = ParityHarness.render(context, media, settings.resolution, base, listOf(fm.timeOf(3)), lutDir).single()
         val frame = ParityHarness.render(context, media, settings.resolution, t, listOf(fm.timeOf(3)), lutDir).single()
-        val g = ColorGrade.of(ColorDefs.ADJUST.defaults + grade)
+        val g = ColorGrade.of(ColorDefs.ADJUST.defaults + values)
         val tables = g.curves.map { ToneCurve.table(it) }
         var worst = 0.0
         var changed = 0
@@ -148,13 +160,13 @@ class ColorRenderTest {
             val err = (0..2).maxOf { abs(want[it] - got[it]) } * 255
             if ((0..2).any { abs(want[it] - src[it]) * 255 > 8 }) changed++
             worst = maxOf(worst, err)
-            val line = "patch $i #%06X (drawn %.2f/255 from the file): CPU %s, GPU %s, error %.2f/255".format(col and 0xFFFFFF, drawn, want.joinToString { "%.3f".format(it) }, got.joinToString { "%.3f".format(it) }, err)
+            val line = "$label, patch $i #%06X (drawn %.2f/255 from the file): CPU %s, GPU %s, error %.2f/255".format(col and 0xFFFFFF, drawn, want.joinToString { "%.3f".format(it) }, got.joinToString { "%.3f".format(it) }, err)
             Log.i(TAG, line)
             if (err > MAX_ERROR) failures += line
         }
-        Log.i(TAG, "Grade vs ColorMath: worst %.2f/255 over ${patches.size} patches; $changed changed visibly".format(worst))
-        assertTrue("GPU differs from ColorMath by more than $MAX_ERROR/255:\n" + failures.joinToString("\n"), failures.isEmpty())
-        assertTrue("the grade changes most patches ($changed)", changed >= 18)
+        Log.i(TAG, "$label vs ColorMath: worst %.2f/255 over ${patches.size} patches; $changed changed visibly".format(worst))
+        assertTrue("$label: GPU differs from ColorMath by more than $MAX_ERROR/255:\n" + failures.joinToString("\n"), failures.isEmpty())
+        return changed
     }
 
     @Test fun aChromaKeyShowsTheLayerBelowThroughTheKeyColourOnly() {

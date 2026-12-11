@@ -126,8 +126,14 @@ internal class ColorRenderer {
         luts[id]?.let { return it }
         val lut = lutOf(id)
         val n = lut.size
-        val halves: ShortBuffer = ByteBuffer.allocateDirect(lut.data.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
-        for (v in lut.data) halves.put(Half.toHalf(v))
+        // RGBA, not RGB: three-channel half-float uploads were read with the wrong texel stride on the CI emulator
+        // (colours rotated by the LUT; DECISIONS.md 2026-12-11), and four channels are what GPUs store anyway.
+        val halves: ShortBuffer = ByteBuffer.allocateDirect(lut.data.size / 3 * 4 * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+        val one = Half.toHalf(1f)
+        for (i in 0 until lut.data.size / 3) {
+            for (c in 0..2) halves.put(Half.toHalf(lut.data[i * 3 + c]))
+            halves.put(one)
+        }
         halves.position(0)
         val t = IntArray(1)
         GLES30.glGenTextures(1, t, 0)
@@ -135,7 +141,7 @@ internal class ColorRenderer {
         for (p in intArrayOf(GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_TEXTURE_MAG_FILTER)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, p, GLES30.GL_LINEAR)
         for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_TEXTURE_WRAP_R)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, p, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGB16F, n, n, n, 0, GLES30.GL_RGB, GLES30.GL_HALF_FLOAT, halves)
+        GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA16F, n, n, n, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, halves)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
         val err = GLES30.glGetError()
