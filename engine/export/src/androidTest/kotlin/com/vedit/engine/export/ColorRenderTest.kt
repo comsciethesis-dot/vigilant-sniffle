@@ -129,8 +129,15 @@ class ColorRenderTest {
 
     /** The LUT alone and the sliders alone, so a mismatch points at one part of the shader. */
     @Test fun eachPartOfTheGradeMatchesTheCpuReference() {
-        comparePatches("LUT only", mapOf(ColorKeys.LUT_AMOUNT to 100.0))
-        comparePatches("no LUT", grade + (ColorKeys.LUT_AMOUNT to 0.0))
+        val failures = ArrayList<String>()
+        fun part(label: String, values: Map<String, Double>) { try { comparePatches(label, values) } catch (e: AssertionError) { failures += e.message.orEmpty() } }
+        part("LUT only", mapOf(ColorKeys.LUT_AMOUNT to 100.0))
+        part("HSL only", grade.filterKeys { it.startsWith("hsl.") })
+        part("wheels only", grade.filterKeys { it.startsWith("lift.") || it.startsWith("gamma.") || it.startsWith("gain.") })
+        part("curves only", grade.filterKeys { it.startsWith("curve.") })
+        part("sliders only", grade.filterKeys { !it.startsWith("hsl.") && !it.startsWith("lift.") && !it.startsWith("gamma.") && !it.startsWith("gain.") && !it.startsWith("curve.") && it != ColorKeys.LUT_AMOUNT })
+        part("no LUT", grade + (ColorKeys.LUT_AMOUNT to 0.0))
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
     /** Grades the patch picture with [values] (and the warm LUT), compares every patch with ColorMath, logs each and returns how many changed visibly. */

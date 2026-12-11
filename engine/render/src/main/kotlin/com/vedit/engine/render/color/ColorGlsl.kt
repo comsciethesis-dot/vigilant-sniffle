@@ -33,8 +33,6 @@ uniform vec3 uLutMax;
 in vec2 vUv;
 out vec4 outColor;
 
-const float CENTRES[9] = float[9](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 300.0, 360.0);
-
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 toLinear(vec3 c) {
     c = max(c, 0.0);
@@ -46,6 +44,17 @@ vec3 toGamma(vec3 l) {
 }
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 float curve(float x, float row) { return texture(uCurves, vec2((clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 256.0, (row + 0.5) / 4.0)).r; }
+
+float band(float v[8], float i) {
+    if (i < 0.5) return v[0];
+    if (i < 1.5) return v[1];
+    if (i < 2.5) return v[2];
+    if (i < 3.5) return v[3];
+    if (i < 4.5) return v[4];
+    if (i < 5.5) return v[5];
+    if (i < 6.5) return v[6];
+    return v[7];
+}
 
 vec3 hsl(vec3 rgb) {
     vec3 c = clamp(rgb, 0.0, 1.0);
@@ -60,20 +69,23 @@ vec3 hsl(vec3 rgb) {
     else if (mx == c.g) h = (c.b - c.r) / d + 2.0;
     else h = (c.r - c.g) / d + 4.0;
     h *= 60.0;
-    float dh = 0.0, ds = 0.0, dl = 0.0;
+    // The two neighbouring bands share the hue linearly (ColorMath.bandWeights). Written out with constant indices:
+    // a loop over a const array gave wrong bands on the CI emulator's GPU (DECISIONS.md 2026-12-11).
     float hh = mod(h, 360.0);
-    for (int i = 0; i < 8; i++) {
-        float a = CENTRES[i];
-        float b = CENTRES[i + 1];
-        if (hh >= a && hh < b) {
-            float t = (hh - a) / (b - a);
-            int j = (i + 1) % 8;
-            dh = (1.0 - t) * uHue[i] + t * uHue[j];
-            ds = (1.0 - t) * uSat[i] + t * uSat[j];
-            dl = (1.0 - t) * uLight[i] + t * uLight[j];
-            break;
-        }
-    }
+    vec2 k;
+    float t;
+    if (hh < 30.0) { k = vec2(0.0, 1.0); t = hh / 30.0; }
+    else if (hh < 60.0) { k = vec2(1.0, 2.0); t = (hh - 30.0) / 30.0; }
+    else if (hh < 120.0) { k = vec2(2.0, 3.0); t = (hh - 60.0) / 60.0; }
+    else if (hh < 180.0) { k = vec2(3.0, 4.0); t = (hh - 120.0) / 60.0; }
+    else if (hh < 240.0) { k = vec2(4.0, 5.0); t = (hh - 180.0) / 60.0; }
+    else if (hh < 270.0) { k = vec2(5.0, 6.0); t = (hh - 240.0) / 30.0; }
+    else if (hh < 300.0) { k = vec2(6.0, 7.0); t = (hh - 270.0) / 30.0; }
+    else { k = vec2(7.0, 0.0); t = (hh - 300.0) / 60.0; }
+    t = clamp(t, 0.0, 1.0);
+    float dh = mix(band(uHue, k.x), band(uHue, k.y), t);
+    float ds = mix(band(uSat, k.x), band(uSat, k.y), t);
+    float dl = mix(band(uLight, k.x), band(uLight, k.y), t);
     h += 30.0 * dh;
     float s2 = clamp(s * (1.0 + ds), 0.0, 1.0);
     float l2 = clamp(l + 0.25 * dl * s, 0.0, 1.0);
