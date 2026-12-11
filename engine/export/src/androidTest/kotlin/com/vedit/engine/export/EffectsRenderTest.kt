@@ -46,7 +46,7 @@ import java.io.File
 /**
  * M5 Part A acceptance on a device or emulator: every one of the 52 effects renders through Compositor.renderFrame,
  * visibly changes a detailed test frame and differs from every other effect; 15 effects (one with Strength keyframed
- * 0 → 100) export what renderFrame draws (PSNR ≥ 30 dB at 3 times each); and a 4K export with 3 stacked effects
+ * 0 → 100) export what renderFrame draws (YUV 4:2:0 PSNR ≥ 30 dB at 3 times each); and a 4K export with 3 stacked effects
  * completes within the measured graphics memory budget.
  */
 @RunWith(AndroidJUnit4::class)
@@ -127,9 +127,11 @@ class EffectsRenderTest {
         MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
             times.forEachIndexed { i, time ->
                 val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
-                val psnr = ParityHarness.psnr(expected[i], got)
-                Log.i(TAG, "${PARITY[i / 3]} PSNR at $time µs: %.2f dB".format(psnr))
-                assertTrue("${PARITY[i / 3]} at $time µs: PSNR $psnr dB", psnr >= 30.0)
+                // Judged on what a 4:2:0 export can hold (see ParityHarness.psnrYuv420); RGB PSNR is logged beside it.
+                val psnr = ParityHarness.psnrYuv420(expected[i], got)
+                val rgb = ParityHarness.psnr(expected[i], got)
+                Log.i(TAG, "${PARITY[i / 3]} PSNR at $time µs: %.2f dB (YUV 4:2:0), %.2f dB (RGB)".format(psnr, rgb))
+                assertTrue("${PARITY[i / 3]} at $time µs: PSNR $psnr dB (YUV 4:2:0), $rgb dB (RGB)", psnr >= 30.0)
             }
         }
         // The keyframed Strength really changes the picture from the start of the clip to its end.

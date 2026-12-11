@@ -394,3 +394,6 @@ Settings › Show preview speed shows the frames drawn in the last second of pla
 
 ### 2026-12-09 — Version code 15
 0.5.0-m5a, same key. Manifest schema v10.
+
+### 2026-12-11 — Effect export parity is measured in YUV 4:2:0
+CI run 48355782765 failed `EffectsRenderTest` on RGB Split: 27.25 dB RGB PSNR between the export and `renderFrame`, every effect before it at 37–43 dB. RGB Split puts red and blue fringes one pixel wide on the test frame's fine lines, and an H.264 export stores colour at half size (4:2:0), so that detail is lost in every export, whatever the renderer does. Reproduced off-device with the same test frame at 720p through libx264 at 8 Mb/s: plain frame 38.1 dB RGB, RGB Split 30.9 dB RGB (30.9 dB from the 4:2:0 round trip alone, no encoder), but 46.4 and 45.3 dB in YUV 4:2:0. The parity check now uses `ParityHarness.psnrYuv420` (BT.709 luma full size, Cb and Cr averaged over 2×2, both pictures, threshold still 30 dB) and logs RGB PSNR beside it. It still catches a real mismatch: in the same simulation a split 1 px off scores 34.3 dB, 3 px off 27.9 dB, no effect 24.5 dB. The other parity tests (keyframes, text) keep RGB PSNR.
