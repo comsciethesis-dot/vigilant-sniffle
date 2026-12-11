@@ -39,7 +39,9 @@ class ThermalMonitor(context: Context) {
     fun start() {
         if (started) return
         started = true
-        power.addThermalStatusListener(appContext.mainExecutor, listener)
+        // Where the system refuses the listener (it throws on some builds and in tests), the poll still reads the status.
+        runCatching { power.addThermalStatusListener(appContext.mainExecutor, listener) }
+            .onFailure { VLog.w(TAG, "No thermal status listener (${it.message}); reading the status every ${POLL_MS / 1000} s instead") }
         main.post(poll)
     }
 

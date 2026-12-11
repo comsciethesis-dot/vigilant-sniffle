@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 20:20 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part A, preview performance, 0.6.0-m6a: first push, CI pending)._
+_Last updated: 2026-12-11 21:10 UTC, on branch `claude/project-thread-ln1zm6` (Milestone 6 Part A, preview performance, 0.6.0-m6a: fix for the first CI run pushed, CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -36,11 +36,11 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 - Workflow: `.github/workflows/android.yml` (build job on every push: `assembleDebug testDebugUnitTest`, manifest policy, APK gate, `debug-latest` release; emulator job only on workflow_dispatch). The emulator log filter now includes `PerformanceRenderTest` and `ProxyMaker`.
 - `main` (0.5.2-m5c): green, run 48849308964 on the PR #17 branch (build 701 unit tests, 698 passed, 3 skipped; emulator 38 tests, 37 passed, 1 skipped).
-- This branch: first push of Part A; build and emulator runs pending.
+- This branch: run 48863380133 compiled everything but `:feature:editor:testDebugUnitTest` failed 95 of 121 tests, all with `RuntimeException: Thermal status listener failed to set` (Robolectric refuses `PowerManager.addThermalStatusListener`). Fixed: `ThermalMonitor.start` now treats a refused listener as "poll only" (the 10 s poll reads the status too). Re-run pending.
 
 ## Open problems
 
-- Part A is not built yet anywhere: this environment has no Android SDK; CI is the first build.
+- Part A compiles on CI (run 48863380133); unit tests and the emulator job still have to pass. This environment has no Android SDK.
 - Colour, the transition follow-ups and everything in Part A haven't been checked on the phone (list in DEVELOPMENT_STATUS.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
 - LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
