@@ -52,6 +52,7 @@ data class CropRect(val left: Double = 0.0, val top: Double = 0.0, val right: Do
  * - [flipH], [flipV]: mirror the picture inside its box.
  * - [opacity]: 0..1.
  * - [background], [backgroundColor] (ARGB): drawn over the whole canvas under this clip.
+ * - [mask]: a shape mask (VID-12) in the clip's own box.
  */
 @Serializable
 data class ClipVisual(
@@ -69,6 +70,8 @@ data class ClipVisual(
     val background: BackgroundKind = BackgroundKind.NONE,
     val backgroundColor: Long = 0xFF000000,
     val blend: BlendMode = BlendMode.NORMAL,
+    /** A shape mask (VID-12, schema v14), or null for none. Not animated by keyframes. */
+    val mask: ClipMask? = null,
 ) {
     /** True if the transform part (position, scale, rotation) is the default. */
     val isIdentityTransform: Boolean get() = x == 0.0 && y == 0.0 && scale == 1.0 && scaleX == 1.0 && scaleY == 1.0 && normalizedRotation(rotation) == 0.0
@@ -83,6 +86,7 @@ data class ClipVisual(
         rotation = if (rotation.isFinite()) rotation.coerceIn(-MAX_ROTATION, MAX_ROTATION) else 0.0,
         crop = crop.clamped(),
         opacity = opacity.coerceIn(0.0, 1.0),
+        mask = mask?.clamped(),
     )
 
     companion object {

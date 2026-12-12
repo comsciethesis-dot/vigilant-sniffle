@@ -198,7 +198,8 @@ object FramePlanner {
             clipStartUs = clip.startUs,
             clipEndUs = clip.endUs,
             placement = placement,
-            opaque = item.type == MediaType.VIDEO || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS,
+            // A mask (VID-12) or a packed alpha (AI-06) lets what is below show through.
+            opaque = look.mask == null && ((item.type == MediaType.VIDEO && m.packedAlpha == null) || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS),
             visual = look,
             geometry = geometry,
         )

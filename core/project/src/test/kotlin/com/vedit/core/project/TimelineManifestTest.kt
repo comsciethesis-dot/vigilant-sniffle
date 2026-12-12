@@ -45,7 +45,12 @@ class TimelineManifestTest {
         val v2Json = ManifestCodec.json.parseToJsonElement(codec.encode(migrated)).jsonObject
         val v2Settings = v2Json.getValue("settings").jsonObject
         assertEquals(JsonPrimitive(false), v2Settings["originalAspect"])
-        val comparable = v2Json - "timeline" - "fonts" - "master" + ("settings" to JsonObject(v2Settings - "originalAspect"))
+        // packedAlpha (v14, AI-06) is added to every media item's metadata as null.
+        val media = kotlinx.serialization.json.JsonArray(v2Json.getValue("media").let { it as kotlinx.serialization.json.JsonArray }.map { m ->
+            val item = m.jsonObject
+            JsonObject(item + ("metadata" to JsonObject(item.getValue("metadata").jsonObject - "packedAlpha")))
+        })
+        val comparable = v2Json - "timeline" - "fonts" - "master" + ("settings" to JsonObject(v2Settings - "originalAspect")) + ("media" to media)
         assertEquals(JsonObject(v1Json + ("schemaVersion" to JsonPrimitive(ManifestCodec.CURRENT_SCHEMA_VERSION))), JsonObject(comparable))
     }
 
@@ -63,13 +68,13 @@ class TimelineManifestTest {
 
     /** Acceptance criterion 2: a manifest from a newer version is refused, never guessed at. */
     @Test fun newerManifestIsRefused() {
-        val newer = codec.encode(codec.decode(v1Fixture())).replace("\"schemaVersion\": 13", "\"schemaVersion\": 14")
+        val newer = codec.encode(codec.decode(v1Fixture())).replace("\"schemaVersion\": 14", "\"schemaVersion\": 15")
         try {
             codec.decode(newer)
             fail()
         } catch (e: ManifestException.NewerVersion) {
-            assertEquals(14, e.found)
-            assertEquals(13, e.supported)
+            assertEquals(15, e.found)
+            assertEquals(14, e.supported)
             assertTrue(e.message!!.contains("newer version of VEDIT Studio"))
         }
     }
@@ -83,7 +88,7 @@ class TimelineManifestTest {
         assertTrue(store.readManifestBytes(id).toString(Charsets.UTF_8).contains("\"schemaVersion\": 1")) // opening does not rewrite
         store.save(loaded)
         val text = store.readManifestBytes(id).toString(Charsets.UTF_8)
-        assertTrue(text.contains("\"schemaVersion\": 13"))
+        assertTrue(text.contains("\"schemaVersion\": 14"))
         assertTrue(text.contains("\"timeline\""))
         assertEquals(loaded.copy(modifiedAtMs = store.loadOrThrow(id).modifiedAtMs), store.loadOrThrow(id))
     }
@@ -97,7 +102,7 @@ class TimelineManifestTest {
         val store = env.store()
         val result = VeditArchive(store).import(ByteArrayInputStream(out.toByteArray()))
         assertEquals(Timeline(), result.manifest.timeline)
-        assertTrue(store.readManifestBytes(result.manifest.id).toString(Charsets.UTF_8).contains("\"schemaVersion\": 13"))
+        assertTrue(store.readManifestBytes(result.manifest.id).toString(Charsets.UTF_8).contains("\"schemaVersion\": 14"))
     }
 
     /** Acceptance criterion 7: a timeline with 500 clips saves and loads back identical. */

@@ -25,12 +25,12 @@ class ManifestV13Test {
         val v12Json = ManifestCodec.json.parseToJsonElement(v12Fixture()).jsonObject
         assertEquals(12, (v12Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v12Fixture())
-        assertEquals(13, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         assertTrue("the fixture has cues", m.timeline.allClips().any { it.second.kind == ClipKind.SUBTITLE })
         assertTrue(m.timeline.allClips().all { it.second.wordTimes == null })
         val v13Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v13 field is added", v12Json, stripV13(v13Json))
-        assertEquals("the migration writes exactly what the v13 code writes", v13Json, Migrations.v12ToV13(v12Json))
+        assertEquals("the migration writes exactly what the v13 code writes", stripV14(v13Json), Migrations.v12ToV13(v12Json))
     }
 
     @Test fun aV12FileThatAlreadyHasWordTimesIsRefused() {

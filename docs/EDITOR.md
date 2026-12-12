@@ -143,6 +143,7 @@ Select a video or photo clip (Transform, Stretch, Layer, Opacity and Blend also 
 | **Speed** (videos and audio) | Slider 0.25x–4x; **Keep pitch** (on by default). The clip gets longer or shorter, its linked sound follows, and later clips on those tracks move along |
 | **Freeze** (videos) | Splits at the playhead and inserts a 3-second still of that frame |
 | **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
+| **Mask** (videos and photos, Milestone 8) | **None**, **Linear** (keeps the side above a line), **Mirror** (a band), **Circle**, **Rectangle**. With a mask: a slider for the value picked next to it: **Size**, **Feather** (soft edge), **Move X**, **Move Y**, **Width**, **Height**, **Rotate**, **Round** (rectangle corners); **Invert** keeps the outside. The mask moves, zooms and turns with the clip; what is below shows through. Each change is one undo step. Masks are not animated by keyframes yet |
 | **Replace** | Opens the photo picker; the new video or photo takes the clip's place, length, speed and look |
 | **Layer** (also for text) | **Bring forward**, **Send backward** (one layer), **Bring to front**, **Send to back**. The clip moves to the track above or below, or onto a new track when that one is busy; clips never overlap |
 

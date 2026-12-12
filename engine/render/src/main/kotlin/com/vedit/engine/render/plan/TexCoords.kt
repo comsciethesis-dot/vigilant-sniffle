@@ -22,8 +22,23 @@ object TexCoords {
     val FLIP_Y: FloatArray get() = affine(1f, 0f, 0f, -1f, 0f, 1f)
 
     /** For a video frame: the SurfaceTexture's own [surfaceTextureMatrix] after the flip and rotation. */
-    fun video(rotationDegrees: Int, surfaceTextureMatrix: FloatArray): FloatArray =
-        multiply(surfaceTextureMatrix, multiply(FLIP_Y, rotation(rotationDegrees)))
+    fun video(rotationDegrees: Int, surfaceTextureMatrix: FloatArray, pack: FloatArray = IDENTITY): FloatArray =
+        multiply(surfaceTextureMatrix, multiply(FLIP_Y, multiply(pack, rotation(rotationDegrees))))
+
+    /**
+     * Packed-alpha videos (AI-06): maps the picture's own coded coordinates (0..1, y down) into its half of the coded
+     * frame ([matte] false) or into the alpha's half ([matte] true). [codedAlong] is the coded frame's size in pixels
+     * along the packing axis; each half is inset by half of one of its texels so linear filtering never mixes the two.
+     */
+    fun packed(layout: com.vedit.core.model.PackedAlpha, matte: Boolean, codedAlong: Int): FloatArray {
+        val inset = 0.5f / codedAlong.coerceAtLeast(2)
+        val span = 0.5f - 2 * inset
+        val start = (if (matte) 0.5f else 0f) + inset
+        return when (layout) {
+            com.vedit.core.model.PackedAlpha.BELOW -> affine(1f, 0f, 0f, span, 0f, start)
+            com.vedit.core.model.PackedAlpha.RIGHT -> affine(span, 0f, 0f, 1f, start, 0f)
+        }
+    }
 
     /** For a photo uploaded from a bitmap (row 0 is the top, at t = 0): rotation only. */
     fun photo(): FloatArray = IDENTITY

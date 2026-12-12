@@ -10,6 +10,7 @@ import com.vedit.engine.render.decode.Transfer
  */
 internal class VideoPrograms(egl: EglCore) {
     private val sdr = LayerProgram.external(Shaders.VIDEO_SDR)
+    private var packed: LayerProgram? = null
     private var hdrYuv: LayerProgram? = null
     private var hdrRgb: LayerProgram? = null
     private var hdrYuvFailed = !egl.extensions.contains("GL_EXT_YUV_target")
@@ -28,8 +29,12 @@ internal class VideoPrograms(egl: EglCore) {
         return hdrRgb ?: LayerProgram.external(Shaders.VIDEO_HDR_RGB).also { hdrRgb = it }
     }
 
+    /** Packed-alpha videos (AI-06), compiled on first use. This app writes them in SDR only. */
+    fun packedAlpha(): LayerProgram = packed ?: LayerProgram.external(Shaders.VIDEO_SDR_PACKED).also { packed = it }
+
     fun release() {
         sdr.release()
+        packed?.release()
         hdrYuv?.release()
         hdrRgb?.release()
     }

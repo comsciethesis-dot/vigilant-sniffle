@@ -22,6 +22,8 @@ import com.vedit.core.model.timeline.CaptionEdits
 import com.vedit.core.model.timeline.CleanedSoundEdits
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.CutoutEdits
+import com.vedit.core.model.ai.VideoCutout
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.RecordingEdits
 import com.vedit.core.model.timeline.ReplaceEdits
@@ -185,7 +187,57 @@ class AiEditActions internal constructor(private val vm: EditorViewModel, privat
      * Remove background (AI-05): the selected photo clip's subject, cut out by the default segmentation model into a
      * transparent PNG in the project's folder, replaces the photo in the clip (one undoable edit). The photo is kept.
      */
-    fun removeBackground() = vm.launch {
+    /** The one video clip selected (with or without its linked sound), not a freeze frame or a cut-out already. */
+    fun selectedVideo(): Clip? {
+        val m = vm.session?.manifest?.value ?: return null
+        val clip = vm.view.value.selection.mapNotNull { m.timeline.clip(it) }.filter { it.kind == ClipKind.VIDEO }.singleOrNull() ?: return null
+        if (clip.frozen) return null
+        return clip.takeIf { m.media.firstOrNull { it.id == clip.mediaId }?.metadata?.packedAlpha == null }
+    }
+
+    fun removeBackground() {
+        if (selectedVideo() != null) return removeVideoBackground()
+        removePhotoBackground()
+    }
+
+    /**
+     * AI-06: the selected video clip's part of its source, every frame through the segmenter, into a packed-alpha video
+     * that the clip then shows (same place, timing, speed and look; its linked sound stays the original's).
+     */
+    private fun removeVideoBackground() = vm.launch {
+        val m = vm.session?.manifest?.value ?: return@launch
+        val clip = selectedVideo() ?: return@launch
+        val item = m.media.firstOrNull { it.id == clip.mediaId } ?: return@launch
+        if (item.id in vm.missing.value) return@launch vm.showMessage("\"${item.displayName}\" is offline. Relink it first.")
+        val model = modelFor(AiTask.IMAGE_SEGMENTATION) ?: return@launch vm.showMessage("Import a MediaPipe image segmentation model (for example selfie_segmenter.tflite) in AI Studio first.")
+        val dir = vm.recordingsDir() ?: return@launch
+        val stamp = stamp()
+        val out = File(dir, "cutout-$stamp.mp4")
+        val result = File(dir, ".cutout-$stamp.json")
+        val (from, until) = CutoutEdits.sourceRange(clip)
+        val end = run(AiJob.RemoveVideoBackground(client.newId(), AiImageInput(item.uri, item.displayName), model.id, out.path, result.path, from, until))
+        if (end == null) {
+            result.delete()
+            return@launch
+        }
+        val cut = readAndDelete(result) { AiWire.json.decodeFromString(VideoCutout.serializer(), it) }
+        if (cut == null) {
+            out.delete()
+            return@launch vm.showMessage("The cut-out's details could not be read; nothing was changed.")
+        }
+        val session = vm.session ?: return@launch
+        val added = library.addGenerated(session, out) { meta ->
+            meta.copy(packedAlpha = cut.layout, width = cut.pictureWidth, height = cut.pictureHeight, rotationDegrees = cut.rotationDegrees)
+        }.getOrElse { e ->
+            out.delete()
+            return@launch vm.showMessage("The cut-out could not be added: ${e.message}")
+        }
+        if (vm.edit { t, fm -> CutoutEdits.show(t, fm, clip.id, added.id, cut.firstFrameUs, added.metadata.durationUs ?: cut.durationUs) }) {
+            vm.showInfo("${end.message ?: "Background removed."} The original video is unchanged and its sound keeps playing; Undo brings it back.")
+        }
+    }
+
+    private fun removePhotoBackground() = vm.launch {
         val m = vm.session?.manifest?.value ?: return@launch
         val clip = vm.view.value.selection.singleOrNull()?.let { m.timeline.clip(it) }?.takeIf { it.kind == ClipKind.IMAGE } ?: return@launch
         val item = m.media.firstOrNull { it.id == clip.mediaId } ?: return@launch

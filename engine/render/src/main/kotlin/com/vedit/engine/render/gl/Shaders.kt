@@ -21,10 +21,46 @@ internal object Shaders {
 in vec2 aPos;
 uniform mat4 uPosMatrix;
 uniform mat4 uTexMatrix;
+uniform mat4 uMatteMatrix;
 out vec2 vTex;
+out vec2 vQuad;
+out vec2 vMatte;
 void main() {
     gl_Position = uPosMatrix * vec4(aPos, 0.0, 1.0);
     vTex = (uTexMatrix * vec4(aPos, 0.0, 1.0)).xy;
+    vQuad = aPos;
+    vMatte = (uMatteMatrix * vec4(aPos, 0.0, 1.0)).xy;
+}
+"""
+
+    /**
+     * Shape masks (VID-12), the formulas of [com.vedit.core.model.visual.MaskMath]: the quad point is taken to the
+     * mask's own frame in pixels ([uMaskRow0], [uMaskRow1]), the shape's signed distance there is turned into
+     * coverage over a soft edge of [uMaskFeather] pixels. Shape 0 is no mask, so unmasked layers cost one branch.
+     */
+    private const val MASK = """
+uniform int uMaskShape; // 0 none, 1 linear, 2 mirror, 3 circle, 4 rectangle
+uniform vec3 uMaskRow0;
+uniform vec3 uMaskRow1;
+uniform vec2 uMaskHalf;
+uniform float uMaskRound;
+uniform float uMaskFeather;
+uniform int uMaskInvert;
+in vec2 vQuad;
+float maskCoverage() {
+    if (uMaskShape == 0) return 1.0;
+    vec3 q = vec3(vQuad, 1.0);
+    vec2 p = vec2(dot(uMaskRow0, q), dot(uMaskRow1, q));
+    float d;
+    if (uMaskShape == 1) d = p.y;
+    else if (uMaskShape == 2) d = abs(p.y) - uMaskHalf.y;
+    else if (uMaskShape == 3) d = (length(p / uMaskHalf) - 1.0) * min(uMaskHalf.x, uMaskHalf.y);
+    else {
+        vec2 r = abs(p) - uMaskHalf + uMaskRound;
+        d = length(max(r, 0.0)) + min(max(r.x, r.y), 0.0) - uMaskRound;
+    }
+    float c = smoothstep(0.0, 1.0, 0.5 - d / uMaskFeather);
+    return uMaskInvert == 1 ? 1.0 - c : c;
 }
 """
 
@@ -36,6 +72,7 @@ void main() {
      * The formulas are the separable W3C modes, the same as BlendMath in :core:model.
      */
     private const val FINISH = """
+$MASK
 uniform float uOpacity;
 uniform int uBlend; // 0 normal, 1 multiply, 2 screen, 3 overlay, 4 lighten, 5 darken
 uniform sampler2D uDst;
@@ -48,6 +85,7 @@ vec3 blendFn(vec3 cb, vec3 cs) {
     return cs;
 }
 vec4 finish(vec4 src) {
+    src *= maskCoverage();
     float a = src.a * uOpacity;
     if (uBlend == 0) return src * uOpacity;
     vec3 cs = src.a > 0.0 ? src.rgb / src.a : vec3(0.0);
@@ -66,6 +104,25 @@ out vec4 outColor;
 $FINISH
 void main() {
     outColor = finish(vec4(texture(uTex, vTex).rgb, 1.0));
+}
+"""
+
+    /**
+     * Packed-alpha videos (AI-06): the picture is sampled at [vTex] and its alpha, stored as grey in the other half of the
+     * same frame, at [vMatte] ([com.vedit.engine.render.plan.TexCoords.packed]). One decoder, so picture and matte can't
+     * drift apart. The result is premultiplied like a photo's.
+     */
+    val VIDEO_SDR_PACKED = """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+uniform samplerExternalOES uTex;
+in vec2 vTex;
+in vec2 vMatte;
+out vec4 outColor;
+$FINISH
+void main() {
+    float a = clamp(texture(uTex, vMatte).g, 0.0, 1.0);
+    outColor = finish(vec4(texture(uTex, vTex).rgb * a, a));
 }
 """
 

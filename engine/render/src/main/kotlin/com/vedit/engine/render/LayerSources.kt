@@ -3,6 +3,7 @@ package com.vedit.engine.render
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Handler
+import com.vedit.core.model.PackedAlpha
 import com.vedit.core.model.VLog
 import com.vedit.core.model.proxy.ProxyRef
 import com.vedit.core.model.timeline.ClipKind
@@ -31,6 +32,8 @@ internal class LayerSource(
     val fullRange: Boolean,
     /** Decoded from the media's proxy file (PRV-08) rather than the original. */
     val proxy: Boolean = false,
+    /** A packed-alpha video (AI-06): upright picture coordinates to its alpha's texture coordinates; null otherwise. */
+    val uprightToMatte: FloatArray? = null,
 )
 
 /**
@@ -85,6 +88,13 @@ internal class LayerSources(
             val m = layer.media.metadata
             val rotation = Fit.normalizeRotation(m.rotationDegrees)
             val (w, h) = VisualGeometry.upright(m.width ?: p.canvas.width, m.height ?: p.canvas.height, rotation)
+            val packed = m.packedAlpha
+            if (packed != null) {
+                // AI-06: the picture and its alpha share one coded frame; the program reads both halves.
+                val along = 2 * (if (packed == PackedAlpha.BELOW) m.height ?: h else m.width ?: w)
+                return LayerSource(videoPrograms.packedAlpha(), d.texture, d.texMatrix(rotation, TexCoords.packed(packed, false, along)), w, h,
+                    Transfer.SDR, d.fullRange, proxy != null, d.texMatrix(rotation, TexCoords.packed(packed, true, along)))
+            }
             return LayerSource(videoPrograms.forTransfer(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange, proxy != null)
         }
         // Photos are decoded upright, at most at the size they can be shown on this canvas.

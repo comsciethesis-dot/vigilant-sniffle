@@ -160,8 +160,31 @@ fun stripV6(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization
 /** A v10 (or later) manifest's JSON without the v10 fields (clip video effects, keyframed effect settings), as format 9. */
 /** A v11 manifest as the v10 code wrote it: tracks without `transitions` (FX-08). */
 /** A v12 manifest (or newer) as v11 wrote it: no `lutId` on video effects (COL-06). */
-fun stripV13(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+/** A v14 (or later) manifest's JSON without the v14 fields (masks, packed alpha), as format 13. */
+fun stripV14(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(newer.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c ->
+            val clip = obj(c)
+            val visual = clip["visual"]?.let { kotlinx.serialization.json.JsonObject(obj(it) - "mask") }
+            kotlinx.serialization.json.JsonObject(if (visual != null) clip + ("visual" to visual) else clip)
+        }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    val media = (newer.getValue("media") as kotlinx.serialization.json.JsonArray).map { m ->
+        val item = obj(m)
+        kotlinx.serialization.json.JsonObject(item + ("metadata" to kotlinx.serialization.json.JsonObject(obj(item.getValue("metadata")) - "packedAlpha")))
+    }
+    return kotlinx.serialization.json.JsonObject(newer + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(13)) +
+        ("media" to kotlinx.serialization.json.JsonArray(media)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+fun stripV13(newer0: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val newer = if ((newer0["schemaVersion"] as kotlinx.serialization.json.JsonPrimitive).content.toInt() > 13) stripV14(newer0) else newer0
     val tl = obj(newer.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
         val t = obj(tr)

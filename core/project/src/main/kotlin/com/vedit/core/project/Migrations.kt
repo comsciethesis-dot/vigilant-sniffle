@@ -24,7 +24,37 @@ object Migrations {
         Migration(10, ::v10ToV11),
         Migration(11, ::v11ToV12),
         Migration(12, ::v12ToV13),
+        Migration(13, ::v13ToV14),
     )
+
+    /**
+     * M8 Part A: v13 → v14 adds shape masks to clips (VID-12) and packed-alpha videos (AI-06): every clip's `visual` gets
+     * `mask` null and every media item's `metadata` gets `packedAlpha` null. A v13 project has neither, so it opens
+     * exactly as it was. A v13 file that already has either field is refused.
+     */
+    fun v13ToV14(v13: JsonObject): JsonObject {
+        val timeline = v13["timeline"] as? JsonObject ?: error("a format 13 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                val visual = c["visual"] as? JsonObject
+                if (visual == null) c else {
+                    require("mask" !in visual) { "a format 13 clip already has a mask" }
+                    JsonObject(c + ("visual" to JsonObject(visual + ("mask" to JsonNull))))
+                }
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        val media = (v13["media"] as? JsonArray ?: JsonArray(emptyList())).map { item ->
+            val i = item as JsonObject
+            val meta = i["metadata"] as? JsonObject ?: error("a format 13 media item has no metadata")
+            require("packedAlpha" !in meta) { "a format 13 media item already has packed alpha" }
+            JsonObject(i + ("metadata" to JsonObject(meta + ("packedAlpha" to JsonNull))))
+        }
+        return JsonObject(v13 + ("schemaVersion" to JsonPrimitive(14)) + ("media" to JsonArray(media)) +
+            ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M7 Part B: v12 → v13 adds measured word times to subtitle cues (AI-03): every clip gets `wordTimes` null. A v12

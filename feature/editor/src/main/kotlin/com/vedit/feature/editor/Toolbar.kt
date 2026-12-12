@@ -269,7 +269,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     AudioClipTools(vm, view, timeline)
                     AiSoundTools(vm, view, timeline)
                     val photo = a.selectedPhoto()
-                    AiPhotoTools(vm, photo != null)
+                    AiPhotoTools(vm, photo != null, vm.ai.selectedVideo() != null)
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
                         linked -> Tool(Icons.Outlined.LinkOff, "Unlink", onClick = a::toggleLink)

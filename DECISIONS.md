@@ -528,3 +528,19 @@ A pre-rendered video matte needs a new kind of track the compositor decodes in s
 
 Milestone 7 Part C ships as 0.7.2-m7c, versionCode 23, same debug keystore, installs over 0.7.1-m7b. No manifest schema change (still 13): cut-outs are ordinary photo media items.
 
+
+### 2026-12-12 — Milestone 8 in parts
+
+Milestone 8 is split into parts, each its own PR merged on fully green CI (build job and emulator job). Part A (0.8.0-m8a): shape masks (VID-12) and video background removal (AI-06). Part B: speed ramps (VID-14) and reverse (VID-15). Part C: scene detection (VID-13), beats to markers (AUD-15), aligning recordings (AUD-16), track groups (TL-07). Part D: stabilization (VID-16), tracking (VID-18), smart reframe (AI-12). Part E: the remaining STRETCH items (AI-11, AI-13..AI-16, VID-17, EXP-15) are built where the locked runtimes allow it, otherwise marked BLOCKED with the reason.
+
+### 2026-12-12 — Shape masks (VID-12)
+
+A mask is part of a clip's look (`ClipVisual.mask`, schema 14) and lives in the clip's own box (the cropped picture as placed, before its rotation), so it follows every move, zoom and turn of the clip, as in CapCut. Shapes: Linear, Mirror, Circle, Rectangle (with rounded corners), each with Invert and a soft edge. The mask is applied inside the layer shaders themselves (a signed distance in pixels of the box, turned into coverage over the feather), not by an extra render pass, so an unmasked layer costs one branch and a masked one no extra buffer: no preview or export slowdown. The same formulas are in `MaskMath` for the tests. Masks apply to video and photo clips; text clips have none. Masks are not animated by keyframes in this part (KF values unchanged); a later part may add that with its own migration.
+
+### 2026-12-12 — AI-06 as packed-alpha video, not a separate matte track
+
+The plan was a matte track decoded beside the video. Instead, the cut-out is one H.264 video whose every frame holds the picture and, beside it, its alpha as grey ("packed alpha": below the picture for landscape frames, to its right for portrait ones, in the stored orientation). The compositor decodes it with one decoder and one shader reads both halves, so the alpha can never be a frame off the picture, a second decoder is never needed (the decoder budget counts the frame's doubled pixels), and preview and export share it. The picture half is copied from the decoder's own YUV (no colour conversion); the alpha is the segmenter's confidence, upright at most 512 px for the model, turned back and scaled bilinearly. The video covers only the clip's part of the source (plus 0.1 s), with times shifted so frame 0 is the first frame shown; the clip then shows it with the same timing (`CutoutEdits`), and its linked sound keeps playing from the original. Sizes are shrunk in eighths only when the phone's H.264 encoder reports it can't take the doubled frame (`isSizeSupported`). Packed videos get no proxies. HDR sources are refused with the reason (the pipeline is 8-bit SDR). MediaMuxer can't store a marker for the packing, so it lives in the media item's metadata (`MediaMetadata.packedAlpha`, schema 14).
+
+### 2026-12-12 — Version code 24
+
+Milestone 8 Part A ships as 0.8.0-m8a, versionCode 24, same debug keystore, installs over 0.7.2-m7c. Projects saved by it use manifest schema 14 (masks, packed alpha); 0.7.2-m7c refuses them with its "newer version" message.

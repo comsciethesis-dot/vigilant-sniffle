@@ -62,4 +62,6 @@ Select a photo clip:
 
 - **Remove background** (needs a subject segmentation model): the photo's subject is cut out by the model into a transparent PNG in the project's folder (at the photo's size, up to 4096 pixels on the longer side), and the clip shows the cut-out instead of the photo, with its position, size, effects and keyframes unchanged. Whatever is below the clip on the timeline (or the background colour) shows through. The original photo is never changed; **Undo** brings it back. If the model finds no subject (for example a selfie model on a landscape), it says so and nothing changes.
 
-Background removal for video (a moving matte, AI-06) is not in this milestone; see DECISIONS.md (2026-12-12).
+Select a video clip (Milestone 8 Part A):
+
+- **Remove background** (same model): every frame of the part of the video the clip shows goes through the model, with progress and **Cancel** over the preview. The result is a new video in the project's folder whose frames carry the picture and its transparency side by side; the clip shows it with the same start, length, speed and look, and the clip's sound keeps playing from the original file. Whatever is below the clip shows through, in the preview and in exports alike. The original video is never changed; **Undo** brings it back. Long clips take a while (each frame is analysed); HDR videos are refused with that reason. A model made for people (the selfie model) keeps people only.

@@ -77,7 +77,9 @@ object Proxies {
 
     /** True if [item] is a video that a proxy at [quality] would make smaller. */
     fun helps(item: MediaItem, quality: ProxyQuality): Boolean {
-        if (item.type != MediaType.VIDEO) return false
+        // Packed-alpha videos (AI-06) are this app's own output, already sized for editing; a proxy would have to keep
+        // both halves of every frame, so they get none.
+        if (item.type != MediaType.VIDEO || item.metadata.packedAlpha != null) return false
         val m = item.metadata
         return size(m.width ?: 0, m.height ?: 0, quality) != null
     }

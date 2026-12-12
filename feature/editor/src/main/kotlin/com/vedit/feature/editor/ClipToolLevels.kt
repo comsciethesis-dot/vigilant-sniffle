@@ -108,6 +108,7 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (visual != null) {
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
+        if (maskable(visual)) Tool(MASK_ICON, MASK_TOOL) { open(ClipLevel.MASK) }
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
         // FX-01: an effect clip spanning this clip, applied to this clip's layer.
         Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
@@ -206,6 +207,7 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
         }
         ClipLevel.LAYER -> if (clip != null) LayerTools(vm)
+        ClipLevel.MASK -> if (clip != null && maskable(clip)) MaskLevelTools(vm, clip)
         else -> Unit // text levels: TextLevelTools
     }
 }

@@ -82,6 +82,24 @@ sealed interface AiJob {
         override val label: String get() = "Removing the background of ${input.name}"
     }
 
+    /**
+     * Cut the subject of video [input] out of its background (AI-06) with segmentation model [modelId], from source time
+     * [fromUs] to [untilUs]: a packed-alpha MP4 (picture and alpha in each frame, no sound) written to [outPath], and a
+     * [VideoCutout] to [resultPath]. The video itself is only read.
+     */
+    @Serializable @SerialName("remove_video_background")
+    data class RemoveVideoBackground(
+        override val id: String,
+        val input: AiImageInput,
+        val modelId: String,
+        val outPath: String,
+        val resultPath: String,
+        val fromUs: Long,
+        val untilUs: Long,
+    ) : AiJob {
+        override val label: String get() = "Removing the background of ${input.name}"
+    }
+
     /** Find faces or objects in picture [input] (AI-07) with detection model [modelId]; writes [Detections] to [resultPath]. */
     @Serializable @SerialName("detect")
     data class Detect(override val id: String, val input: AiImageInput, val modelId: String, val resultPath: String) : AiJob {
@@ -94,6 +112,23 @@ sealed interface AiJob {
         override val label: String get() = "Trying the model on the ${accelerator.label}"
     }
 }
+
+/**
+ * What a video cut-out (AI-06) wrote: how its frames are packed, the picture part's coded size, the source time of its
+ * first frame (its frame at 0 shows that moment of the original), its length, frames, and how much of the picture was
+ * kept on average.
+ */
+@Serializable
+data class VideoCutout(
+    val layout: com.vedit.core.model.PackedAlpha,
+    val pictureWidth: Int,
+    val pictureHeight: Int,
+    val rotationDegrees: Int,
+    val firstFrameUs: Long,
+    val durationUs: Long,
+    val frames: Int,
+    val subjectShare: Double,
+)
 
 /** A picture to work on: its content URI and name. */
 @Serializable
