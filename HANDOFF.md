@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 07:35 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part C starting: picture tools with MediaPipe)._
+_Last updated: 2026-12-12 08:05 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part C starting: MediaPipe Tasks 1.3.0 is current; CI prints its API for the engine code)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 

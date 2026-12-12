@@ -46,12 +46,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Show the latest versions of pinned Google Maven libraries
-        # Information only: the versions are pinned in gradle/libs.versions.toml; this shows what is newer.
+        # Information only: the versions are pinned in gradle/libs.versions.toml; this shows what is newer, and the
+        # public API and manifest of the MediaPipe Tasks version in use (this repository's sandbox can't reach Google Maven).
         run: |
-          for a in com/google/mediapipe/tasks-vision; do
+          for a in com/google/mediapipe/tasks-vision com/google/mediapipe/tasks-core; do
             echo "$a: $(curl -sf https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml | grep -oE '<(latest|release)>[^<]*' | tr '\n' ' ')"
-            curl -sf https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml | grep -oE '<version>[^<]*' | tail -n 8 | tr '\n' ' '; echo
           done
+          v=1.3.0; mkdir -p /tmp/mp && cd /tmp/mp
+          for a in tasks-vision tasks-core; do
+            curl -sfo $a.aar https://dl.google.com/dl/android/maven2/com/google/mediapipe/$a/$v/$a-$v.aar && mkdir -p $a && unzip -qo $a.aar -d $a
+            curl -sf https://dl.google.com/dl/android/maven2/com/google/mediapipe/$a/$v/$a-$v.pom | grep -E "artifactId|<version>" | tr -s ' ' | head -30
+            echo "== $a manifest"; cat $a/AndroidManifest.xml
+          done
+          for c in com.google.mediapipe.tasks.core.BaseOptions\$Builder com.google.mediapipe.tasks.core.Delegate \
+                   com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter\$ImageSegmenterOptions\$Builder com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenterResult \
+                   com.google.mediapipe.tasks.vision.facedetector.FaceDetector com.google.mediapipe.tasks.vision.facedetector.FaceDetector\$FaceDetectorOptions\$Builder com.google.mediapipe.tasks.vision.facedetector.FaceDetectorResult \
+                   com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector\$ObjectDetectorOptions\$Builder com.google.mediapipe.tasks.vision.objectdetector.ObjectDetectorResult \
+                   com.google.mediapipe.tasks.components.containers.Detection com.google.mediapipe.tasks.components.containers.Category \
+                   com.google.mediapipe.framework.image.BitmapImageBuilder com.google.mediapipe.framework.image.ByteBufferExtractor com.google.mediapipe.framework.image.MPImage; do
+            javap -cp tasks-vision/classes.jar:tasks-core/classes.jar "$c" 2>&1 | grep -v "^Compiled" | head -40
+          done
+          ls tasks-vision/jni/* tasks-core/jni/* 2>/dev/null | head; du -sh tasks-vision/jni tasks-core/jni 2>/dev/null
       - name: Manifest policy unit tests (buildSrc)
         run: ./gradlew -p buildSrc test
 
