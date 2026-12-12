@@ -4,9 +4,11 @@ _Last updated: 2026-12-12, Milestone 7 Part C (MediaPipe picture tools), 0.7.2-m
 
 ## Where milestone work stopped
 
-## Milestone 7 Part C (MediaPipe picture tools, CI pending)
+## Milestone 7 Part C (MediaPipe picture tools, CI fully green)
 
-AI-05 Remove background (photo clips), AI-07 face and object detection (AI Studio › Try on a photo), AI-09 CPU or GPU for picture models: IMPLEMENTED (FEATURES.md). AI-06 (video matte) moved to Milestone 8 (DECISIONS.md 2026-12-12). New module `:ai:vision` (MediaPipe Tasks vision 1.3.0). Local JVM: `VisionModelsTest` 2/2, `ModelDetectorTest` 9/9, `ModelImportTest` 8/8. Android build, Robolectric (`AiStudioTest`, `EditorAiTest`) and emulator `VisionJobsTest` results: CI, see HANDOFF.md "CI status".
+CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. On the emulator (`VisionJobsTest`): renamed files recognised by content; cut-out of portrait.jpg in 269 ms, 51% kept, corners alpha 0, centre 255; BlazeFace found the face (score 0.92); EfficientDet-Lite0 found the cats; the GPU was refused ("Failed to compile model") and the model stayed on the CPU with that reason.
+
+AI-05 Remove background (photo clips), AI-07 face and object detection (AI Studio › Try on a photo), AI-09 CPU or GPU for picture models: IMPLEMENTED (FEATURES.md). AI-06 (video matte) moved to Milestone 8 (DECISIONS.md 2026-12-12). New module `:ai:vision` (MediaPipe Tasks vision 1.3.0). Local JVM: `VisionModelsTest` 2/2, `ModelDetectorTest` 9/9, `ModelImportTest` 8/8. Robolectric `AiStudioTest` and `EditorAiTest` passed in the same run.
 
 ### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part C)
 
@@ -174,6 +176,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part C: get CI fully green (push build and the emulator job), open the PR and merge it. Then Milestone 8; see HANDOFF.md "Next steps".
+0. Milestone 7 Part C: CI fully green; merge PR #23. Then Milestone 8; see HANDOFF.md "Next steps".
 
 1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).
