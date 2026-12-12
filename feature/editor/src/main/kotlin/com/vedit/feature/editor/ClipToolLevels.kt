@@ -207,7 +207,6 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
         }
         ClipLevel.LAYER -> if (clip != null) LayerTools(vm)
-        ClipLevel.MASK -> if (clip != null && maskable(clip)) MaskLevelTools(vm, clip)
         else -> Unit // text levels: TextLevelTools
     }
 }

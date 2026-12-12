@@ -109,6 +109,7 @@ internal fun MaskShape.icon(): ImageVector = when (this) {
 @Composable
 internal fun MaskLevelTools(vm: EditorViewModel, clip: Clip) {
     val v = vm.visual
+    // [clip] comes from the timeline the toolbar draws, so this level redraws after every edit.
     val look = v.lookOf(clip.id) ?: clip.visual
     val mask = look.mask
     var param by remember(clip.id) { mutableStateOf(MaskParam.SIZE) }
