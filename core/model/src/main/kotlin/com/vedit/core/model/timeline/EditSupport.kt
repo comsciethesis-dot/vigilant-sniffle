@@ -86,8 +86,11 @@ internal fun FrameMath.canonicalKeyframes(c: Clip): Clip {
 }
 
 /** [c]'s keyframes moved [deltaUs] earlier in the clip (its content starts later, as after a head trim), on the frame grid. */
-internal fun FrameMath.keyframesShifted(c: Clip, deltaUs: Long): Clip =
-    if (c.keyframes.isEmpty() || deltaUs == 0L) c else canonicalKeyframes(c.copy(keyframes = c.keyframes.map { it.copy(offsetUs = it.offsetUs - deltaUs) }))
+internal fun FrameMath.keyframesShifted(c: Clip, deltaUs: Long): Clip {
+    // A speed ramp (VID-14) stays with the content too.
+    val ramped = if (c.speedCurve == null || deltaUs == 0L) c else c.copy(speedCurve = SpeedCurves.shifted(c.speedCurve, deltaUs))
+    return if (ramped.keyframes.isEmpty() || deltaUs == 0L) ramped else canonicalKeyframes(ramped.copy(keyframes = ramped.keyframes.map { it.copy(offsetUs = it.offsetUs - deltaUs) }))
+}
 
 /**
  * [c]'s source offset after skipping [frames] frames of timeline (negative: going back), at the clip's
@@ -96,6 +99,8 @@ internal fun FrameMath.keyframesShifted(c: Clip, deltaUs: Long): Clip =
 internal fun FrameMath.advanceSource(c: Clip, frames: Long, sourceInUs: Long = c.sourceInUs): Long = when {
     c.frozen -> sourceInUs
     !c.isMoving -> 0
+    c.speedCurve != null && frames >= 0 -> sourceInUs + c.sourceOffsetAt(timeOf(startFrame(c) + frames) - c.startUs)
+    c.speedCurve != null -> sourceInUs - Speed.sourceSpanCeil(c.startUs - timeOf(startFrame(c) + frames), c.startPercent)
     frames >= 0 -> sourceInUs + Speed.sourceSpan(minSpanUs(frames), c.speedPercent)
     else -> sourceInUs - Speed.sourceSpanCeil(maxSpanUs(-frames), c.speedPercent)
 }
@@ -104,14 +109,14 @@ internal fun FrameMath.advanceSource(c: Clip, frames: Long, sourceInUs: Long = c
  * Most frames a clip starting at [sourceInUs] may last without reading past its source at its speed;
  * null for no limit (photos, freeze frames, or no known source length).
  */
-internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs, speedPercent: Int = c.speedPercent): Long? {
+internal fun FrameMath.maxFramesFrom(c: Clip, sourceInUs: Long = c.sourceInUs, speedPercent: Int? = null): Long? {
     if (!c.isMoving) return null
-    return c.sourceDurationUs?.let { framesWithin(Speed.timelineWithin(it - sourceInUs, speedPercent)) }
+    return c.sourceDurationUs?.let { framesWithin(if (speedPercent != null) Speed.timelineWithin(it - sourceInUs, speedPercent) else c.offsetWithin(it - sourceInUs)) }
 }
 
 /** Most frames a head trim may move [c]'s start earlier before it reads before its source; null for no limit. */
 internal fun FrameMath.maxFramesBefore(c: Clip): Long? =
-    if (!c.isMoving) null else framesWithin(Speed.timelineWithin(c.sourceInUs, c.speedPercent))
+    if (!c.isMoving) null else framesWithin(Speed.timelineWithin(c.sourceInUs, c.startPercent))
 
 /** Video and text tracks are searched from the bottom upwards, audio tracks from the top down. */
 internal fun Timeline.placementOrder(kind: TrackKind): List<Track> =

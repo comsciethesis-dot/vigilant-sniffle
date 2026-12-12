@@ -544,3 +544,11 @@ The plan was a matte track decoded beside the video. Instead, the cut-out is one
 ### 2026-12-12 — Version code 24
 
 Milestone 8 Part A ships as 0.8.0-m8a, versionCode 24, same debug keystore, installs over 0.7.2-m7c. Projects saved by it use manifest schema 14 (masks, packed alpha); 0.7.2-m7c refuses them with its "newer version" message.
+
+### 2026-12-12 — Speed ramps (VID-14)
+
+A ramp is a list of points (timeline offset from the clip's start in microseconds, speed in whole percent, 25 to 400 like constant speed) with straight lines between them, stored as `Clip.speedCurve` (schema 15); it replaces `speedPercent`, which is then 100. Source time is the integral of the speed, evaluated exactly with integers (BigInteger for the square term) and rounded down for what is shown, up for what is needed, so preview, export, trims, splits and the file-length checks all agree; outside the points the edge speeds hold, which is what transitions use for footage past a clip's edges. Offsets are absolute rather than a fraction of the clip, so a tail trim leaves the rest of the ramp unchanged and a split's first half keeps the ramp whole; the second half starts at the cut with the speed there. Like a constant speed change, applying or editing a ramp keeps the part of the source the clip shows and changes its length (CapCut behaves the same), and the linked sound gets the same ramp. The sound follows the ramp in the existing speed stage: WSOLA frames start at the ramp's integral (keep pitch), or varispeed reads at it; this uses floating point inside the DSP only, never for timeline positions. The six shapes (Montage, Hero, Bullet, Jump cut, Flash in, Flash out) are our own point lists, not copies of another app's curves. The curve is edited with toolbar tools (graph, Point speed slider, Add point at the playhead, Delete point), because tool actions stay in the toolbar row (owner decision 2026-12-08).
+
+### 2026-12-12 — Milestone 8 Part B in two PRs, version code 25
+
+Part B is split: B1 is speed ramps (VID-14), shipped as 0.8.1-m8b, versionCode 25, same debug keystore, installs over 0.8.0-m8a. Projects saved by it use manifest schema 15 (speed ramps); 0.8.0-m8a refuses them with its "newer version" message. B2 is reverse (VID-15).

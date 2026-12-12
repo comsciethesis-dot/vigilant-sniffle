@@ -21,11 +21,12 @@ object ReplaceEdits {
             mediaId = source.mediaId, kind = kind, sourceInUs = 0,
             sourceDurationUs = if (kind == ClipKind.IMAGE) null else source.durationUs,
             speedPercent = if (kind == ClipKind.IMAGE) Speed.NORMAL else clip.speedPercent,
+            speedCurve = if (kind == ClipKind.IMAGE) null else clip.speedCurve,
             frozen = false,
         )
         fm.maxFramesFrom(replaced)?.let { max ->
             if (fm.frames(replaced) > max) {
-                return rejected("The new file is too short: the clip needs ${seconds(Speed.sourceSpanCeil(clip.durationUs, replaced.speedPercent))} of video, the file has ${seconds(source.durationUs ?: 0)}. Trim the clip first.")
+                return rejected("The new file is too short: the clip needs ${seconds(replaced.sourceNeedFor(clip.durationUs))} of video, the file has ${seconds(source.durationUs ?: 0)}. Trim the clip first.")
             }
         }
         val sounds = group.mapNotNull { t.clip(it) }.filter { it.kind == ClipKind.AUDIO }

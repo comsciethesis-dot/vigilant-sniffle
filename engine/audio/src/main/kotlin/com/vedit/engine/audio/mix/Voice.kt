@@ -107,7 +107,8 @@ internal class Voice(private val opener: ClipSourceOpener) : AutoCloseable {
             val a = maxOf(p, e.startFrame)
             val b = minOf(p + n, e.endFrame)
             if (a < b) {
-                val src = source ?: opener.open(e.item, e.clip.sourceTimeAt(AudioTime.timeOf(a).coerceAtLeast(e.clip.startUs)), e.clip.speedPercent, e.clip.keepPitch)
+                val at = AudioTime.timeOf(a).coerceAtLeast(e.clip.startUs)
+                val src = source ?: opener.open(e.item, e.clip.sourceTimeAt(at), SoundSpeed.of(e.clip, at - e.clip.startUs), e.clip.keepPitch)
                     .also { source = it }
                 src.mixInto(fill, (a - p).toInt(), (b - a).toInt(), temp)
                 val mode = e.clip.channels

@@ -25,7 +25,7 @@ class FakeSource(private var frame: Long, private val signal: (Long) -> Pair<Flo
 /** Opens [FakeSource]s from [signals] by media id (speed 100% only). */
 class FakeOpener(private val signals: Map<String, (Long) -> Pair<Float, Float>>) : ClipSourceOpener {
     val opened = mutableListOf<FakeSource>()
-    override fun open(item: MediaItem, sourceUs: Long, speedPercent: Int, keepPitch: Boolean): ClipSource =
+    override fun open(item: MediaItem, sourceUs: Long, speed: SoundSpeed, keepPitch: Boolean): ClipSource =
         FakeSource(AudioTime.sampleAt(sourceUs), signals.getValue(item.id)).also { opened += it }
 }
 

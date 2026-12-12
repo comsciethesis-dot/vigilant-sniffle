@@ -3,6 +3,7 @@ package com.vedit.core.model.transition
 import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.Speed
+import com.vedit.core.model.timeline.SpeedCurves
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
 import kotlin.math.PI
@@ -70,12 +71,13 @@ object TransitionAudio {
                             val c = changes[c0.id] ?: c0
                             val ext = minOf(cut - p.startUs, Transitions.spareBeforeUs(c0))
                             val start = cut - ext
-                            val back = if (c0.isMoving) Speed.sourceSpanCeil(ext, c0.speedPercent) else 0
+                            val back = if (c0.isMoving) Speed.sourceSpanCeil(ext, c0.startPercent) else 0
                             changes[c0.id] = c.copy(
                                 startUs = start,
                                 sourceInUs = maxOf(0L, c.sourceInUs - back),
                                 fadeInUs = 0,
                                 keyframes = c.keyframes.map { k: Keyframe -> k.copy(offsetUs = k.offsetUs + ext) },
+                                speedCurve = c.speedCurve?.let { SpeedCurves.shifted(it, -ext) },
                                 crossfade = (c.crossfade ?: Crossfade()).copy(inStartUs = start, inEndUs = p.endUs),
                             )
                         }

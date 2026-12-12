@@ -1,8 +1,28 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part A (masks, video background removal), 0.8.0-m8a, on `claude/project-thread-vhkfai`, from `main` after PR #23 (Milestone 7 Part C) merged._
+_Last updated: 2026-12-12, Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, on `claude/project-thread-vhkfai`, from `main` after PR #24 (Milestone 8 Part A) merged._
 
 ## Where milestone work stopped
+
+## Milestone 8 Part B1 (speed ramps, CI fully green)
+
+CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 0.8.1-m8b (versionCode 25) 54,771,242 bytes on `debug-latest`. `RampRenderTest`: a Montage ramp showed the same frame as each source time rendered on its own, at all 10 sampled times, in preview and export.
+
+VID-14 speed ramps: IMPLEMENTED (FEATURES.md), manifest schema 15. Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)".
+
+- **Local JVM runs:** `SpeedCurveTest` 7/7, `RampEditsTest` 7/7, `ManifestV15Test` 3/3, all `:core:model` and `:core:project` tests; the audio mix package compiled and tested on the JVM: `SpeedRampSoundTest` 4/4, `SpeedStageTest` 5/5.
+- **Exact next step:** merge PR #25, then Part B2 (reverse, VID-15).
+
+### Phone checks for the owner (GT 50 Pro)
+
+1. Select a video clip with sound › **Speed** › **Curve** › **Montage**: the clip gets a different length, plays fast, slows in the middle, then fast again; its sound follows in step (with Keep pitch on, the voice keeps its pitch).
+2. With a ramp, move the playhead along the clip: the dot on the small graph follows the nearest point. Drag **Point speed** and release: the clip's length changes, the same footage still shows from start to end.
+3. **Add point** at the playhead, then **Delete point**: each is one Undo step.
+4. Split a ramped clip and trim its head: playback across the cut shows no jump.
+5. Export a project with a ramped clip: the export plays the same as the preview, sound in sync.
+6. Play a ramped 4K clip in the preview: playback stays smooth at the fast parts (report if it stutters).
+7. **None** returns the clip to 1x showing the same footage.
+8. Play a clip at 2x frame by frame (or a ramp's fast part): report if it ever seems to show the previous frame (the emulator showed this at some times, HANDOFF.md open problems).
 
 ## Milestone 8 Part A (masks and video background removal, CI fully green)
 

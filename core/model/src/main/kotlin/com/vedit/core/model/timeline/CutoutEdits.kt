@@ -13,7 +13,7 @@ object CutoutEdits {
 
     /** The source range to cut out for [c]: from where it starts to just past what it shows, within its source. */
     fun sourceRange(c: Clip): Pair<Long, Long> {
-        val until = c.sourceInUs + Speed.sourceSpanCeil(c.durationUs, c.speedPercent) + MARGIN_US
+        val until = c.sourceInUs + c.sourceNeedFor(c.durationUs) + MARGIN_US
         return c.sourceInUs to (c.sourceDurationUs?.let { minOf(until, it) } ?: until)
     }
 
@@ -30,7 +30,7 @@ object CutoutEdits {
         val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs)
         fm.maxFramesFrom(shown)?.let { max ->
             if (fm.frames(shown) > max) {
-                return rejected("The cut-out is too short: the clip needs ${seconds(inUs + Speed.sourceSpanCeil(clip.durationUs, clip.speedPercent))} of it, it has ${seconds(durationUs)}.")
+                return rejected("The cut-out is too short: the clip needs ${seconds(inUs + clip.sourceNeedFor(clip.durationUs))} of it, it has ${seconds(durationUs)}.")
             }
         }
         return applied(ClipEdits.mapClips(t, setOf(clipId)) { shown }, setOf(clipId))

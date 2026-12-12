@@ -140,7 +140,7 @@ Select a video or photo clip (Transform, Stretch, Layer, Opacity and Blend also 
 | **Flip** | **Horizontal**, **Vertical** |
 | **Opacity** | Slider, 0–100% |
 | **Canvas** | **Fit** or **Fill**; background **None**, **Blur** or a colour swatch. The background fills the canvas under that clip |
-| **Speed** (videos and audio) | Slider 0.25x–4x; **Keep pitch** (on by default). The clip gets longer or shorter, its linked sound follows, and later clips on those tracks move along |
+| **Speed** (videos and audio) | Slider 0.25x–4x; **Keep pitch** (on by default). The clip gets longer or shorter, its linked sound follows, and later clips on those tracks move along. **Curve** (speed ramps): **None**, **Montage**, **Hero**, **Bullet**, **Jump cut**, **Flash in**, **Flash out**; with a ramp, a small graph (the dot is the point nearest the playhead), **Point speed**, **Add point** (at the playhead) and **Delete point**. A ramp keeps the footage the clip shows, so its length changes; the sound follows the ramp |
 | **Freeze** (videos) | Splits at the playhead and inserts a 3-second still of that frame |
 | **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
 | **Mask** (videos and photos, Milestone 8) | **None**, **Linear** (keeps the side above a line), **Mirror** (a band), **Circle**, **Rectangle**. With a mask: a slider for the value picked next to it: **Size**, **Feather** (soft edge), **Move X**, **Move Y**, **Width**, **Height**, **Rotate**, **Round** (rectangle corners); **Invert** keeps the outside. The mask moves, zooms and turns with the clip; what is below shows through. Each change is one undo step. Masks are not animated by keyframes yet |

@@ -15,7 +15,7 @@ object CleanedSoundEdits {
         val cleaned = Clip(
             id = gen.clip(), mediaId = mediaId, kind = ClipKind.AUDIO, startUs = clip.startUs, endUs = clip.endUs,
             sourceInUs = 0, sourceDurationUs = fileDurationUs, linkId = link,
-            speedPercent = clip.speedPercent, keepPitch = clip.keepPitch,
+            speedPercent = clip.speedPercent, speedCurve = clip.speedCurve, keepPitch = clip.keepPitch,
             volume = clip.volume, fadeInUs = clip.fadeInUs, fadeOutUs = clip.fadeOutUs,
             // An audio clip's keyframes are its volume keyframes: they move to the cleaned sound.
             keyframes = clip.keyframes,

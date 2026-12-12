@@ -73,9 +73,9 @@ object AudioEdits {
         val template = own.firstOrNull { it.startUs == video.startUs && it.endUs == video.endUs }
         val extracted = (template ?: Clip(
             id = "", mediaId = video.mediaId, kind = ClipKind.AUDIO, startUs = video.startUs, endUs = video.endUs,
-            sourceInUs = video.sourceInUs, sourceDurationUs = video.sourceDurationUs, speedPercent = video.speedPercent, keepPitch = video.keepPitch,
+            sourceInUs = video.sourceInUs, sourceDurationUs = video.sourceDurationUs, speedPercent = video.speedPercent, speedCurve = video.speedCurve, keepPitch = video.keepPitch,
         )).copy(id = gen.clip(), linkId = null, kind = ClipKind.AUDIO, mediaId = video.mediaId, startUs = video.startUs, endUs = video.endUs,
-            sourceInUs = video.sourceInUs, sourceDurationUs = video.sourceDurationUs, speedPercent = video.speedPercent, keepPitch = video.keepPitch)
+            sourceInUs = video.sourceInUs, sourceDurationUs = video.sourceDurationUs, speedPercent = video.speedPercent, speedCurve = video.speedCurve, keepPitch = video.keepPitch)
         val muted = ClipEdits.mapClips(t, own.map { it.id }.toSet()) { it.copy(volume = 0.0, keyframes = emptyList()) }
         val placed = placeBelowVideo(muted, extracted, gen)
         return applied(gen.commit(placed), setOf(extracted.id))

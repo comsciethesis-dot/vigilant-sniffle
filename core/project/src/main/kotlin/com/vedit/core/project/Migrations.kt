@@ -25,7 +25,26 @@ object Migrations {
         Migration(11, ::v11ToV12),
         Migration(12, ::v12ToV13),
         Migration(13, ::v13ToV14),
+        Migration(14, ::v14ToV15),
     )
+
+    /**
+     * M8 Part B: v14 → v15 adds speed ramps (VID-14): every clip gets `speedCurve` null. A v14 project has none, so it
+     * opens exactly as it was. A v14 file whose clips already have the field is refused.
+     */
+    fun v14ToV15(v14: JsonObject): JsonObject {
+        val timeline = v14["timeline"] as? JsonObject ?: error("a format 14 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("speedCurve" !in c) { "a format 14 clip already has a speed curve" }
+                JsonObject(c + ("speedCurve" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v14 + ("schemaVersion" to JsonPrimitive(15)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M8 Part A: v13 → v14 adds shape masks to clips (VID-12) and packed-alpha videos (AI-06): every clip's `visual` gets

@@ -48,10 +48,10 @@ object Silences {
     }
 
     /** Source time [sourceUs] of [clip] on the timeline. */
-    fun toTimeline(clip: Clip, sourceUs: Long): Long = clip.startUs + (sourceUs - clip.sourceInUs) * 100 / clip.speedPercent
+    fun toTimeline(clip: Clip, sourceUs: Long): Long = clip.startUs + clip.offsetOfSource(sourceUs - clip.sourceInUs)
 
     /** Timeline time [timelineUs] inside [clip] as source time. */
-    fun toSource(clip: Clip, timelineUs: Long): Long = clip.sourceInUs + (timelineUs - clip.startUs) * clip.speedPercent / 100
+    fun toSource(clip: Clip, timelineUs: Long): Long = clip.sourceInUs + clip.sourceOffsetAt(timelineUs - clip.startUs)
 
     /**
      * Cuts [gaps] (source time of clip [clipId]) out of the timeline and closes them up, with the clips linked to it
