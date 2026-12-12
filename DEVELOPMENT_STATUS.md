@@ -4,12 +4,12 @@ _Last updated: 2026-12-12, Milestone 8 Part E (highlights, auto enhance), 0.8.5-
 
 ## Where milestone work stopped
 
-## Milestone 8 Part E (highlights, auto enhance; CI pending)
+## Milestone 8 Part E (highlights, auto enhance; CI fully green)
 
-AI-13, AI-14: IMPLEMENTED. AI-11, AI-15, AI-16, VID-17, EXP-15: BLOCKED (reasons in FEATURES.md; DECISIONS.md 2026-12-12 "Milestone 8 Part E").
+AI-13, AI-14: TESTED (CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped). AI-11, AI-15, AI-16, VID-17, EXP-15: BLOCKED (reasons in FEATURES.md; DECISIONS.md 2026-12-12 "Milestone 8 Part E").
 
 - **Local JVM runs:** `HighlightsTest`, `HighlightEditsTest`, `AutoEnhanceTest`, and all `:core:model` and `:core:project` tests pass (592).
-- **Exact next step:** green CI, PR, merge; then the Milestone 8 report and Milestone 9.
+- **Exact next step:** PR, merge; then the Milestone 8 report and Milestone 9.
 
 ### Owner decisions needed (Milestone 8 blocked items)
 

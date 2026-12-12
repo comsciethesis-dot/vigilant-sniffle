@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part E, 0.8.5-m8e: highlights, auto enhance, blocked items recorded; CI pending)._
+_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part E, 0.8.5-m8e: highlights, auto enhance, blocked items recorded; CI fully green, merging)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -18,13 +18,13 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 | Branch | Version | State |
 |---|---|---|
 | `main` | `0.8.4-m8d` (versionCode 28) | Milestones 1 to 7 and Milestone 8 Parts A to D merged (PR #28 merged 2026-12-12, merge 8cffd66; CI run 49001935333 fully green: unit 867, 864 passed, 3 skipped; emulator 68, 66 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.5-m8e` (versionCode 29) | Milestone 8 Part E: AI-13 highlights, AI-14 auto enhance IMPLEMENTED; AI-11, AI-15, AI-16, VID-17, EXP-15 BLOCKED with reasons. No schema change (18). CI pending. |
+| `claude/project-thread-vhkfai` | `0.8.5-m8e` (versionCode 29) | Milestone 8 Part E: AI-13 highlights, AI-14 auto enhance TESTED; AI-11, AI-15, AI-16, VID-17, EXP-15 BLOCKED with reasons. No schema change (18). CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped; APK 54,945,290 bytes on `debug-latest`. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, CI pending.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part E: what can be built offline with the allowed runtimes", "Version code 29". User doc: docs/EDITOR.md "Highlights and Auto enhance".
+- **Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part E: what can be built offline with the allowed runtimes", "Version code 29". User doc: docs/EDITOR.md "Highlights and Auto enhance".
   - Pure model: `ai/Highlights` (rank sound and motion per half second, grow and join parts), `timeline/HighlightEdits` (keep: split and ripple-delete the rest; mark), `color/AutoEnhance` (white balance, exposure, contrast, saturation, checked with `ColorMath`), `ColorEdits.autoEnhance`; AiJobs FindHighlights, SampleColors.
   - Engine: `AnalysisJobs` (sound RMS via `AudioClipReader`, motion via `FrameWalker`; colour samples from a photo or eight frames).
   - Editor: clip tools **Highlights** (level: Keep 15/30/60 s, Mark) and **Auto enhance** in `HighlightActions.kt`.
@@ -79,7 +79,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part E (this branch): CI pending.
+- Milestone 8 Part E (this branch): push run 49008082125 (69a9be5): build and unit tests passed (876, 873 passed, 3 skipped), then GitHub timed out uploading the test-results artifact (`CreateArtifact` request timeout, a service error) and the push cancelled the dispatched run. Re-dispatched: CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped. On the emulator `AnalysisJobsTest`: motion per half second [0, 0, 0, 0, 3243, 307, 3, 0] (the moving stretch is window 4), a file without sound reads as silence; a dark warm photo got Exposure +50, Temperature −58, Contrast +30 (middle luma 0.30 → 0.39, cast 0.17 → 0.07).
 - Milestone 8 Part D (merged in PR #28): run 48998515772 (157b435): build job green; emulator 68 tests, 65 passed, 1 failed, 2 skipped. `MotionJobsTest` passed (shake measured within 0.3 px every frame; the square followed within 0.2 px). `StabilizeRenderTest` failed on the test itself: its last sample was at the clip's end (nothing drawn there), and the grey-to-column reading is a few columns off through YUV (unstabilized centre 313.1, not 319.5). Preview and export showed every shifted window (±32 columns) within 5 columns. Fixed: samples stay inside the clip, shifts are checked against the unstabilized reading. CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped; `StabilizeRenderTest` passed (preview and export within 5 columns of the path at all 7 samples).
 - Milestone 8 Part C (merged in PR #27): run 48989695982 (2cf9713): build job green; emulator 65 tests, 62 passed, 1 failed, 2 skipped: `SoundJobsTest` matched two unrelated recordings (score 0.23, margin 1.35); thresholds raised in e8ab347. CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped; on the emulator `SceneScanTest` found the cuts at 1.0 s and 2.333 s (frames 30 and 70), `SoundJobsTest` found 124.2 bpm, lined up the two recorders at 5.348 s (expected 5.35 s, 97% alike) and refused the unrelated pair.
 - Milestone 8 Part B2 (this branch): run 48977307903 (98c5729): build job green; emulator 63 tests, 60 passed, 1 failed, 2 skipped. `ReverseVideoTest.aPartIsReversedWithItsSound` passed (frames 49 down to 10 exactly, sound head rms 0.29 vs tail 0.12); `aSilentVideoIsReversedWithoutSound` failed: "the video decoder stopped producing frames" after the group that reached the file's end (a flush after end of stream left the decoder silent). Next commit restarted the decoder after end of stream; run 48981325939 (36b22dd): same failure. Next commit: the decoder is never flushed straight after start() (that drops the codec-specific data), and a stall now reports the group, frames, samples in and out. CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 54,805,434 bytes on `debug-latest`.
@@ -114,5 +114,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get CI fully green on Part E, open its PR, merge; then the Milestone 8 report.
+1. Open Part E's PR and merge it (CI fully green); then the Milestone 8 report.
 3. Part E: AI-11, AI-13 to AI-16, VID-17 where possible; EXP-15 (MOV) is locked out of scope, so BLOCKED. Then the Milestone 8 report.
