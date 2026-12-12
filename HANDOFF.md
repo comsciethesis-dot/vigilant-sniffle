@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part D, 0.8.4-m8d: stabilize, track, smart reframe; CI fully green, merging)._
+_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part E, 0.8.5-m8e: highlights, auto enhance, blocked items recorded; CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,14 +17,20 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.8.3-m8c` (versionCode 27) | Milestones 1 to 7 and Milestone 8 Parts A to C merged (PR #27 merged 2026-12-12, merge f8d56d2; CI run 48993451592 fully green: unit 853, 850 passed, 3 skipped; emulator 65, 63 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.4-m8d` (versionCode 28) | Milestone 8 Part D: VID-16 stabilize, VID-18 track, AI-12 smart reframe; VID-16 and VID-18 TESTED, AI-12 IMPLEMENTED (no detection model video test); manifest schema 18. CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped. |
+| `main` | `0.8.4-m8d` (versionCode 28) | Milestones 1 to 7 and Milestone 8 Parts A to D merged (PR #28 merged 2026-12-12, merge 8cffd66; CI run 49001935333 fully green: unit 867, 864 passed, 3 skipped; emulator 68, 66 passed, 2 skipped). |
+| `claude/project-thread-vhkfai` | `0.8.5-m8e` (versionCode 29) | Milestone 8 Part E: AI-13 highlights, AI-14 auto enhance IMPLEMENTED; AI-11, AI-15, AI-16, VID-17, EXP-15 BLOCKED with reasons. No schema change (18). CI pending. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 8 Part D (stabilize, track, smart reframe), 0.8.4-m8d, CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models", "Version code 28". User doc: docs/EDITOR.md "Stabilize, Track and Smart reframe".
+- **Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, CI pending.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part E: what can be built offline with the allowed runtimes", "Version code 29". User doc: docs/EDITOR.md "Highlights and Auto enhance".
+  - Pure model: `ai/Highlights` (rank sound and motion per half second, grow and join parts), `timeline/HighlightEdits` (keep: split and ripple-delete the rest; mark), `color/AutoEnhance` (white balance, exposure, contrast, saturation, checked with `ColorMath`), `ColorEdits.autoEnhance`; AiJobs FindHighlights, SampleColors.
+  - Engine: `AnalysisJobs` (sound RMS via `AudioClipReader`, motion via `FrameWalker`; colour samples from a photo or eight frames).
+  - Editor: clip tools **Highlights** (level: Keep 15/30/60 s, Mark) and **Auto enhance** in `HighlightActions.kt`.
+  - BLOCKED, each needing an owner decision: AI-11 voice isolation (no source separation in sherpa-onnx 2.0.4's Android API), AI-15/AI-16 (language model runtime and model), VID-17 (no flow model), EXP-15 (MOV locked out).
+  - Tests: local JVM `HighlightsTest` 4/4, `HighlightEditsTest` 2/2, `AutoEnhanceTest` 3/3, all of `:core:model` and `:core:project` (592). On CI: Robolectric `EditorLayoutTest`; emulator `AnalysisJobsTest`.
+- **Milestone 8 Part D (stabilize, track, smart reframe), 0.8.4-m8d, merged in PR #28, CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models", "Version code 28". User doc: docs/EDITOR.md "Stabilize, Track and Smart reframe".
   - Pure model (`:core:model`): `visual/MotionEstimator` (block matching, similarity fit, outliers dropped), `visual/StabilizePath` (Gaussian smoothing), `visual/Stabilization` (schema 18 `Clip.stabilization`, applied in `Clip.shownAt`, which `FramePlan` now reads), `visual/PointTracker` (NCC); `timeline/StabilizeEdits`, `timeline/FollowEdits` (track and reframe as position keyframes, thinned); `Migrations.v17ToV18`, fixture `manifest-v17.json`; AiJobs AnalyseShake, TrackSpot, FindSubject.
   - Engine (`:ai:runtime`): `FrameWalker`, `MotionJobs` (shake, track), `SubjectFinder` (MediaPipe detector every 200 ms).
   - Editor: video clip tools **Stabilize** (level Off/Low/Medium/High), **Track** (on an overlay over a video), **Smart reframe** (with a face or object model) in `MotionActions.kt`.
@@ -73,7 +79,8 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part D (this branch): run 48998515772 (157b435): build job green; emulator 68 tests, 65 passed, 1 failed, 2 skipped. `MotionJobsTest` passed (shake measured within 0.3 px every frame; the square followed within 0.2 px). `StabilizeRenderTest` failed on the test itself: its last sample was at the clip's end (nothing drawn there), and the grey-to-column reading is a few columns off through YUV (unstabilized centre 313.1, not 319.5). Preview and export showed every shifted window (±32 columns) within 5 columns. Fixed: samples stay inside the clip, shifts are checked against the unstabilized reading. CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped; `StabilizeRenderTest` passed (preview and export within 5 columns of the path at all 7 samples).
+- Milestone 8 Part E (this branch): CI pending.
+- Milestone 8 Part D (merged in PR #28): run 48998515772 (157b435): build job green; emulator 68 tests, 65 passed, 1 failed, 2 skipped. `MotionJobsTest` passed (shake measured within 0.3 px every frame; the square followed within 0.2 px). `StabilizeRenderTest` failed on the test itself: its last sample was at the clip's end (nothing drawn there), and the grey-to-column reading is a few columns off through YUV (unstabilized centre 313.1, not 319.5). Preview and export showed every shifted window (±32 columns) within 5 columns. Fixed: samples stay inside the clip, shifts are checked against the unstabilized reading. CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped; `StabilizeRenderTest` passed (preview and export within 5 columns of the path at all 7 samples).
 - Milestone 8 Part C (merged in PR #27): run 48989695982 (2cf9713): build job green; emulator 65 tests, 62 passed, 1 failed, 2 skipped: `SoundJobsTest` matched two unrelated recordings (score 0.23, margin 1.35); thresholds raised in e8ab347. CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped; on the emulator `SceneScanTest` found the cuts at 1.0 s and 2.333 s (frames 30 and 70), `SoundJobsTest` found 124.2 bpm, lined up the two recorders at 5.348 s (expected 5.35 s, 97% alike) and refused the unrelated pair.
 - Milestone 8 Part B2 (this branch): run 48977307903 (98c5729): build job green; emulator 63 tests, 60 passed, 1 failed, 2 skipped. `ReverseVideoTest.aPartIsReversedWithItsSound` passed (frames 49 down to 10 exactly, sound head rms 0.29 vs tail 0.12); `aSilentVideoIsReversedWithoutSound` failed: "the video decoder stopped producing frames" after the group that reached the file's end (a flush after end of stream left the decoder silent). Next commit restarted the decoder after end of stream; run 48981325939 (36b22dd): same failure. Next commit: the decoder is never flushed straight after start() (that drops the codec-specific data), and a stall now reports the group, frames, samples in and out. CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 54,805,434 bytes on `debug-latest`.
 - Milestone 8 Part B1 (this branch): run 48964815372 (f1d82ee): `:feature:effects` Robolectric `EffectsStudioTest.everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings` failed with CalledFromWrongThreadException: `CyclingFrames` (`:core:ui`) wrote its frame index after resuming from a background delay, and the test's frame clock ran a recomposition on that background thread. Fixed in 1468bc6: the background clock posts each step to the main thread. Run 48965785538 (1468bc6): build job green; emulator 60 tests, 57 passed, 1 failed, 2 skipped: `RampRenderTest` saw preview and export agree at every sampled frame, but in the ramp's 200% parts both showed one source frame earlier than the integral says (frame 10 for source 0.467 s). The test now also renders each source time on its own (a 100% clip starting there) and a constant 200% clip, to tell a ramp error from the renderer's own frame choice. Run 48968999386 (4f88cb1): the ramp matched the source time rendered on its own at all 10 sampled times, in preview and export; a constant 200% clip showed the same one-frame-early reading at the same source times (0.467 s and 0.933 s showed fixture frames 10 and 22, not 11 and 23, while 1.4 s and 1.867 s were exact). So it is not the ramp; the test now asserts ramp = renderer exactly and the integral coarsely (2 frames), and the early frames are listed under open problems. CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 54,771,242 bytes on `debug-latest`.
@@ -92,7 +99,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 - Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI).
 - From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit). A 4K export with effects has never run.
 - LUT files live in the app's LUT library, not in `.vedit` archives.
-- Phone checks still open for Milestones 5 to 7 and now 8 Parts A to D: DEVELOPMENT_STATUS.md.
+- Phone checks still open for Milestones 5 to 7 and now 8 Parts A to E: DEVELOPMENT_STATUS.md.
 - On the emulator, at some source times the renderer showed the fixture frame before the one whose start time had passed (constant 200% and ramps alike, `RampRenderTest` log, run 48968999386). Not yet traced: it may be the fixture's encoder, the grey reading, or frame choice in `VideoClipDecoder.frameAt`. Worth a check on the phone (DEVELOPMENT_STATUS.md).
 - Speed ramps can't be keyframed with other properties in one graph; they have their own points (VID-14).
 
@@ -107,5 +114,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Open Part D's PR and merge it (CI fully green).
+1. Get CI fully green on Part E, open its PR, merge; then the Milestone 8 report.
 3. Part E: AI-11, AI-13 to AI-16, VID-17 where possible; EXP-15 (MOV) is locked out of scope, so BLOCKED. Then the Milestone 8 report.

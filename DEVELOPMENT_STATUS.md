@@ -1,16 +1,38 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part D (stabilize, track, smart reframe), 0.8.4-m8d, on `claude/project-thread-vhkfai`, from `main` after PR #27 (Milestone 8 Part C) merged._
+_Last updated: 2026-12-12, Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, on `claude/project-thread-vhkfai`, from `main` after PR #28 (Milestone 8 Part D) merged._
 
 ## Where milestone work stopped
 
-## Milestone 8 Part D (stabilize, track, smart reframe; CI fully green)
+## Milestone 8 Part E (highlights, auto enhance; CI pending)
+
+AI-13, AI-14: IMPLEMENTED. AI-11, AI-15, AI-16, VID-17, EXP-15: BLOCKED (reasons in FEATURES.md; DECISIONS.md 2026-12-12 "Milestone 8 Part E").
+
+- **Local JVM runs:** `HighlightsTest`, `HighlightEditsTest`, `AutoEnhanceTest`, and all `:core:model` and `:core:project` tests pass (592).
+- **Exact next step:** green CI, PR, merge; then the Milestone 8 report and Milestone 9.
+
+### Owner decisions needed (Milestone 8 blocked items)
+
+1. Voice isolation (AI-11): approve a newer sherpa-onnx build or a custom binding with source separation, or leave it out.
+2. Translation and script help (AI-15, AI-16): choose a language-model runtime (MediaPipe `tasks-genai`, experimental, or LiteRT-LM, a new runtime) and a model file, or leave them out.
+3. Frame interpolation (VID-17): approve a flow model runtime, or leave it out.
+4. MOV export (EXP-15): stays out unless the locked decision changes.
+
+### Phone checks for the owner (GT 50 Pro, Part E)
+
+1. Select a long video (a minute or more, with talking or action) › **Highlights**: progress shows, then Keep 15 s / 30 s (and 60 s on long clips) and Mark. **Keep 15 s**: the clip becomes about 15 s of its liveliest moments, sound in step; Undo restores it.
+2. **Mark** instead: "Highlight" markers appear at the start of those moments.
+3. Select a dark or yellowish video › **Auto enhance**: it gets brighter and more neutral; open **Adjust** to see the values; Undo removes them.
+4. **Auto enhance** on a photo: same, on a well-lit photo it says nothing needed changing.
+5. Time **Highlights** on a 4K clip and note whether the phone gets hot.
+
+## Milestone 8 Part D (stabilize, track, smart reframe; merged in PR #28, CI fully green)
 
 VID-16, VID-18: TESTED; AI-12: IMPLEMENTED (CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped), manifest schema 18. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models".
 
 - **Local JVM runs:** `MotionEstimatorTest`, `StabilizationTest`, `StabilizeEditsTest`, `PointTrackerTest`, `FollowEditsTest`, `ManifestV18Test`, and all `:core:model` and `:core:project` tests pass.
 - **Not tested automatically:** Smart reframe's detector step (CI has detection models only for photos in `VisionJobsTest`; the subject path → keyframes step is covered by `FollowEditsTest`).
-- **Exact next step:** PR, merge; then Part E.
+- **Exact next step:** done (PR #28 merged, merge 8cffd66).
 
 ### Phone checks for the owner (GT 50 Pro, Part D)
 

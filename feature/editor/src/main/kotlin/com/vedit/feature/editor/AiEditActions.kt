@@ -56,6 +56,8 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
     val pauses = MutableStateFlow<PauseSuggestions?>(null)
     /** Scene changes found in a clip (VID-13), shown as suggestions; null when none are shown. */
     val scenes = MutableStateFlow<SceneSuggestions?>(null)
+    /** Highlights found in a clip (AI-13), shown on the Highlights level. */
+    val highlights = MutableStateFlow<HighlightChoice?>(null)
     /** Camera shake measured per clip part (VID-16), so another strength needs no new measurement. */
     internal val shakeCache = HashMap<String, com.vedit.core.model.ai.CameraMotion>()
 

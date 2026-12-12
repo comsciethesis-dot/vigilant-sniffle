@@ -356,3 +356,13 @@ Put an overlay (a text, sticker, photo or video on a track above) with its centr
 ### Smart reframe
 
 Import a face or object detection model in AI Studio first. Change the project's aspect ratio (for example to 9:16), select a video clip and tap **Smart reframe**. The clip fills the canvas and pans to keep the face (or main object) in view, as position keyframes you can still adjust.
+
+## Highlights and Auto enhance (Milestone 8 Part E)
+
+### Highlights
+
+Select a video clip of at least 6 seconds and tap **Highlights**. The app listens to the clip's sound and watches how much the picture moves (a progress bar shows it). Then choose **Keep 15 s**, **Keep 30 s** or **Keep 60 s** (only lengths shorter than the clip are offered): the clip is cut down to its loudest, liveliest parts, back to back, with its sound. **Mark** adds a "Highlight" marker where each of those parts starts instead. Undo restores the clip. It picks lively moments; it does not know what is in the picture.
+
+### Auto enhance
+
+Select a video or photo clip and tap **Auto enhance**. The app looks at the picture (eight frames of a video) and sets gentle Exposure, Temperature, Tint, Contrast and Saturation on the clip's own Adjust clip. Open **Adjust** to see or change the values; Undo removes them. A picture that already looks balanced is left alone.

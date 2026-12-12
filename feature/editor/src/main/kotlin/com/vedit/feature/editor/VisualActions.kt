@@ -49,6 +49,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     SCENES,
     /** Stabilization (VID-16): Off, Low, Medium, High. */
     STABILIZE,
+    /** Highlights (AI-13): Keep N s for a few lengths, and Mark. */
+    HIGHLIGHTS,
     /** Speed ramps (VID-14): the curve, its points, None and the ramp shapes; opened from Speed. */
     CURVE(SPEED),
 }

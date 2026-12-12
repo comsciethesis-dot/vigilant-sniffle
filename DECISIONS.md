@@ -580,3 +580,11 @@ Stabilization (VID-16) and tracking (VID-18) measure motion with classic methods
 ### 2026-12-12 — Version code 28
 
 Milestone 8 Part D ships as 0.8.4-m8d, versionCode 28, same debug keystore, installs over 0.8.3-m8c. Projects saved by it use manifest schema 18 (`stabilization`); 0.8.3-m8c refuses them with its "newer version" message.
+
+### 2026-12-12 — Milestone 8 Part E: what can be built offline with the allowed runtimes
+
+Highlights (AI-13) and Auto enhance (AI-14) are built with classic statistics in the engine's media-job service, like Parts C and D: highlights rank half-second windows by sound level and picture motion within the clip (no model, so it finds lively moments but does not understand content), and auto enhance picks Adjust slider values from sampled pixels (grey-world white balance, exposure, contrast, saturation), checked with the CPU colour reference the shader follows, and stores them as an ordinary Adjust clip the owner can change. Four items are BLOCKED rather than faked or built on an unapproved runtime: voice isolation from music (AI-11; the pinned sherpa-onnx Android library has no source-separation API), subtitle translation and script help (AI-15, AI-16; a language model needs `tasks-genai`, experimental, or LiteRT-LM, a new runtime, plus a gigabyte-size model the owner must choose), optical-flow interpolation (VID-17; no flow model in the allowed runtimes, CPU flow too slow), and MOV export (EXP-15; locked out of scope). Each needs an owner decision to go further.
+
+### 2026-12-12 — Version code 29
+
+Milestone 8 Part E ships as 0.8.5-m8e, versionCode 29, same debug keystore, installs over 0.8.4-m8d. No manifest change (schema 18).

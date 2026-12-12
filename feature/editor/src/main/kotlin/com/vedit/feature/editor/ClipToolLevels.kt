@@ -113,6 +113,8 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (vm.ai.sceneClip() != null) Tool(Icons.Outlined.Theaters, SCENES_TOOL) { vm.ai.findScenes() }
     // VID-16, VID-18, AI-12: stabilize, track a spot, smart reframe.
     MotionClipTools(vm, timeline)
+    // AI-13, AI-14: highlights and auto enhance (no model).
+    AnalysisClipTools(vm)
     if (visual != null) {
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
