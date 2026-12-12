@@ -4,13 +4,14 @@ _Last updated: 2026-12-12, Milestone 8 Part A (masks, video background removal),
 
 ## Where milestone work stopped
 
-## Milestone 8 Part A (masks and video background removal, CI pending)
+## Milestone 8 Part A (masks and video background removal, CI fully green)
+
+CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 0.8.0-m8a (versionCode 24) 54,740,686 bytes on `debug-latest`. `VisionJobsTest`: video cut-out of 360×448, 30 frames in 1.69 s, 55% kept, matte corners 0, centre 255.
 
 VID-12 shape masks and AI-06 video background removal: IMPLEMENTED (FEATURES.md), manifest schema 14. Design: DECISIONS.md 2026-12-12 "Milestone 8 in parts", "Shape masks (VID-12)", "AI-06 as packed-alpha video, not a separate matte track".
 
 - **Local JVM runs (no Android SDK here; JVM modules built through a side settings file):** all `:core:model` tests pass (including new `ClipMaskTest` 7/7, `PackedAlphaMathTest` 6/6, `CutoutEditsTest` 3/3) and all `:core:project` tests pass (including `ManifestV14Test` 3/3).
-- **Pending CI:** compile of every module; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask`, `EditorLayoutTest`, `EditorAiTest`; emulator `MaskRenderTest` (mask shaders vs `MaskMath`, masked overlay export parity, packed-alpha drawing) and `VisionJobsTest` (video cut-out with the real selfie model).
-- **Exact next step:** push, run the build and emulator jobs, fix failures, PR, merge on green.
+- **Exact next step:** merge PR #24, then Part B (VID-14 speed ramps, VID-15 reverse).
 
 ### Phone checks pending for the owner (GT 50 Pro, Milestone 8 Part A)
 
