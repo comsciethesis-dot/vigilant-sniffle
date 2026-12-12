@@ -22,11 +22,11 @@ import java.nio.file.StandardCopyOption
 class ThumbnailGenerator(private val resolver: ContentResolver) {
 
     /** Writes a thumbnail for [uri] to [target]. Returns false if the source has no picture to show. */
-    fun generate(uri: Uri, type: MediaType, durationUs: Long?, target: File, maxSize: Int = MAX_SIZE): Boolean {
+    fun generate(uri: Uri, type: MediaType, durationUs: Long?, target: File, maxSize: Int = MAX_SIZE, pictureRect: DoubleArray? = null): Boolean {
         val bitmap = try {
             when (type) {
                 MediaType.IMAGE -> decodeImage(uri, maxSize)
-                MediaType.VIDEO -> videoFrame(uri, durationUs, maxSize)
+                MediaType.VIDEO -> videoFrame(uri, durationUs, maxSize)?.let { cropTo(it, pictureRect) }
                 MediaType.AUDIO -> coverArt(uri, maxSize)
             }
         } catch (e: Exception) {
@@ -101,4 +101,17 @@ class ThumbnailGenerator(private val resolver: ContentResolver) {
         private const val TAG = "Thumbnails"
         const val MAX_SIZE = 384
     }
+}
+
+/**
+ * The part [rect] (fractions: left, top, right, bottom) of [frame], for packed-alpha videos (AI-06) whose frames hold
+ * the picture beside its alpha; [frame] itself when [rect] is null. Recycles [frame] when it makes a new bitmap.
+ */
+fun cropTo(frame: Bitmap, rect: DoubleArray?): Bitmap {
+    if (rect == null) return frame
+    val l = (rect[0] * frame.width).toInt().coerceIn(0, frame.width - 1)
+    val t = (rect[1] * frame.height).toInt().coerceIn(0, frame.height - 1)
+    val r = (rect[2] * frame.width).toInt().coerceIn(l + 1, frame.width)
+    val b = (rect[3] * frame.height).toInt().coerceIn(t + 1, frame.height)
+    return Bitmap.createBitmap(frame, l, t, r - l, b - t).also { if (it !== frame) frame.recycle() }
 }

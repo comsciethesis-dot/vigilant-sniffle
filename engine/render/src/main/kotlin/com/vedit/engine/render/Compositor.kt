@@ -31,6 +31,7 @@ import com.vedit.engine.render.plan.DecodeBudget
 import com.vedit.engine.render.plan.TransitionHold
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
+import com.vedit.engine.render.plan.MaskUniforms
 import com.vedit.engine.render.plan.PixelRect
 import com.vedit.engine.render.plan.TexCoords
 import com.vedit.engine.render.plan.DrawItem
@@ -277,16 +278,20 @@ class Compositor(
             BackgroundKind.NONE -> Unit
         }
         val g = VisualGeometry.layer(src.pictureWidth, src.pictureHeight, canvas.width, canvas.height, v)
-        val texMatrix = TexCoords.multiply(src.uprightToTexture, g.pictureMatrix())
+        val picture = g.pictureMatrix()
+        val texMatrix = TexCoords.multiply(src.uprightToTexture, picture)
+        val matte = src.uprightToMatte?.let { TexCoords.multiply(it, picture) }
+        // VID-12: the clip's shape mask, in its own box, applied by the layer shader itself (no extra pass).
+        val mask = MaskUniforms.of(v.mask, g)
         val opacity = v.opacity.toFloat()
         if (v.blend == BlendMode.NORMAL) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity)
+            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity, mask = mask, matteMatrix = matte)
             GLES30.glDisable(GLES30.GL_BLEND)
         } else {
             val backdrop = buffers.beginReadBack()
-            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity, v.blend.ordinal, backdrop.texture)
+            src.program.draw(src.texture, g.ndcMatrix(canvas.width, canvas.height), texMatrix, src.transfer.shaderValue, src.fullRange, opacity, v.blend.ordinal, backdrop.texture, mask = mask, matteMatrix = matte)
         }
     }
 
@@ -346,7 +351,8 @@ class Compositor(
         small.bind()
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        src.program.draw(src.texture, fill.ndcMatrix(canvas.width, canvas.height), TexCoords.multiply(src.uprightToTexture, fill.pictureMatrix()), src.transfer.shaderValue, src.fullRange)
+        src.program.draw(src.texture, fill.ndcMatrix(canvas.width, canvas.height), TexCoords.multiply(src.uprightToTexture, fill.pictureMatrix()), src.transfer.shaderValue, src.fullRange,
+            matteMatrix = src.uprightToMatte?.let { TexCoords.multiply(it, fill.pictureMatrix()) })
         repeat(CanvasBuffers.BLUR_ITERATIONS) {
             other.bind()
             blur.draw(small.texture, FULL_QUAD, FBO_TEX, stepX = 1f / small.width, stepY = 0f)

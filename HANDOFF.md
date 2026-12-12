@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 09:20 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part C, 0.7.2-m7c, CI fully green; PR #23 to be merged)._
+_Last updated: 2026-12-12 10:45 UTC, on branch `claude/project-thread-vhkfai` (Milestone 8 Part A, 0.8.0-m8a, masks and video background removal; CI fully green, merging PR #24)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,13 +17,19 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.7.1-m7b` (versionCode 22) | Milestones 1 to 6 and Milestone 7 Parts A and B merged (PR #21; PR #22 on 2026-12-12, CI run 48942968158 fully green: unit 777, 774 passed, 3 skipped; emulator 55, 53 passed, 2 skipped). |
-| `claude/project-thread-o6tq6h` | `0.7.2-m7c` (versionCode 23) | Milestone 7 Part C (PR #23): AI-05, AI-07, AI-09 TESTED; AI-06 moved to Milestone 8. CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. |
+| `main` | `0.7.2-m7c` (versionCode 23) | Milestones 1 to 7 merged (PR #23 merged 2026-12-12; CI run 48953787444 fully green: unit 780, 777 passed, 3 skipped; emulator 56, 54 passed, 2 skipped). |
+| `claude/project-thread-vhkfai` | `0.8.0-m8a` (versionCode 24) | Milestone 8 Part A: VID-12 shape masks and AI-06 video background removal, TESTED; manifest schema 14. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped. PR #24. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
+- **Milestone 8 Part A (masks and video background removal), 0.8.0-m8a, PR #24, TESTED on CI (CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped).** Plan for the whole milestone: DECISIONS.md 2026-12-12 "Milestone 8 in parts". Design: "Shape masks (VID-12)", "AI-06 as packed-alpha video, not a separate matte track", "Version code 24".
+  - Model: `visual/ClipMask.kt` (`ClipMask`, `MaskShape`, `MaskMath`), `ClipVisual.mask`; `MediaMetadata.packedAlpha` (`PackedAlpha`); `ai/PackedAlphaMath.kt`; `timeline/CutoutEdits.kt`; `AiJob.RemoveVideoBackground`, `VideoCutout`. Schema 14, `Migrations.v13ToV14`, fixture `manifest-v13.json`.
+  - Render: mask uniforms in every layer shader (`Shaders` MASK, `plan/MaskUniforms.kt`, `LayerProgram`); `Shaders.VIDEO_SDR_PACKED`, `TexCoords.packed`, `LayerSources` packed path; masked or packed layers never hide what is below (`FramePlan`); packed videos count double in `DecodeBudget`, get no proxies (`Proxies.helps`); thumbnails and filmstrips show only the picture half.
+  - AI engine: `ai/runtime/VideoMatte.kt` (decode → segment → packed H.264, temp file + rename), `VisionJobs.removeVideoBackground`.
+  - Editor: clip tool **Mask** (`MaskTools.kt`, `ClipLevel.MASK`); **Remove background** now also on video clips (`AiEditActions.removeVideoBackground`, `MediaLibrary.addGenerated(metadata = …)`).
+  - Tests: local JVM `ClipMaskTest` 7/7, `PackedAlphaMathTest` 6/6, `CutoutEditsTest` 3/3, `ManifestV14Test` 3/3; all of `:core:model` and `:core:project` pass locally. Passed on CI run 48961017560: Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask`, `EditorLayoutTest`, `EditorAiTest`; emulator `MaskRenderTest` (3) and `VisionJobsTest` (video cut-out with the real selfie model).
 - **Milestone 7 Part C (MediaPipe picture tools), PR #23, TESTED on CI (CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped).** On the emulator (`VisionJobsTest`): renamed files recognised by content; cut-out of portrait.jpg in 269 ms, 51% kept, corners alpha 0, centre 255; BlazeFace found the face (score 0.92); EfficientDet-Lite0 found the cats; the GPU was refused ("Failed to compile model") and the model stayed on the CPU with that reason. User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-12 "Milestone 7 Part C: MediaPipe picture models", "AI-06 moves to Milestone 8", "Version code 23".
   - Pure model: `ai/VisionModels.kt` (recognises `.tflite` kind from MediaPipe metadata in the file; `Detections`), `ModelDetector` uses it; new `AiJob`s RemoveBackground, Detect, SetAccelerator.
   - New module `:ai:vision` (MediaPipe Tasks vision 1.3.0): `MediaPipeModels` (load from a mapped buffer on CPU or GPU with a test run; subject alpha; detection boxes).
@@ -47,6 +53,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
+- Milestone 8 Part A (this branch): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
 - Part C: CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. APK 54,687,722 bytes. Run 48949128684 (437faa5) failed to compile `:feature:ai` (`matchParentSize` imported as a top-level function; it is a `BoxScope` member). Fixed in the next commit. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
 - Part B: CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped. Run 48914749788 (856ac25) had failed to compile `:feature:editor` (a helper name clash, fixed in 724d9a6).
@@ -55,15 +62,13 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Open problems
 
-- AI-06 (video background removal) moved to Milestone 8: needs a matte track in the compositor.
+- Masks are not animated by keyframes yet (VID-12 note).
 - Whether MediaPipe's GPU delegate works on the GT 50 Pro's Mali-G720 is unknown until the owner's phone check; the app keeps a model on the CPU if it doesn't.
 - A model whose files make the native library abort ends the AI process during import; the app reports it and the model's entry keeps the "last load didn't finish" note for the owner to remove.
-- Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI); it uses speaker 0 at normal speed.
-- From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit).
-- Earlier phone checks still open: colour, transition follow-ups, Milestone 6 Parts A and B, QA-03/QA-05 (DEVELOPMENT_STATUS.md).
-- A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
-- LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
-- Known gaps from earlier milestones: "Known gaps" in DEVELOPMENT_STATUS.md.
+- Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI).
+- From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit). A 4K export with effects has never run.
+- LUT files live in the app's LUT library, not in `.vedit` archives.
+- Phone checks still open for Milestones 5 to 7 and now 8 Part A: DEVELOPMENT_STATUS.md.
 
 ## Roadmap and working rules (owner, 2026-12-11)
 
@@ -76,5 +81,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Merge PR #23 once this commit's push build is green.
-2. Then the Milestone 7 report to the owner, and Milestone 8 (FEATURES.md "Milestones"), starting with AI-06's matte track if it fits there.
+1. Merge PR #24 (Milestone 8 Part A, CI fully green), then start Part B: VID-14 speed ramps and VID-15 reverse (plan in DECISIONS.md 2026-12-12 "Milestone 8 in parts").
+2. Milestone 8 Part B: speed ramps (VID-14) and reverse (VID-15).

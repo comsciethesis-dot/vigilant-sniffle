@@ -2,6 +2,11 @@ package com.vedit.ai.runtime
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.net.Uri
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,6 +19,9 @@ import com.vedit.core.model.ai.AiTask
 import com.vedit.core.model.ai.AiWire
 import com.vedit.core.model.ai.Detections
 import com.vedit.core.model.ai.ModelPrecision
+import com.vedit.core.model.ai.VideoCutout
+import com.vedit.core.model.PackedAlpha
+import com.vedit.core.model.ai.PackedAlphaMath
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -24,7 +32,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * AI-05, AI-07, AI-09 through the AI engine's process with real MediaPipe models and photos: import (the kind is found
+ * AI-05, AI-06, AI-07, AI-09 through the AI engine's process with real MediaPipe models and photos: import (the kind is found
  * from the file's contents, not its name), background removal, face and object detection, and the CPU/GPU choice.
  * Skipped when CI didn't package the models.
  */
@@ -92,6 +100,36 @@ class VisionJobsTest {
         assertTrue("centre $centre", centre > 192)
         assertTrue(File(cut.parentFile, ".${cut.name}.part").exists().not())
 
+        // AI-06: a 1 s video made of the portrait, cut out frame by frame into a packed-alpha video.
+        val clipFile = File(context.cacheDir, "test-vision/portrait.mp4").apply { delete() }
+        val (vw, vh) = photoVideo(photo, clipFile, 30)
+        val packed = File(context.cacheDir, "test-vision/cutout.mp4").apply { delete() }
+        val result = File(context.cacheDir, "test-vision/cutout.json").apply { delete() }
+        val t1 = System.currentTimeMillis()
+        val v = run(AiJob.RemoveVideoBackground(client.newId(), AiImageInput(Uri.fromFile(clipFile).toString(), clipFile.name), seg.id, packed.path, result.path, 0, 1_100_000))
+        assertEquals(v.message, AiJobState.Status.DONE, v.status)
+        val cutout = AiWire.json.decodeFromString(VideoCutout.serializer(), result.readText())
+        Log.i(TAG, "Video cut-out of ${vw}×$vh in ${System.currentTimeMillis() - t1} ms: ${v.message} $cutout")
+        val layout = PackedAlphaMath.layoutFor(vw, vh)
+        assertEquals(layout, cutout.layout)
+        assertEquals(30, cutout.frames)
+        assertEquals(0L, cutout.firstFrameUs)
+        assertEquals(vw to vh, cutout.pictureWidth to cutout.pictureHeight)
+        assertTrue(cutout.subjectShare > 0.1)
+        assertTrue(File(packed.parentFile, ".${packed.name}.part").exists().not())
+        MediaMetadataRetriever().apply { setDataSource(packed.path) }.use { mr ->
+            val (mx, my) = if (layout == PackedAlpha.RIGHT) vw to 0 else 0 to vh
+            assertEquals(vw + mx, mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt())
+            assertEquals(vh + my, mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)!!.toInt())
+            val frame = mr.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+            fun grey(x: Int, y: Int) = (frame.getPixel(mx + x, my + y) shr 8) and 0xFF
+            val mattes = listOf(grey(3, 3), grey(vw - 4, 3))
+            val middle = grey(vw / 2, vh / 2)
+            Log.i(TAG, "Video matte: corners $mattes, centre $middle")
+            assertTrue("matte corners $mattes", mattes.all { it < 64 })
+            assertTrue("matte centre $middle", middle > 192)
+        }
+
         // AI-07: the face in the portrait, and the cats and dogs in the other photo.
         val found = File(context.cacheDir, "test-vision/found.json")
         suspend fun detect(m: String, f: File): Detections {
@@ -123,6 +161,76 @@ class VisionJobsTest {
             assertTrue(g.message, g.message.orEmpty().contains("stays on the CPU"))
         }
         store.list().forEach { store.remove(it.id) }
+    }
+
+    /**
+     * [frames] at 30 fps of [photo] fitted into a portrait frame 360 px wide (moving 1 px a frame), as H.264 in [file].
+     * Returns the frame's size.
+     */
+    private fun photoVideo(photo: android.graphics.Bitmap, file: File, frames: Int): Pair<Int, Int> {
+        val w = 360
+        val h = (w * photo.height / photo.width) / 2 * 2
+        val scaled = android.graphics.Bitmap.createScaledBitmap(photo, w + frames, h, true)
+        val px = IntArray(w * h)
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000)
+            setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        codec.start()
+        var track = -1
+        var frame = 0
+        var inputDone = false
+        val info = MediaCodec.BufferInfo()
+        try {
+            while (true) {
+                if (!inputDone) {
+                    val i = codec.dequeueInputBuffer(10_000)
+                    if (i >= 0) {
+                        val pts = frame * 1_000_000L / 30
+                        if (frame == frames) {
+                            codec.queueInputBuffer(i, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            scaled.getPixels(px, 0, w, frame, 0, w, h)
+                            val image = codec.getInputImage(i)!!
+                            val (yp, up, vp) = image.planes
+                            for (y in 0 until h) for (x in 0 until w) {
+                                val c = px[y * w + x]
+                                val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+                                yp.buffer.put(y * yp.rowStride + x * yp.pixelStride, (16 + (0.1826 * r + 0.6142 * g + 0.0620 * b)).toInt().coerceIn(0, 255).toByte())
+                                if (x % 2 == 0 && y % 2 == 0) {
+                                    val u = (128 + (-0.1006 * r - 0.3386 * g + 0.4392 * b)).toInt().coerceIn(0, 255)
+                                    val vv = (128 + (0.4392 * r - 0.3989 * g - 0.0403 * b)).toInt().coerceIn(0, 255)
+                                    up.buffer.put((y / 2) * up.rowStride + (x / 2) * up.pixelStride, u.toByte())
+                                    vp.buffer.put((y / 2) * vp.rowStride + (x / 2) * vp.pixelStride, vv.toByte())
+                                }
+                            }
+                            codec.queueInputBuffer(i, 0, w * h * 3 / 2, pts, 0)
+                            frame++
+                        }
+                    }
+                }
+                val o = codec.dequeueOutputBuffer(info, 10_000)
+                when {
+                    o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { track = muxer.addTrack(codec.outputFormat); muxer.start() }
+                    o >= 0 -> {
+                        if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) muxer.writeSampleData(track, codec.getOutputBuffer(o)!!, info)
+                        codec.releaseOutputBuffer(o, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    }
+                }
+            }
+        } finally {
+            codec.stop(); codec.release()
+            muxer.stop(); muxer.release()
+            scaled.recycle()
+        }
+        return w to h
     }
 
     private companion object {

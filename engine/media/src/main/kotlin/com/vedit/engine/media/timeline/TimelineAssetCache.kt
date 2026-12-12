@@ -130,7 +130,8 @@ class TimelineAssetCache(context: Context, private val scope: CoroutineScope) {
     private fun loadFilmstrip(item: MediaItem, key: String): Filmstrip {
         val file = File(filmDir, "$key.vfs")
         val bytes = readCached(file) { it.readBytes().also { b -> FilmstripLayout.decode(b.inputStream()) } }
-            ?: filmGenerator.generate(Uri.parse(item.uri), item.metadata.durationUs ?: 1_000_000L).also { writeAtomically(file, it) }
+            ?: filmGenerator.generate(Uri.parse(item.uri), item.metadata.durationUs ?: 1_000_000L,
+                pictureRect = item.metadata.packedAlpha?.let { com.vedit.core.model.ai.PackedAlphaMath.uprightPictureRect(it, item.metadata.rotationDegrees) }).also { writeAtomically(file, it) }
         val (layout, jpeg) = FilmstripLayout.decode(bytes.inputStream())
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
         val sprite = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)

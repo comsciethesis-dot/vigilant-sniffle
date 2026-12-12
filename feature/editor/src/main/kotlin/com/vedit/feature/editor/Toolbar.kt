@@ -253,7 +253,9 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
-                    if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                    // The Mask level reads the clip from [timeline], so it redraws after each mask edit (VID-12).
+                    if (view.clipLevel == ClipLevel.MASK) vm.visual.selectedVisual()?.id?.let { timeline.clip(it) }?.takeIf(::maskable)?.let { MaskLevelTools(vm, it) }
+                    else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
                     ColorClipTools(vm)
                 } else if (vm.effects.selectedEffect() != null) {
@@ -269,7 +271,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     AudioClipTools(vm, view, timeline)
                     AiSoundTools(vm, view, timeline)
                     val photo = a.selectedPhoto()
-                    AiPhotoTools(vm, photo != null)
+                    AiPhotoTools(vm, photo != null, vm.ai.selectedVideo() != null)
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
                         linked -> Tool(Icons.Outlined.LinkOff, "Unlink", onClick = a::toggleLink)

@@ -25,12 +25,13 @@ class Filmstrip(val layout: FilmstripLayout, val sprite: Bitmap) {
 class FilmstripGenerator(private val resolver: ContentResolver) {
 
     /** Returns the encoded strip ([FilmstripLayout.encode]); throws [IOException] with a readable reason. */
-    fun generate(uri: Uri, durationUs: Long, isCancelled: () -> Boolean = { false }): ByteArray {
+    fun generate(uri: Uri, durationUs: Long, isCancelled: () -> Boolean = { false }, pictureRect: DoubleArray? = null): ByteArray {
         val retriever = MediaMetadataRetriever()
         try {
             val pfd = resolver.openFileDescriptor(uri, "r") ?: throw IOException("The file could not be opened.")
             pfd.use { retriever.setDataSource(it.fileDescriptor) }
-            val first = retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, PROBE_SIZE, PROBE_SIZE)
+            // Packed-alpha videos (AI-06) show only their picture part.
+            val first = retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, PROBE_SIZE, PROBE_SIZE)?.let { com.vedit.engine.media.cropTo(it, pictureRect) }
                 ?: throw IOException("This device could not extract frames from the video.")
             val layout = FilmstripLayout.forSource(durationUs, first.width, first.height)
             val sprite = Bitmap.createBitmap(layout.spriteWidth, layout.spriteHeight, Bitmap.Config.RGB_565)
@@ -42,7 +43,7 @@ class FilmstripGenerator(private val resolver: ContentResolver) {
                     if (isCancelled()) throw CancellationException("filmstrip cancelled")
                     val frame = if (tile == 0) first else retriever.getScaledFrameAtTime(
                         layout.sampleTimeUs(tile), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, layout.tileWidth * 2, layout.tileHeight * 2,
-                    )
+                    )?.let { com.vedit.engine.media.cropTo(it, pictureRect) }
                     frame ?: continue
                     val dst = Rect(layout.tileLeft(tile), layout.tileTop(tile), layout.tileLeft(tile) + layout.tileWidth, layout.tileTop(tile) + layout.tileHeight)
                     canvas.drawBitmap(frame, centreCrop(frame.width, frame.height, layout.tileWidth, layout.tileHeight), dst, paint)

@@ -16,6 +16,7 @@ import com.vedit.core.model.ai.AiRuntime
 import com.vedit.core.model.ai.AiTask
 import com.vedit.core.model.ai.AiWire
 import com.vedit.core.model.ai.Detections
+import com.vedit.core.model.ai.VideoCutout
 import com.vedit.core.project.ai.ModelJobCancelled
 import com.vedit.core.project.ai.ModelStore
 import java.io.File
@@ -29,6 +30,7 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.RemoveBackground -> removeBackground(job, ctx)
+        is AiJob.RemoveVideoBackground -> removeVideoBackground(job, ctx)
         is AiJob.Detect -> detect(job, ctx)
         is AiJob.SetAccelerator -> setAccelerator(job, ctx)
         else -> throw IllegalArgumentException("Not a picture job")
@@ -101,6 +103,27 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
         } finally {
             pic.recycle()
         }
+    }
+
+    /** AI-06: every frame of the clip's part of the video through the segmenter, into a packed-alpha MP4 ([VideoMatte]). */
+    private fun removeVideoBackground(job: AiJob.RemoveVideoBackground, ctx: JobContext): AiEvent.Finished {
+        val m = model(job.modelId, AiTask.IMAGE_SEGMENTATION)
+        val seg = loaded<LoadedVision.Segmenter>(m, ctx)
+        val out = File(job.outPath)
+        val result = VideoMatte(resolver, job.input, out, job.fromUs, job.untilUs, { ctx.cancelled }, { f, t -> ctx.progress(f, t) }) { pic ->
+            MediaPipeModels.subjectAlpha(seg, pic)
+        }.run()
+        if (result.subjectShare < MIN_SUBJECT) {
+            out.delete()
+            throw JobFailure("${m.name} found no subject in \"${job.input.name}\" (${"%.1f".format(result.subjectShare * 100)}% of the picture on average). It is made for ${subjectOf(seg)}.")
+        }
+        val res = File(job.resultPath)
+        res.parentFile?.mkdirs()
+        val tmp = File(res.parentFile, ".${res.name}.part")
+        tmp.writeText(AiWire.json.encodeToString(VideoCutout.serializer(), result))
+        if (!tmp.renameTo(res)) { tmp.delete(); out.delete(); throw JobFailure("The result could not be saved.") }
+        VLog.i(TAG, "Video cut-out of ${job.input.name}: ${result.frames} frames, ${result.pictureWidth}×${result.pictureHeight} ${result.layout}, subject ${"%.1f".format(result.subjectShare * 100)}%")
+        return AiEvent.Finished(job.id, "Cut out the subject in ${result.frames} frames (${"%.0f".format(result.subjectShare * 100)}% of the picture) with ${m.name}.", m.id, job.outPath)
     }
 
     private fun subjectOf(seg: LoadedVision.Segmenter): String =

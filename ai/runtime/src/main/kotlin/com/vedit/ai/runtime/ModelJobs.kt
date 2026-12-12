@@ -59,7 +59,7 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
             host.busy = true
             try { speech.run(job, ctx) } finally { host.busy = false }
         }
-        is AiJob.RemoveBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
+        is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
             host.busy = true
             try { vision.run(job, ctx) } finally { host.busy = false }
         }

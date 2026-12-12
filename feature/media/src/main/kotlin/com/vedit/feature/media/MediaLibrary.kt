@@ -10,6 +10,8 @@ import com.vedit.core.data.di.IoDispatcher
 import com.vedit.core.model.FingerprintMismatch
 import com.vedit.core.model.Formatting
 import com.vedit.core.model.MediaItem
+import com.vedit.core.model.MediaMetadata
+import com.vedit.core.model.ai.PackedAlphaMath
 import com.vedit.core.model.MediaType
 import com.vedit.core.model.VLog
 import com.vedit.core.model.media.MediaCopies
@@ -133,13 +135,14 @@ class MediaLibrary(
      * Adds a file the app made itself inside the project's folder (for example a background-removed photo, AI-05)
      * to [session]: probed like any import, with a thumbnail, but no URI grant is needed for the app's own file.
      */
-    suspend fun addGenerated(session: ProjectSession, file: File): Result<MediaItem> = withContext(io) {
+    suspend fun addGenerated(session: ProjectSession, file: File, metadata: (MediaMetadata) -> MediaMetadata = { it }): Result<MediaItem> = withContext(io) {
         when (val probe = probeFile(Uri.fromFile(file))) {
             is ProbeResult.Unsupported -> Result.failure(IllegalStateException(probe.reason))
             is ProbeResult.Supported -> {
+                // [metadata] adds what only the writer knows, such as a video cut-out's packing (AI-06).
                 val item = MediaItem(
                     id = UUID.randomUUID().toString(), uri = Uri.fromFile(file).toString(), displayName = file.name, type = probe.type,
-                    metadata = probe.metadata, fingerprint = probe.fingerprint, importedAtMs = System.currentTimeMillis(),
+                    metadata = metadata(probe.metadata), fingerprint = probe.fingerprint, importedAtMs = System.currentTimeMillis(),
                 )
                 makeThumbnail(session.id, item)
                 session.update { m -> m.copy(media = m.media + item) }
@@ -293,7 +296,8 @@ class MediaLibrary(
     }
 
     private fun makeThumbnail(projectId: String, item: MediaItem): Boolean =
-        thumbnails.generate(Uri.parse(item.uri), item.type, item.metadata.durationUs, repository.thumbnailFile(projectId, item.id))
+        thumbnails.generate(Uri.parse(item.uri), item.type, item.metadata.durationUs, repository.thumbnailFile(projectId, item.id),
+            pictureRect = item.metadata.packedAlpha?.let { PackedAlphaMath.uprightPictureRect(it, item.metadata.rotationDegrees) })
 
     private fun typeName(t: MediaType) = when (t) {
         MediaType.VIDEO -> "a video"

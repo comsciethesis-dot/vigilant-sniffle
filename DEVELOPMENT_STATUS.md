@@ -1,8 +1,28 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 7 Part C (MediaPipe picture tools), 0.7.2-m7c, on `claude/project-thread-o6tq6h`, restarted from `main` after PR #22 (Milestone 7 Part B) merged._
+_Last updated: 2026-12-12, Milestone 8 Part A (masks, video background removal), 0.8.0-m8a, on `claude/project-thread-vhkfai`, from `main` after PR #23 (Milestone 7 Part C) merged._
 
 ## Where milestone work stopped
+
+## Milestone 8 Part A (masks and video background removal, CI fully green)
+
+CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 0.8.0-m8a (versionCode 24) 54,740,686 bytes on `debug-latest`. `VisionJobsTest`: video cut-out of 360×448, 30 frames in 1.69 s, 55% kept, matte corners 0, centre 255.
+
+VID-12 shape masks and AI-06 video background removal: IMPLEMENTED (FEATURES.md), manifest schema 14. Design: DECISIONS.md 2026-12-12 "Milestone 8 in parts", "Shape masks (VID-12)", "AI-06 as packed-alpha video, not a separate matte track".
+
+- **Local JVM runs (no Android SDK here; JVM modules built through a side settings file):** all `:core:model` tests pass (including new `ClipMaskTest` 7/7, `PackedAlphaMathTest` 6/6, `CutoutEditsTest` 3/3) and all `:core:project` tests pass (including `ManifestV14Test` 3/3).
+- **Exact next step:** merge PR #24, then Part B (VID-14 speed ramps, VID-15 reverse).
+
+### Phone checks pending for the owner (GT 50 Pro, Milestone 8 Part A)
+
+1. Select a video clip › **Mask** › **Circle**: only a soft-edged circle of the clip shows, the track below (or black) around it. Try **Size**, **Feather**, **Move X/Y**, **Rotate**, **Invert**, then **Rectangle** with **Round**, **Linear** and **Mirror**. Each change is one Undo step.
+2. Move, zoom and turn the masked clip on the preview: the mask follows the clip.
+3. Export a project with a masked overlay: the export looks like the preview.
+4. Playback with two masked overlays stays smooth (no slower than without masks).
+5. With `selfie_segmenter.tflite` imported: select a video clip of a person › **Remove background**: progress with Cancel; then the person over the track below. Note how long a 10 s 1080p clip takes and whether the phone gets warm.
+6. Play and export the cut-out clip: the person's edges stay on the person while they move (no lag of the cut-out), the sound is the original's, and Undo brings the original picture back.
+7. Cancel a video background removal halfway: nothing is added, no leftover file.
+8. Try an HDR video (if the phone records HDR): it is refused with a reason.
 
 ## Milestone 7 Part C (MediaPipe picture tools, CI fully green)
 

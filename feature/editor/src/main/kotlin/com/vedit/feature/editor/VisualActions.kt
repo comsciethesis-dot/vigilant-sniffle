@@ -43,6 +43,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     CHANNELS,
     /** Cut pauses (AI-04): the pauses found in a clip, by length, and Cut. */
     PAUSES,
+    /** Shape masks (VID-12): the shapes, Invert, and the mask's size, place, turn and soft edge. */
+    MASK,
 }
 
 /** Crop shapes offered in the Crop level (VID-03); null sides mean Free. */

@@ -108,6 +108,7 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (visual != null) {
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }
+        if (maskable(visual)) Tool(MASK_ICON, MASK_TOOL) { open(ClipLevel.MASK) }
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
         // FX-01: an effect clip spanning this clip, applied to this clip's layer.
         Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }

@@ -18,7 +18,20 @@ object ExportFixtures {
      * [frames] of H.264 at [fps] and [width]×[height]: a luma ramp that moves each frame over a chroma
      * gradient, so frames differ and colour errors show in the parity check.
      */
-    fun h264Mp4(file: File, width: Int, height: Int, fps: Int, frames: Int, seed: Int) {
+    fun h264Mp4(file: File, width: Int, height: Int, fps: Int, frames: Int, seed: Int) =
+        yuvMp4(file, width, height, fps, frames) { p, x, y, frame ->
+            when (p) {
+                0 -> 40 + ((x * 160 / width + y * 40 / height + frame * 3 + seed * 50) % 180)
+                1 -> 90 + x * 76 / (width / 2)
+                else -> 166 - y * 76 / (height / 2)
+            }
+        }
+
+    /**
+     * [frames] of H.264 whose 8-bit YUV 4:2:0 samples are [value] (plane 0 luma at full size, 1 and 2 chroma at half
+     * size, coordinates in that plane, then the frame number). Used for packed-alpha fixtures (AI-06).
+     */
+    fun yuvMp4(file: File, width: Int, height: Int, fps: Int, frames: Int, value: (plane: Int, x: Int, y: Int, frame: Int) -> Int) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000)
@@ -49,12 +62,7 @@ object ExportFixtures {
                                 val h = if (p == 0) height else height / 2
                                 val buf = plane.buffer
                                 for (y in 0 until h) for (x in 0 until w) {
-                                    val v = when (p) {
-                                        0 -> 40 + ((x * 160 / w + y * 40 / h + frame * 3 + seed * 50) % 180)
-                                        1 -> 90 + x * 76 / w
-                                        else -> 166 - y * 76 / h
-                                    }
-                                    buf.put(y * plane.rowStride + x * plane.pixelStride, v.toByte())
+                                    buf.put(y * plane.rowStride + x * plane.pixelStride, value(p, x, y, frame).toByte())
                                 }
                             }
                             codec.queueInputBuffer(inIndex, 0, width * height * 3 / 2, pts, 0)

@@ -54,11 +54,11 @@ internal fun AiTextTools(vm: EditorViewModel) {
     if (models.any { it.task == AiTask.TEXT_TO_SPEECH }) Tool(Icons.Outlined.Campaign, READ_ALOUD_TOOL) { vm.ai.readAloud() }
 }
 
-/** Remove background (AI-05) on a selected photo clip, when an image segmentation model is imported. */
+/** Remove background on a selected photo (AI-05) or video clip (AI-06), when an image segmentation model is imported. */
 @Composable
-internal fun AiPhotoTools(vm: EditorViewModel, photoSelected: Boolean) {
+internal fun AiPhotoTools(vm: EditorViewModel, photoSelected: Boolean, videoSelected: Boolean) {
     val models by vm.ai.models.collectAsState()
-    if (photoSelected && models.any { it.task == AiTask.IMAGE_SEGMENTATION }) Tool(Icons.Outlined.HideImage, REMOVE_BACKGROUND_TOOL) { vm.ai.removeBackground() }
+    if ((photoSelected || videoSelected) && models.any { it.task == AiTask.IMAGE_SEGMENTATION }) Tool(Icons.Outlined.HideImage, REMOVE_BACKGROUND_TOOL) { vm.ai.removeBackground() }
 }
 
 /** Pause lengths offered when cutting pauses (AI-04). */

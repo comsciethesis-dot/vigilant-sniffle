@@ -1,0 +1,46 @@
+package com.vedit.core.model.timeline
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** AI-06: a video clip shows its own cut-out; only its picture changes. */
+class CutoutEditsTest {
+    private fun trimmedVideo(): Pair<Timeline, Clip> {
+        // 10 s video with sound, head trimmed by 2 s (50 frames), 3 s long, at 1.5x.
+        var t = Timeline().add(videoWithSound(), 0)
+        val v = t.allClips().first { it.second.kind == ClipKind.VIDEO }.second
+        t = t.copy(tracks = t.tracks.map { tr -> tr.copy(clips = tr.clips.map { c ->
+            if (c.id == v.id) c.copy(sourceInUs = f(50), endUs = f(75), speedPercent = 150) else if (c.linkId == v.linkId) c.copy(sourceInUs = f(50), endUs = f(75), speedPercent = 150) else c
+        }) })
+        return t to t.clip(v.id)!!
+    }
+
+    @Test fun rangeCoversWhatTheClipShows() {
+        val (_, v) = trimmedVideo()
+        val (from, until) = CutoutEdits.sourceRange(v)
+        assertEquals(f(50), from)
+        assertEquals(f(50) + Speed.sourceSpanCeil(f(75), 150) + CutoutEdits.MARGIN_US, until)
+    }
+
+    @Test fun onlyThePictureChanges() {
+        val (t, v) = trimmedVideo()
+        val sound = t.allClips().map { it.second }.single { it.kind == ClipKind.AUDIO }
+        // The cut-out's frame 0 is the source frame at 1.98 s; it lasts 4.6 s (the clip shows 4.5 s of source at 1.5x).
+        val after = CutoutEdits.show(t, fm25, v.id, "cut", 1_980_000, 4_600_000).ok().valid()
+        val shown = after.clip(v.id)!!
+        assertEquals("cut", shown.mediaId)
+        assertEquals(f(50) - 1_980_000, shown.sourceInUs)
+        assertEquals(4_600_000L, shown.sourceDurationUs)
+        assertEquals(v.copy(mediaId = "cut", sourceInUs = shown.sourceInUs, sourceDurationUs = 4_600_000), shown)
+        assertEquals("the sound is untouched", sound, after.clip(sound.id))
+        assertEquals(v.sourceTimeAt(f(10)) - 1_980_000, shown.sourceTimeAt(f(10)))
+    }
+
+    @Test fun aShortCutoutIsRefused() {
+        val (t, v) = trimmedVideo()
+        val why = CutoutEdits.show(t, fm25, v.id, "cut", f(50), 1_000_000).refusal()
+        assertTrue(why, why.startsWith("The cut-out is too short"))
+        assertTrue(CutoutEdits.show(t, fm25, v.id, "cut", f(51), 9_000_000).refusal().startsWith("The cut-out starts after"))
+    }
+}

@@ -91,7 +91,7 @@ class VideoClipDecoder(resolver: ContentResolver, uri: Uri, callbacks: Handler) 
     }
 
     /** The texture matrix for the frame now shown, after [rotationDegrees] of display rotation. */
-    fun texMatrix(rotationDegrees: Int): FloatArray = TexCoords.video(rotationDegrees, stMatrix)
+    fun texMatrix(rotationDegrees: Int, pack: FloatArray = TexCoords.IDENTITY): FloatArray = TexCoords.video(rotationDegrees, stMatrix, pack)
 
     /**
      * Puts the frame for source time [sourceUs] into [texture]. Returns true if a frame is shown (it may

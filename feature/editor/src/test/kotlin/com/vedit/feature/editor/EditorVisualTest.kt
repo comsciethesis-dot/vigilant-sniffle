@@ -158,7 +158,7 @@ class EditorVisualTest {
         selectVideo()
         val levels = mapOf(
             "Transform" to "Advanced", "Stretch" to "Reset stretch", "Crop" to "Auto-crop", "Flip" to "Horizontal", "Opacity" to null,
-            "Canvas" to "Blur", "Speed" to "Keep pitch", "Blend" to "Multiply",
+            "Canvas" to "Blur", "Speed" to "Keep pitch", "Blend" to "Multiply", "Mask" to "Circle",
         )
         for ((name, inside) in levels) {
             tool(name)
@@ -184,6 +184,28 @@ class EditorVisualTest {
         back(); tool("Canvas"); tool("Fill")
         assertEquals(com.vedit.core.model.visual.FitMode.FILL, look.fit)
         // Four edits, four undo steps.
+        repeat(4) { vm.undo() }
+        compose.waitForIdle()
+        assertEquals(ClipVisual.DEFAULT, look)
+    }
+
+    /** VID-12: a shape, Invert and None, each one undo step; the slider and values show only with a mask. */
+    @Test fun maskLevelAddsInvertsAndRemovesAMask() {
+        selectVideo()
+        tool("Mask")
+        compose.onAllNodes(hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText("Feather")).assertCountEquals(0)
+        tool("Circle")
+        assertEquals(com.vedit.core.model.visual.ClipMask.default(com.vedit.core.model.visual.MaskShape.CIRCLE), look.mask)
+        compose.onNode(hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText("Feather")).performScrollTo()
+        compose.onNodeWithContentDescription("Mask Size").assertExists()
+        tool("Invert")
+        assertTrue(look.mask!!.invert)
+        tool("Rectangle")
+        assertEquals(com.vedit.core.model.visual.MaskShape.RECTANGLE, look.mask!!.shape)
+        tool("Round")
+        compose.onNodeWithContentDescription("Mask Round").assertExists()
+        tool("None")
+        assertEquals(null, look.mask)
         repeat(4) { vm.undo() }
         compose.waitForIdle()
         assertEquals(ClipVisual.DEFAULT, look)

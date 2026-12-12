@@ -2,6 +2,7 @@ package com.vedit.engine.render.gl
 
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
+import com.vedit.engine.render.plan.MaskUniforms
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -19,11 +20,20 @@ internal class LayerProgram(fragment: String, private val textureTarget: Int) {
     private val uBlend = GLES30.glGetUniformLocation(program, "uBlend")
     private val uDst = GLES30.glGetUniformLocation(program, "uDst")
     private val uStep = GLES30.glGetUniformLocation(program, "uStep")
+    private val uMatteMatrix = GLES30.glGetUniformLocation(program, "uMatteMatrix")
+    private val uMaskShape = GLES30.glGetUniformLocation(program, "uMaskShape")
+    private val uMaskRow0 = GLES30.glGetUniformLocation(program, "uMaskRow0")
+    private val uMaskRow1 = GLES30.glGetUniformLocation(program, "uMaskRow1")
+    private val uMaskHalf = GLES30.glGetUniformLocation(program, "uMaskHalf")
+    private val uMaskRound = GLES30.glGetUniformLocation(program, "uMaskRound")
+    private val uMaskFeather = GLES30.glGetUniformLocation(program, "uMaskFeather")
+    private val uMaskInvert = GLES30.glGetUniformLocation(program, "uMaskInvert")
 
     /**
      * Draws [texture] on the quad placed by [posMatrix]; [texMatrix] maps the quad's (x right, y down)
      * unit coordinates to texture coordinates. [blend] 0 is normal (premultiplied, GL blending); other
-     * modes read the backdrop from [dstTexture] (texture unit 1).
+     * modes read the backdrop from [dstTexture] (texture unit 1). [mask] is the clip's shape mask (VID-12), null for
+     * none; [matteMatrix] maps the quad to a packed-alpha video's alpha half (AI-06).
      */
     fun draw(
         texture: Int,
@@ -36,6 +46,8 @@ internal class LayerProgram(fragment: String, private val textureTarget: Int) {
         dstTexture: Int = 0,
         stepX: Float = 0f,
         stepY: Float = 0f,
+        mask: MaskUniforms? = null,
+        matteMatrix: FloatArray? = null,
     ) {
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -55,6 +67,18 @@ internal class LayerProgram(fragment: String, private val textureTarget: Int) {
         if (uOpacity >= 0) GLES30.glUniform1f(uOpacity, opacity)
         if (uBlend >= 0) GLES30.glUniform1i(uBlend, blend)
         if (uStep >= 0) GLES30.glUniform2f(uStep, stepX, stepY)
+        if (uMatteMatrix >= 0) GLES30.glUniformMatrix4fv(uMatteMatrix, 1, false, matteMatrix ?: texMatrix, 0)
+        if (uMaskShape >= 0) {
+            GLES30.glUniform1i(uMaskShape, mask?.shape ?: 0)
+            if (mask != null) {
+                GLES30.glUniform3fv(uMaskRow0, 1, mask.row0, 0)
+                GLES30.glUniform3fv(uMaskRow1, 1, mask.row1, 0)
+                GLES30.glUniform2f(uMaskHalf, mask.halfWidth, mask.halfHeight)
+                GLES30.glUniform1f(uMaskRound, mask.round)
+                GLES30.glUniform1f(uMaskFeather, mask.feather)
+                GLES30.glUniform1i(uMaskInvert, if (mask.invert) 1 else 0)
+            }
+        }
         GLES30.glEnableVertexAttribArray(aPos)
         GLES30.glVertexAttribPointer(aPos, 2, GLES30.GL_FLOAT, false, 0, QUAD)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)

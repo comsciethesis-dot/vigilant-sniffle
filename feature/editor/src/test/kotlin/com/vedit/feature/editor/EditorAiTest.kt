@@ -111,11 +111,12 @@ class EditorAiTest {
         // Read aloud belongs to text, and needs a text-to-speech model.
         assertFalse(READ_ALOUD_TOOL in tools())
 
-        // Remove background (AI-05) belongs to photos, and needs a segmentation model.
+        // Remove background belongs to photos (AI-05) and videos (AI-06), and needs a segmentation model.
+        assertFalse(REMOVE_BACKGROUND_TOOL in tools())
         model("seg", AiTask.IMAGE_SEGMENTATION, "selfie")
         runBlocking { vm.ai.refresh() }
         compose.waitForIdle()
-        assertFalse(REMOVE_BACKGROUND_TOOL in tools())
+        assertTrue(tools().toString(), REMOVE_BACKGROUND_TOOL in tools())
         vm.actions.select(clips().single { it.kind == ClipKind.IMAGE }.id)
         compose.waitForIdle()
         assertTrue(tools().toString(), REMOVE_BACKGROUND_TOOL in tools())

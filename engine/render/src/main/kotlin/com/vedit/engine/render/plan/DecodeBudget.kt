@@ -42,7 +42,9 @@ object DecodeLoads {
             val w = (proxy?.width ?: m.width ?: 0).toLong()
             val h = (proxy?.height ?: m.height ?: 0).toLong()
             val fps = m.frameRate?.takeIf { it > 0 } ?: ASSUMED_FPS
-            (w * h * fps).toLong()
+            // A packed-alpha video (AI-06) decodes its picture and its alpha in each frame: twice the pixels.
+            val packed = if (proxy == null && m.packedAlpha != null) 2 else 1
+            (w * h * fps * packed).toLong()
         }
         return DecodeLoad(pixels, videos.size)
     }

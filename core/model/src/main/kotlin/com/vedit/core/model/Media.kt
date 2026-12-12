@@ -6,6 +6,13 @@ import kotlinx.serialization.Serializable
 enum class MediaType { VIDEO, AUDIO, IMAGE }
 
 /**
+ * Where a packed-alpha video (AI-06) keeps its alpha: below the picture (the coded frame is twice as high) or to its
+ * right (twice as wide). Both halves are in the coded frame's own orientation, before the file's rotation.
+ */
+@Serializable
+enum class PackedAlpha { BELOW, RIGHT }
+
+/**
  * Technical metadata recorded at import, as reported by the device's own media APIs.
  * Durations are microseconds. Fields the source does not report are null.
  */
@@ -32,6 +39,11 @@ data class MediaMetadata(
     val isHdr: Boolean = false,
     /** Non-fatal issues found at import, for example an audio track the device cannot decode. */
     val warnings: List<String> = emptyList(),
+    /**
+     * A video this app wrote with its own transparency (AI-06, schema v14): each coded frame holds the picture and,
+     * beside it, its alpha as grey. [width] and [height] are then the picture's part alone. Null for every other file.
+     */
+    val packedAlpha: PackedAlpha? = null,
 ) {
     companion object {
         /** Ends the import warning for a video whose sound this device cannot decode. */
