@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 03:12 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part B, 0.7.1-m7b: CI fully green, PR #22 merging)._
+_Last updated: 2026-12-12 03:20 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part B, 0.7.1-m7b: code CI fully green; BLOCKED on GitHub Actions billing)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -47,6 +47,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Open problems
 
+- **BLOCKED (owner): GitHub Actions refuses to start jobs** ("recent account payments have failed or your spending limit needs to be increased"), from run 48923135444 (commit aea27b2, docs only; re-run once, same). PR #22 stays open until a fully green run on its head; Part C waits for CI.
 - A model whose files make the native library abort ends the AI process during import; the app reports it and the model's entry keeps the "last load didn't finish" note for the owner to remove.
 - Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI); it uses speaker 0 at normal speed.
 - From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit).
@@ -66,5 +67,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Merge PR #22 (Part B) once the push build of this docs commit is green; then restart the branch from `main`.
+1. When the owner has fixed Actions billing: re-run CI on the branch head (push build and emulator), merge PR #22 on fully green CI, then restart the branch from `main` for Part C.
 2. Part C: MediaPipe picture tools (AI-05, AI-06, AI-07) and the GPU choice (AI-09). Check first that the MediaPipe Tasks AAR adds no INTERNET permission (strip it if it does) and pin its latest stable version.
