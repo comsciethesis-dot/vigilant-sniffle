@@ -8,6 +8,7 @@ import com.vedit.core.model.ai.AiEvent
 import com.vedit.core.model.ai.AiJob
 import com.vedit.core.model.ai.AiWire
 import com.vedit.core.model.ai.ReversedVideo
+import com.vedit.core.model.ai.ScenesFound
 import java.io.File
 import com.vedit.core.project.ai.ModelImport
 import com.vedit.core.project.ai.ModelImportException
@@ -30,6 +31,7 @@ class JobFailure(message: String) : Exception(message)
 class ModelJobs(private val resolver: ContentResolver, private val store: ModelStore, private val host: ModelHost) {
     private val speech = SpeechJobs(resolver, store, host)
     private val vision = VisionJobs(resolver, store, host)
+    private val sound = SoundJobs(resolver)
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.ImportModel -> import(job, ctx)
@@ -63,6 +65,9 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
             try { speech.run(job, ctx) } finally { host.busy = false }
         }
         is AiJob.ReverseVideo -> reverse(job, ctx)
+        is AiJob.FindScenes -> scenes(job, ctx)
+        is AiJob.FindBeats -> sound.findBeats(job, ctx)
+        is AiJob.AlignSound -> sound.align(job, ctx)
         is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
             host.busy = true
             try { vision.run(job, ctx) } finally { host.busy = false }
@@ -70,6 +75,18 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
     }
 
     /** VID-15: [VideoReverse], then its [ReversedVideo] next to it (temp file + rename). Needs no model. */
+    /** VID-13: [SceneScan], its [ScenesFound] written via temp file + rename. Needs no model. */
+    private fun scenes(job: AiJob.FindScenes, ctx: JobContext): AiEvent.Finished {
+        val found = SceneScan(resolver, job.input, job.fromUs, job.untilUs, { ctx.cancelled }) { f, t -> ctx.progress(f, t) }.run()
+        val res = File(job.resultPath)
+        res.parentFile?.mkdirs()
+        val tmp = File(res.parentFile, ".${res.name}.part")
+        tmp.writeText(AiWire.json.encodeToString(ScenesFound.serializer(), found))
+        if (!tmp.renameTo(res)) { tmp.delete(); throw JobFailure("The result could not be saved.") }
+        val text = if (found.cutsUs.isEmpty()) "No scene changes in ${found.frames} frames." else "Found ${found.cutsUs.size} scene changes in ${found.frames} frames."
+        return AiEvent.Finished(job.id, text, null, job.resultPath)
+    }
+
     private fun reverse(job: AiJob.ReverseVideo, ctx: JobContext): AiEvent.Finished {
         val out = File(job.outPath)
         val result = VideoReverse(resolver, job.input, out, job.fromUs, job.untilUs, { ctx.cancelled }) { f, t -> ctx.progress(f, t) }.run()

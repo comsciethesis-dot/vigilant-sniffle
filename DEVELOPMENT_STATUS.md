@@ -1,10 +1,27 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part B2 (reverse), 0.8.2-m8b2, on `claude/project-thread-vhkfai`, from `main` after PR #25 (Milestone 8 Part B1) merged._
+_Last updated: 2026-12-12, Milestone 8 Part C (scenes, beats, line up, track groups), 0.8.3-m8c, on `claude/project-thread-vhkfai`, from `main` after PR #26 (Milestone 8 Part B2) merged._
 
 ## Where milestone work stopped
 
-## Milestone 8 Part B2 (reverse, CI fully green)
+## Milestone 8 Part C (scenes, beats, line up, track groups; CI pending)
+
+VID-13, AUD-15, AUD-16, TL-07: IMPLEMENTED (FEATURES.md), manifest schema 17. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)".
+
+- **Local JVM runs:** `OnsetEnvelopeTest`, `BeatTrackerTest`, `SoundAlignTest`, `SceneDetectorTest`, `SoundSyncEditsTest`, `SceneEditsTest`, `TrackGroupTest`, `ManifestV17Test`, and all `:core:model` and `:core:project` tests pass.
+- **Exact next step:** green CI, PR, merge; then Part D.
+
+### Phone checks for the owner (GT 50 Pro, Part C)
+
+1. Select a video made of several shots › **Scenes**: progress shows, then "Split at N" and "Mark N". Split: the clip and its sound split exactly where the shots change; Undo puts it back.
+2. **Scenes** on a single steady shot (camera moving): it says there are no scene changes.
+3. Select a music clip › **Beats**: "Beat" markers land on the beat (play it and watch the playhead cross them).
+4. Record the same moment with the camera and a separate recorder (or phone voice recorder), put both on the timeline, select both › **Line up**: the separate recording moves so the two sound in step (no echo when both play).
+5. **Line up** on two unrelated clips: it says they don't match and nothing moves.
+6. Track header menu › **Group with…** › another track: both headers show a coloured edge; Lock one, both lock; Mute one, both mute; **Leave Group 1** ends it.
+7. On a 4K clip, time how long **Scenes** takes and whether the phone gets hot.
+
+## Milestone 8 Part B2 (reverse, merged in PR #26, CI fully green)
 
 CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 0.8.2-m8b2 (versionCode 26) 54,805,434 bytes on `debug-latest`.
 
@@ -12,7 +29,7 @@ VID-15 reverse: TESTED (FEATURES.md), manifest schema 16. Design: DECISIONS.md 2
 
 - **Local JVM runs:** `ReverseEditsTest` 4/4, `ManifestV16Test` 3/3, all `:core:model` and `:core:project` tests.
 - **Emulator:** `ReverseVideoTest` 3/3 (frame order exact, sound reversed, silent video, Cancel). Two red runs on the way: a stalled decoder when the part reaches the file's end (fixed in ab5be72: the decoder is never flushed straight after start, and is restarted after end of stream).
-- **Exact next step:** merge the PR; then Part C.
+- **Exact next step:** done (PR #26 merged, merge baae90d).
 
 ### Phone checks for the owner (GT 50 Pro, Part B2)
 

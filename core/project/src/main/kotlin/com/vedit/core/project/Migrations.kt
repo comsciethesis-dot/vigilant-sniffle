@@ -27,7 +27,22 @@ object Migrations {
         Migration(13, ::v13ToV14),
         Migration(14, ::v14ToV15),
         Migration(15, ::v15ToV16),
+        Migration(16, ::v16ToV17),
     )
+
+    /**
+     * M8 Part C: v16 → v17 adds track groups (TL-07): every track gets `groupId` null. A v16 project has none, so it
+     * opens exactly as it was. A v16 file whose tracks already have the field is refused.
+     */
+    fun v16ToV17(v16: JsonObject): JsonObject {
+        val tl = v16["timeline"] as? JsonObject ?: error("a format 16 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            require("groupId" !in t) { "a format 16 track is already grouped" }
+            JsonObject(t + ("groupId" to JsonNull))
+        }
+        return JsonObject(v16 + ("schemaVersion" to JsonPrimitive(17)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M8 Part B2: v15 → v16 adds reversed copies (VID-15): every media item's `metadata` gets `reversedFrom` null. A v15

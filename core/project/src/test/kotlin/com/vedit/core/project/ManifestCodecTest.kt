@@ -19,19 +19,19 @@ class ManifestCodecTest {
         val decoded = codec.decode(text)
         assertEquals(manifest, decoded)
         assertEquals(text, codec.encode(decoded))
-        assertTrue(text.contains("\"schemaVersion\": 16"))
+        assertTrue(text.contains("\"schemaVersion\": 17"))
     }
 
     @Test fun newerSchemaIsRefusedWithClearMessage() {
-        val text = codec.encode(manifest).replace("\"schemaVersion\": 16", "\"schemaVersion\": 17")
+        val text = codec.encode(manifest).replace("\"schemaVersion\": 17", "\"schemaVersion\": 18")
         try {
             codec.decode(text)
             fail("expected refusal")
         } catch (e: ManifestException.NewerVersion) {
-            assertEquals(17, e.found)
-            assertEquals(16, e.supported)
+            assertEquals(18, e.found)
+            assertEquals(17, e.supported)
             assertTrue(e.message!!.contains("newer version of VEDIT Studio"))
-            assertTrue(e.message!!.contains("project format 17"))
+            assertTrue(e.message!!.contains("project format 18"))
         }
     }
 
@@ -60,7 +60,7 @@ class ManifestCodecTest {
         codec.decode(codec.encode(manifest).replaceFirst("{", "{\"bogus\": 1,"))
     }
 
-    // Migration framework, exercised with the real v1 → v2 → v3 → v4 → v5 → v6 → v7 → v8 → v9 → v10 → v11 → v12 → v13 → v14 → v15 → v16 steps followed by two synthetic steps.
+    // Migration framework, exercised with the real v1 → v2 → v3 → v4 → v5 → v6 → v7 → v8 → v9 → v10 → v11 → v12 → v13 → v14 → v15 → v16 → v17 steps followed by two synthetic steps.
     private fun rename(obj: JsonObject, from: String, to: String, version: Int, transform: (String) -> String = { it }) =
         JsonObject(
             obj.entries.associate { (k, v) ->
@@ -70,12 +70,12 @@ class ManifestCodecTest {
 
     @Test fun migrationStepsRunInOrder() {
         val steps = Migrations.ALL + listOf(
-            Migration(16) { rename(it, "name", "projectTitle", 17) },
-            Migration(17) { rename(it, "projectTitle", "name", 18) { t -> t.uppercase() } },
+            Migration(17) { rename(it, "name", "projectTitle", 18) },
+            Migration(18) { rename(it, "projectTitle", "name", 19) { t -> t.uppercase() } },
         )
-        val decoded = ManifestCodec(steps, currentVersion = 18).decode(v1Fixture())
+        val decoded = ManifestCodec(steps, currentVersion = 19).decode(v1Fixture())
         assertEquals("BEACH DAY", decoded.name)
-        assertEquals(18, decoded.schemaVersion)
+        assertEquals(19, decoded.schemaVersion)
         assertEquals(2, decoded.media.size)
     }
 

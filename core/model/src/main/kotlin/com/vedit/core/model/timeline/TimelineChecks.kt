@@ -49,6 +49,7 @@ object TimelineValidator {
         }
         val linkSizes = t.allClips().mapNotNull { it.second.linkId }.groupingBy { it }.eachCount()
         linkSizes.filter { it.value < 2 }.keys.forEach { add("link $it has only one clip") }
+        t.tracks.mapNotNull { it.groupId }.groupingBy { it }.eachCount().filter { it.value < 2 }.keys.forEach { add("track group $it has only one track") }
         t.markers.forEach { if (!fm.isBoundary(it.timeUs) || it.timeUs < 0) add("marker ${it.id} is not on a frame") }
         val i = t.inUs
         val o = t.outUs

@@ -142,6 +142,7 @@ Select a video or photo clip (Transform, Stretch, Layer, Opacity and Blend also 
 | **Canvas** | **Fit** or **Fill**; background **None**, **Blur** or a colour swatch. The background fills the canvas under that clip |
 | **Speed** (videos and audio) | Slider 0.25x–4x; **Keep pitch** (on by default). The clip gets longer or shorter, its linked sound follows, and later clips on those tracks move along. **Curve** (speed ramps): **None**, **Montage**, **Hero**, **Bullet**, **Jump cut**, **Flash in**, **Flash out**; with a ramp, a small graph (the dot is the point nearest the playhead), **Point speed**, **Add point** (at the playhead) and **Delete point**. A ramp keeps the footage the clip shows, so its length changes; the sound follows the ramp |
 | **Reverse** (videos) | Plays the clip backwards. The first time, the part of the file the clip shows is rendered backwards, picture and sound, with progress and **Cancel** over the preview; the reversed copy appears in the project's media and the clip (and its linked sound) switches to it. **Reverse** again plays it forwards (instant). The original file is never changed. HDR videos are refused with a message |
+| **Scenes** (videos) | Looks at every frame the clip shows (progress and **Cancel** over the preview) and finds where the picture cuts to another shot. The Scenes level then offers **Split at N** (the clip and its sound, one Undo step) and **Mark N** (a "Scene" marker at each). Slow fades and dissolves are not found; the back arrow closes it |
 | **Freeze** (videos) | Splits at the playhead and inserts a 3-second still of that frame |
 | **Blend** | **Normal**, **Multiply**, **Screen**, **Overlay**, **Lighten**, **Darken** |
 | **Mask** (videos and photos, Milestone 8) | **None**, **Linear** (keeps the side above a line), **Mirror** (a band), **Circle**, **Rectangle**. With a mask: a slider for the value picked next to it: **Size**, **Feather** (soft edge), **Move X**, **Move Y**, **Width**, **Height**, **Rotate**, **Round** (rectangle corners); **Invert** keeps the outside. The mask moves, zooms and turns with the clip; what is below shows through. Each change is one undo step. Masks are not animated by keyframes yet |
@@ -336,3 +337,8 @@ The full list of the 52 effects, their settings and the rules they keep is in [E
 The colour panel's tabs (Filters, Adjust, HSL, Curves, Wheels, LUT), the hold-to-compare button and LUT import are
 described in [COLOR.md](COLOR.md).
 
+## Beats, Line up and track groups (Milestone 8 Part C)
+
+- **Beats** (sound clip tools, one clip with sound selected): finds the beat of the clip's sound and puts a "Beat" marker on each beat it plays, one Undo step. With no steady beat, it says so and adds nothing.
+- **Line up** (sound clip tools, two clips with sound selected, such as a video and a separate microphone recording): compares when sounds start in both and moves the audio-only clip (or the later one) with its linked clips so they play in step. Both must play at 1x. Without a clear match nothing moves.
+- **Track groups** (track header menu): **Group with…** › a track puts them in one group, shown by a coloured edge on their headers. Lock, Hide, Mute and Solo on any track of a group act on all of them (Hide only on layers, Solo only on audio tracks). **Leave Group N** takes a track out.

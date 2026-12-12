@@ -129,6 +129,9 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
     fun setHidden(trackId: String, hidden: Boolean) = vm.edit { t, _ -> TrackEdits.setHidden(t, trackId, hidden) }
     fun setMuted(trackId: String, muted: Boolean) = vm.edit { t, _ -> TrackEdits.setMuted(t, trackId, muted) }
     fun setSolo(trackId: String, solo: Boolean) = vm.audio.setSolo(trackId, solo)
+    /** Track groups (TL-07): grouped tracks lock, hide, mute and solo together. */
+    fun groupTracks(trackId: String, otherId: String) = vm.edit { t, _ -> TrackEdits.group(t, trackId, otherId) }
+    fun ungroupTrack(trackId: String) = vm.edit { t, _ -> TrackEdits.ungroup(t, trackId) }
 
     // ---- Markers and in/out (TL-21, TL-22) ---------------------------------------------------
 

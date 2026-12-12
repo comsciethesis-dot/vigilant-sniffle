@@ -22,6 +22,7 @@ internal class IdGen(private var next: Long) {
     fun clip(): String = "c${next++}"
     fun link(): String = "l${next++}"
     fun marker(): String = "k${next++}"
+    fun group(): String = "g${next++}"
     fun commit(t: Timeline): Timeline = t.copy(nextId = next)
 }
 
@@ -47,6 +48,13 @@ internal fun Track.overlapping(startUs: Long, endUs: Long, ignore: Set<String> =
     clips.firstOrNull { it.id !in ignore && it.startUs < endUs && startUs < it.endUs }
 
 /** Removes link ids that no longer join at least two clips. */
+/** Ends track groups (TL-07) that have fewer than two tracks left. */
+internal fun Timeline.normalizeGroups(): Timeline {
+    val counts = tracks.mapNotNull { it.groupId }.groupingBy { it }.eachCount()
+    if (counts.values.all { it >= 2 }) return this
+    return copy(tracks = tracks.map { if (it.groupId != null && counts[it.groupId]!! < 2) it.copy(groupId = null) else it })
+}
+
 internal fun Timeline.normalizeLinks(): Timeline {
     val counts = HashMap<String, Int>()
     allClips().forEach { (_, c) -> c.linkId?.let { counts[it] = (counts[it] ?: 0) + 1 } }

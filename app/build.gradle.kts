@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.vedit.studio"
-        versionCode = 26
-        versionName = "0.8.2-m8b2"
+        versionCode = 27
+        versionName = "0.8.3-m8c"
         // The phone is arm64 (DEVICE_REPORT.txt). The AI libraries ship native code for four ABIs; only arm64 goes in
         // the APK (the emulator tests run the library modules' own test APKs, which keep x86_64).
         ndk { abiFilters += "arm64-v8a" }
