@@ -23,7 +23,7 @@ class ManifestV17Test {
         assertTrue(m.timeline.tracks.all { it.groupId == null })
         val v17Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v17 field is added", v16Json, stripV17(v17Json))
-        assertEquals("the migration writes exactly what the v17 code writes", v17Json, Migrations.v16ToV17(v16Json))
+        assertEquals("the migration writes exactly what the v17 code wrote", stripV18(v17Json), Migrations.v16ToV17(v16Json))
     }
 
     @Test fun aV16FileWithGroupsIsRefused() {

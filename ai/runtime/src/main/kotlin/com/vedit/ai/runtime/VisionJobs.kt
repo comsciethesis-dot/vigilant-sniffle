@@ -33,6 +33,7 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
         is AiJob.RemoveVideoBackground -> removeVideoBackground(job, ctx)
         is AiJob.Detect -> detect(job, ctx)
         is AiJob.SetAccelerator -> setAccelerator(job, ctx)
+        is AiJob.FindSubject -> findSubject(job, ctx)
         else -> throw IllegalArgumentException("Not a picture job")
     }
 
@@ -146,6 +147,16 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
         } finally {
             pic.recycle()
         }
+    }
+
+    /** AI-12: [SubjectFinder] with the chosen face or object detection model; writes the [com.vedit.core.model.ai.SpotPath]. */
+    private fun findSubject(job: AiJob.FindSubject, ctx: JobContext): AiEvent.Finished {
+        val m = model(job.modelId, AiTask.FACE_DETECTION, AiTask.OBJECT_DETECTION)
+        val det = loaded<LoadedVision>(m, ctx)
+        val path = SubjectFinder(resolver, det, ctx).run(job)
+        if (path.found == 0) throw JobFailure("${m.name} found no ${if (m.task == AiTask.FACE_DETECTION) "face" else "subject"} in ${path.looked} frames of \"${job.input.name}\", so nothing was changed.")
+        MotionJobs.writeResult(job.resultPath, AiWire.json.encodeToString(com.vedit.core.model.ai.SpotPath.serializer(), path))
+        return AiEvent.Finished(job.id, "Found the subject in ${path.found} of ${path.looked} frames.", m.id, job.resultPath)
     }
 
     /** Switches a picture model to [AiJob.SetAccelerator.accelerator] only if it loads and runs there. */

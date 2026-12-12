@@ -32,6 +32,7 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
     private val speech = SpeechJobs(resolver, store, host)
     private val vision = VisionJobs(resolver, store, host)
     private val sound = SoundJobs(resolver)
+    private val motion = MotionJobs(resolver)
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.ImportModel -> import(job, ctx)
@@ -66,9 +67,11 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
         }
         is AiJob.ReverseVideo -> reverse(job, ctx)
         is AiJob.FindScenes -> scenes(job, ctx)
+        is AiJob.AnalyseShake -> motion.analyseShake(job, ctx)
+        is AiJob.TrackSpot -> motion.trackSpot(job, ctx)
         is AiJob.FindBeats -> sound.findBeats(job, ctx)
         is AiJob.AlignSound -> sound.align(job, ctx)
-        is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
+        is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator, is AiJob.FindSubject -> {
             host.busy = true
             try { vision.run(job, ctx) } finally { host.busy = false }
         }

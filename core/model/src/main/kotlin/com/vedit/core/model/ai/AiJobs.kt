@@ -122,6 +122,29 @@ sealed interface AiJob {
         override val label: String get() = "Finding scenes in ${input.name}"
     }
 
+    /** Camera shake in [fromUs]..[untilUs] of video [input] (VID-16, `MotionEstimator`); writes [CameraMotion] to [resultPath]. Uses no model. */
+    @Serializable @SerialName("analyse_shake")
+    data class AnalyseShake(override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val resultPath: String) : AiJob {
+        override val label: String get() = "Measuring the shake in ${input.name}"
+    }
+
+    /**
+     * Follows the spot at ([x], [y]) (fractions of the upright picture) of video [input] from [fromUs] to [untilUs]
+     * (VID-18, `PointTracker`), [box] the spot's size as a fraction of the picture's width; writes [SpotPath] to [resultPath].
+     */
+    @Serializable @SerialName("track_spot")
+    data class TrackSpot(
+        override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val x: Double, val y: Double, val box: Double, val resultPath: String,
+    ) : AiJob {
+        override val label: String get() = "Tracking a spot in ${input.name}"
+    }
+
+    /** Where the main subject is (AI-12) in [fromUs]..[untilUs] of video [input], by detection model [modelId]; writes [SpotPath] to [resultPath]. */
+    @Serializable @SerialName("find_subject")
+    data class FindSubject(override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val modelId: String, val resultPath: String) : AiJob {
+        override val label: String get() = "Finding the subject in ${input.name}"
+    }
+
     /** Beats in [input] (AUD-15, [BeatTracker]); writes [BeatsFound] to [resultPath]. Uses no model. */
     @Serializable @SerialName("find_beats")
     data class FindBeats(override val id: String, val input: AiAudioInput, val resultPath: String) : AiJob {
@@ -234,3 +257,17 @@ data class SoundLineUp(val referenceFromUs: Long, val otherFromUs: Long, val lag
 /** What [AiJob.FindScenes] found: where each new scene starts, in source microseconds, after looking at [frames] frames. */
 @Serializable
 data class ScenesFound(val cutsUs: List<Long>, val frames: Int)
+
+/**
+ * What [AiJob.AnalyseShake] measured on [width]×[height] pictures: for each frame (source times [timesUs]) the motion
+ * from the frame before, [dx] and [dy] in 1/100 pixel and [turn] in microradians (the first is 0).
+ */
+@Serializable
+data class CameraMotion(val width: Int, val height: Int, val timesUs: List<Long>, val dx: List<Int>, val dy: List<Int>, val turn: List<Int>)
+
+/**
+ * A spot's path (VID-18, AI-12): at source times [timesUs], its place in 1/100 000 of the upright picture's width ([xs])
+ * and height ([ys]). [lostAtUs]: where tracking lost it, or null. [found]: frames where it was seen (AI-12).
+ */
+@Serializable
+data class SpotPath(val timesUs: List<Long>, val xs: List<Int>, val ys: List<Int>, val lostAtUs: Long? = null, val found: Int = 0, val looked: Int = 0)

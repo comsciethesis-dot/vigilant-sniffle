@@ -111,6 +111,8 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     // VID-15: plays the clip (and its sound) backwards from a reversed copy; again, forwards.
     if (vm.ai.reversibleVideo() != null) Tool(Icons.Outlined.SettingsBackupRestore, REVERSE_TOOL) { vm.ai.reverse() }
     if (vm.ai.sceneClip() != null) Tool(Icons.Outlined.Theaters, SCENES_TOOL) { vm.ai.findScenes() }
+    // VID-16, VID-18, AI-12: stabilize, track a spot, smart reframe.
+    MotionClipTools(vm, timeline)
     if (visual != null) {
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }

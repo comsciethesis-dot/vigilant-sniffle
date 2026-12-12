@@ -257,7 +257,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     // The Curve level does the same with the selected moving clip (VID-14).
                     if (view.clipLevel == ClipLevel.CURVE) vm.visual.selectedMoving()?.id?.let { timeline.clip(it) }?.let { RampLevelTools(vm, it, view.playheadUs) }
                     else if (view.clipLevel == ClipLevel.MASK) vm.visual.selectedVisual()?.id?.let { timeline.clip(it) }?.takeIf(::maskable)?.let { MaskLevelTools(vm, it) }
-                    else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel) && !SceneLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                    else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel) && !SceneLevelTools(vm, view.clipLevel) && !StabilizeLevelTools(vm, timeline, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
                     ColorClipTools(vm)
                 } else if (vm.effects.selectedEffect() != null) {

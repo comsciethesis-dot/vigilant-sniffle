@@ -56,6 +56,8 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
     val pauses = MutableStateFlow<PauseSuggestions?>(null)
     /** Scene changes found in a clip (VID-13), shown as suggestions; null when none are shown. */
     val scenes = MutableStateFlow<SceneSuggestions?>(null)
+    /** Camera shake measured per clip part (VID-16), so another strength needs no new measurement. */
+    internal val shakeCache = HashMap<String, com.vedit.core.model.ai.CameraMotion>()
 
     fun has(vararg tasks: AiTask): Boolean = tasks.all { t -> models.value.any { it.task == t } }
 
@@ -63,7 +65,7 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
         models.value = withContext(Dispatchers.IO) { runCatching { client.models.list() }.getOrDefault(emptyList()) }
     }
 
-    private suspend fun modelFor(task: AiTask): AiModelManifest? =
+    internal suspend fun modelFor(task: AiTask): AiModelManifest? =
         ModelChecks.defaultFor(task, models.value, vm.settingsRepository.current().aiDefaultModels[task])
 
     /** The selected clip with sound (a video's linked sound counts), and its file. */
