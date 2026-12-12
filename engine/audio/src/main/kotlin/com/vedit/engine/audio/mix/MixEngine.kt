@@ -220,7 +220,7 @@ class MixEngine(private val opener: ClipSourceOpener, private val measure: Boole
                 probe.configure(clip.effects)
                 val tail = if (clip.effects.isNeutral) 0 else probe.tailFrames
                 val memory = if (clip.effects.isNeutral) NEUTRAL_MEMORY else probe.memoryFrames
-                val key = "${clip.id}|${clip.mediaId}|${clip.startUs}|${clip.sourceInUs}|${clip.speedPercent}|${clip.keepPitch}"
+                val key = "${clip.id}|${clip.mediaId}|${clip.startUs}|${clip.sourceInUs}|${clip.speedPercent}|${clip.speedCurve}|${clip.keepPitch}"
                 list += MixEntry(clip, item, key, start, end, tail, memory)
             }
         }

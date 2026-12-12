@@ -1,5 +1,6 @@
 package com.vedit.engine.audio.mix
 
+import com.vedit.core.model.timeline.SpeedCurves
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -17,8 +18,26 @@ import kotlin.math.cos
  *
  * Wraps the source's [inner] resampler, so it plugs into the same reader as normal-speed sound.
  */
-class SpeedStage(private val inner: StereoResampler, private val percent: Int, private val keepPitch: Boolean) : StereoResampler {
-    init { require(percent > 0) { "Speed must be positive: $percent%" } }
+class SpeedStage(private val inner: StereoResampler, private val speed: SoundSpeed, private val keepPitch: Boolean) : StereoResampler {
+    constructor(inner: StereoResampler, percent: Int, keepPitch: Boolean) : this(inner, SoundSpeed.Constant(percent), keepPitch)
+
+    init { if (speed is SoundSpeed.Constant) require(speed.percent > 0) { "Speed must be positive: ${speed.percent}%" } }
+
+    /** Constant speeds use exact integer positions (so long runs never drift); ramps (VID-14) their integral. */
+    private val percent = (speed as? SoundSpeed.Constant)?.percent ?: 0
+    private val ramp = speed as? SoundSpeed.Ramp
+    private val rampOrigin = ramp?.let { SpeedCurves.sourceExact(it.curve, it.offsetUs.toDouble()) } ?: 0.0
+
+    /** Input position (48 kHz frames from the opening point) of output frame [out]. */
+    private fun positionOf(out: Long): Double {
+        val r = ramp ?: return out.toDouble() * percent / 100.0
+        val us = r.offsetUs + out * 1_000_000.0 / RATE
+        return (SpeedCurves.sourceExact(r.curve, us) - rampOrigin) * RATE / 1_000_000.0
+    }
+
+    /** Whole input frame at or before output frame [out]'s position. */
+    private fun floorPosition(out: Long): Long =
+        if (ramp == null) Math.floorDiv(out * percent, 100L) else kotlin.math.floor(positionOf(out)).toLong()
 
     /** 48 kHz stereo input not yet consumed, from input frame [base]. */
     private var input = FloatArray(32_768)
@@ -78,10 +97,18 @@ class SpeedStage(private val inner: StereoResampler, private val percent: Int, p
     private fun pullVarispeed(out: FloatArray, outFrame: Int, max: Int): Int {
         var n = 0
         while (n < max) {
-            // Input position of this output frame: outCount × percent / 100, as a fraction.
-            val num = outCount * percent
-            val i0 = Math.floorDiv(num, 100L)
-            val frac = (num - i0 * 100) / 100f
+            // Input position of this output frame: outCount × percent / 100 (exact), or the ramp's integral.
+            val i0: Long
+            val frac: Float
+            if (ramp == null) {
+                val num = outCount * percent
+                i0 = Math.floorDiv(num, 100L)
+                frac = (num - i0 * 100) / 100f
+            } else {
+                val pos = positionOf(outCount)
+                i0 = kotlin.math.floor(pos).toLong()
+                frac = (pos - i0).toFloat()
+            }
             if (!fill(i0 + 2)) break
             for (ch in 0..1) {
                 val a = sample(i0, ch)
@@ -90,9 +117,9 @@ class SpeedStage(private val inner: StereoResampler, private val percent: Int, p
             }
             outCount++
             n++
-            if (n % 1024 == 0) discardBefore(Math.floorDiv(outCount * percent, 100L) - 1)
+            if (n % 1024 == 0) discardBefore(floorPosition(outCount) - 1)
         }
-        discardBefore(Math.floorDiv(outCount * percent, 100L) - 1)
+        discardBefore(floorPosition(outCount) - 1)
         return n
     }
 
@@ -110,7 +137,7 @@ class SpeedStage(private val inner: StereoResampler, private val percent: Int, p
 
     /** Adds WSOLA frame [k] and makes the next [HS] output frames ready. */
     private fun nextFrame(): Boolean {
-        val nominal = Math.floorDiv(k * HS * percent, 100L)
+        val nominal = floorPosition(k * HS)
         val lo = if (k == 0L) 0L else maxOf(0L, nominal - TOLERANCE)
         val hi = if (k == 0L) 0L else nominal + TOLERANCE
         if (!fill(hi + N)) return false
@@ -127,7 +154,7 @@ class SpeedStage(private val inner: StereoResampler, private val percent: Int, p
         readyPos = 0
         previousStart = start
         k++
-        discardBefore(minOf(Math.floorDiv(k * HS * percent, 100L) - TOLERANCE, previousStart + HS) - 1)
+        discardBefore(minOf(floorPosition(k * HS) - TOLERANCE, previousStart + HS) - 1)
         return true
     }
 
@@ -177,7 +204,12 @@ class SpeedStage(private val inner: StereoResampler, private val percent: Int, p
         private const val CORRELATION_STEP = 4
 
         /** [inner] unchanged at normal speed, otherwise wrapped. */
-        fun wrap(inner: StereoResampler, percent: Int, keepPitch: Boolean): StereoResampler =
-            if (percent == 100) inner else SpeedStage(inner, percent, keepPitch)
+        fun wrap(inner: StereoResampler, percent: Int, keepPitch: Boolean): StereoResampler = wrap(inner, SoundSpeed.Constant(percent), keepPitch)
+
+        /** [inner] unchanged at a constant normal speed, otherwise wrapped (a ramp always is). */
+        fun wrap(inner: StereoResampler, speed: SoundSpeed, keepPitch: Boolean): StereoResampler =
+            if (speed == SoundSpeed.Constant(100)) inner else SpeedStage(inner, speed, keepPitch)
+
+        private const val RATE = 48_000
     }
 }

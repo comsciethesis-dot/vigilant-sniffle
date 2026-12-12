@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 10:45 UTC, on branch `claude/project-thread-vhkfai` (Milestone 8 Part A, 0.8.0-m8a, masks and video background removal; CI fully green, merging PR #24)._
+_Last updated: 2026-12-12 11:00 UTC, on branch `claude/project-thread-vhkfai` (Milestone 8 Part B1, 0.8.1-m8b, speed ramps; CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,13 +17,18 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.7.2-m7c` (versionCode 23) | Milestones 1 to 7 merged (PR #23 merged 2026-12-12; CI run 48953787444 fully green: unit 780, 777 passed, 3 skipped; emulator 56, 54 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.0-m8a` (versionCode 24) | Milestone 8 Part A: VID-12 shape masks and AI-06 video background removal, TESTED; manifest schema 14. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped. PR #24. |
+| `main` | `0.8.0-m8a` (versionCode 24) | Milestones 1 to 7 and Milestone 8 Part A merged (PR #24 merged 2026-12-12; CI run 48961017560 fully green: unit 800, 797 passed, 3 skipped; emulator 59, 57 passed, 2 skipped). |
+| `claude/project-thread-vhkfai` | `0.8.1-m8b` (versionCode 25) | Milestone 8 Part B1: VID-14 speed ramps, IMPLEMENTED; manifest schema 15. CI not run yet. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
+- **Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, CI pending.** Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)", "Milestone 8 Part B in two PRs, version code 25".
+  - Model: `timeline/SpeedCurve.kt` (`SpeedPoint`, `SpeedRamp`, `SpeedCurve`, exact `SpeedCurves` maths), `Clip.speedCurve` and the clip's mapping helpers (`sourceOffsetAt`, `sourceNeedFor`, `offsetWithin`, `offsetOfSource`, `startPercent`, `endPercent`); `timeline/RampEdits.kt` (set ramp, set/add/remove point, keyframes follow the content). Every former constant-speed call site now goes through the clip's mapping (trims, splits, transitions, transition sound, cut-outs, replace, pauses/captions, checks). Schema 15, `Migrations.v14ToV15`, fixture `manifest-v14.json`.
+  - Sound: `SoundSpeed` (constant or ramp) passed to `ClipSourceOpener`; `SpeedStage` reads WSOLA or varispeed positions from the ramp's integral.
+  - Editor: Speed › **Curve** (`RampTools.kt`, `ClipLevel.CURVE`), drawn from the toolbar's timeline so it redraws after each edit.
+  - Tests: local JVM `SpeedCurveTest` 7/7, `RampEditsTest` 7/7, `ManifestV15Test` 3/3, all of `:core:model` and `:core:project`; `SpeedRampSoundTest` 4/4 and the existing `SpeedStageTest` 5/5 (audio mix code compiled on the JVM). Pending CI: Robolectric `EditorVisualTest.curveLevelAppliesEditsAndRemovesASpeedRamp`; emulator `RampRenderTest`.
 - **Milestone 8 Part A (masks and video background removal), 0.8.0-m8a, PR #24, TESTED on CI (CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped).** Plan for the whole milestone: DECISIONS.md 2026-12-12 "Milestone 8 in parts". Design: "Shape masks (VID-12)", "AI-06 as packed-alpha video, not a separate matte track", "Version code 24".
   - Model: `visual/ClipMask.kt` (`ClipMask`, `MaskShape`, `MaskMath`), `ClipVisual.mask`; `MediaMetadata.packedAlpha` (`PackedAlpha`); `ai/PackedAlphaMath.kt`; `timeline/CutoutEdits.kt`; `AiJob.RemoveVideoBackground`, `VideoCutout`. Schema 14, `Migrations.v13ToV14`, fixture `manifest-v13.json`.
   - Render: mask uniforms in every layer shader (`Shaders` MASK, `plan/MaskUniforms.kt`, `LayerProgram`); `Shaders.VIDEO_SDR_PACKED`, `TexCoords.packed`, `LayerSources` packed path; masked or packed layers never hide what is below (`FramePlan`); packed videos count double in `DecodeBudget`, get no proxies (`Proxies.helps`); thumbnails and filmstrips show only the picture half.
@@ -53,7 +58,8 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part A (this branch): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
+- Milestone 8 Part B1 (this branch): not run yet.
+- Milestone 8 Part A (merged in PR #24): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
 - Part C: CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. APK 54,687,722 bytes. Run 48949128684 (437faa5) failed to compile `:feature:ai` (`matchParentSize` imported as a top-level function; it is a `BoxScope` member). Fixed in the next commit. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
 - Part B: CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped. Run 48914749788 (856ac25) had failed to compile `:feature:editor` (a helper name clash, fixed in 724d9a6).
@@ -68,7 +74,8 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 - Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI).
 - From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit). A 4K export with effects has never run.
 - LUT files live in the app's LUT library, not in `.vedit` archives.
-- Phone checks still open for Milestones 5 to 7 and now 8 Part A: DEVELOPMENT_STATUS.md.
+- Phone checks still open for Milestones 5 to 7 and now 8 Parts A and B1: DEVELOPMENT_STATUS.md.
+- Speed ramps can't be keyframed with other properties in one graph; they have their own points (VID-14).
 
 ## Roadmap and working rules (owner, 2026-12-11)
 
@@ -81,5 +88,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Merge PR #24 (Milestone 8 Part A, CI fully green), then start Part B: VID-14 speed ramps and VID-15 reverse (plan in DECISIONS.md 2026-12-12 "Milestone 8 in parts").
-2. Milestone 8 Part B: speed ramps (VID-14) and reverse (VID-15).
+1. Push Part B1 (speed ramps), run the build and emulator jobs, fix failures, open the PR and merge it on fully green CI.
+2. Milestone 8 Part B2: reverse (VID-15), pre-rendered reversed video and sound swapped in like the AI-06 cut-out.

@@ -106,6 +106,7 @@ object ClipEdits {
             val (leftAnim, rightAnim) = TextAnimEdits.splitHalves(c.animation)
             // The fade in stays on the first half and the fade out on the second (AUD-03).
             // Each half of a split cue shows all its words again, so measured word times (AI-03) are dropped.
+            // A speed ramp (VID-14): the first half keeps it whole (the rest lies past its end, unused), the second starts at the cut.
             val left = c.copy(endUs = at, keyframes = leftKeys, animation = leftAnim, fadeOutUs = 0, wordTimes = null)
             val right = fm.canonicalKeyframes(c.copy(
                 fadeInUs = 0,
@@ -116,6 +117,7 @@ object ClipEdits {
                 sourceInUs = fm.advanceSource(c, leftFrames),
                 linkId = c.linkId?.let { newLinks.getOrPut(it) { gen.link() } },
                 keyframes = rightKeys,
+                speedCurve = c.speedCurve?.let { SpeedCurves.shifted(it, at - c.startUs) },
                 // An effect carries on where the left part stopped: same seed, its time continues (FX-01).
                 videoEffect = c.videoEffect?.let { it.copy(timeOffsetUs = it.timeOffsetUs + (at - c.startUs)) },
             ))

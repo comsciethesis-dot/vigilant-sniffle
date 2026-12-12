@@ -211,6 +211,34 @@ class EditorVisualTest {
         assertEquals(ClipVisual.DEFAULT, look)
     }
 
+    @Test fun curveLevelAppliesEditsAndRemovesASpeedRamp() {
+        selectVideo()
+        tool("Speed")
+        tool("Curve")
+        assertEquals(ClipLevel.CURVE, vm.view.value.clipLevel)
+        compose.onAllNodesWithContentDescription("Speed curve").assertCountEquals(0)
+        val before = clip()
+        tool("Montage")
+        val ramped = clip()
+        assertEquals(com.vedit.core.model.timeline.SpeedRamp.MONTAGE, ramped.speedCurve!!.ramp)
+        assertEquals("the same source is shown", before.sourceOffsetAt(before.durationUs).toDouble(), ramped.sourceOffsetAt(ramped.durationUs).toDouble(), 100_000.0)
+        compose.onNodeWithContentDescription("Speed curve").assertExists()
+        compose.onNodeWithContentDescription("Point speed").assertExists()
+        val points = ramped.speedCurve!!.points.size
+        vm.updateView { it.copy(playheadUs = ramped.startUs + ramped.durationUs / 7) }
+        compose.waitForIdle()
+        tool("Add point")
+        assertEquals(points + 1, clip().speedCurve!!.points.size)
+        tool("None")
+        assertEquals(null, clip().speedCurve)
+        assertEquals(100, clip().speedPercent)
+        back() // to Speed
+        assertEquals(ClipLevel.SPEED, vm.view.value.clipLevel)
+        repeat(3) { vm.undo() }
+        compose.waitForIdle()
+        assertEquals(before, clip())
+    }
+
     @Test fun freezeInsertsAThreeSecondStill() {
         selectVideo()
         tool("Freeze")

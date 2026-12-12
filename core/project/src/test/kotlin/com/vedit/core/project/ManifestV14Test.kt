@@ -27,7 +27,7 @@ class ManifestV14Test {
         assertTrue(m.media.all { it.metadata.packedAlpha == null })
         val v14Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v14 fields are added", v13Json, stripV14(v14Json))
-        assertEquals("the migration writes exactly what the v14 code writes", v14Json, Migrations.v13ToV14(v13Json))
+        assertEquals("the migration writes exactly what the v14 code wrote", stripV15(v14Json), Migrations.v13ToV14(v13Json))
     }
 
     @Test fun aV13FileThatAlreadyHasAMaskIsRefused() {

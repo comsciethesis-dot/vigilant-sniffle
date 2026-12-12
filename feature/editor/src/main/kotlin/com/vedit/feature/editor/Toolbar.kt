@@ -254,7 +254,9 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
                     // The Mask level reads the clip from [timeline], so it redraws after each mask edit (VID-12).
-                    if (view.clipLevel == ClipLevel.MASK) vm.visual.selectedVisual()?.id?.let { timeline.clip(it) }?.takeIf(::maskable)?.let { MaskLevelTools(vm, it) }
+                    // The Curve level does the same with the selected moving clip (VID-14).
+                    if (view.clipLevel == ClipLevel.CURVE) vm.visual.selectedMoving()?.id?.let { timeline.clip(it) }?.let { RampLevelTools(vm, it, view.playheadUs) }
+                    else if (view.clipLevel == ClipLevel.MASK) vm.visual.selectedVisual()?.id?.let { timeline.clip(it) }?.takeIf(::maskable)?.let { MaskLevelTools(vm, it) }
                     else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
                     ColorClipTools(vm)

@@ -41,9 +41,9 @@ class TimelineMixer(
         fun opener(
             resolver: ContentResolver,
             resamplerFor: (rate: Int, channels: Int) -> StereoResampler = ::SincResampler,
-        ): ClipSourceOpener = ClipSourceOpener { item, sourceUs, speedPercent, keepPitch ->
+        ): ClipSourceOpener = ClipSourceOpener { item, sourceUs, speed, keepPitch ->
             AudioClipReader(resolver, Uri.parse(item.uri), sourceUs) { rate, channels ->
-                SpeedStage.wrap(resamplerFor(rate, channels), speedPercent, keepPitch)
+                SpeedStage.wrap(resamplerFor(rate, channels), speed, keepPitch)
             }
         }
     }

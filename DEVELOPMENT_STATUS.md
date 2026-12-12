@@ -1,8 +1,26 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part A (masks, video background removal), 0.8.0-m8a, on `claude/project-thread-vhkfai`, from `main` after PR #23 (Milestone 7 Part C) merged._
+_Last updated: 2026-12-12, Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, on `claude/project-thread-vhkfai`, from `main` after PR #24 (Milestone 8 Part A) merged._
 
 ## Where milestone work stopped
+
+## Milestone 8 Part B1 (speed ramps, CI pending)
+
+VID-14 speed ramps: IMPLEMENTED (FEATURES.md), manifest schema 15. Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)".
+
+- **Local JVM runs:** `SpeedCurveTest` 7/7, `RampEditsTest` 7/7, `ManifestV15Test` 3/3, all `:core:model` and `:core:project` tests; the audio mix package compiled and tested on the JVM: `SpeedRampSoundTest` 4/4, `SpeedStageTest` 5/5.
+- **Pending CI:** compile of every module; Robolectric `EditorVisualTest.curveLevelAppliesEditsAndRemovesASpeedRamp`; emulator `RampRenderTest` (numbered frames through a Montage ramp, preview and export).
+- **Exact next step:** push, run the build and emulator jobs, fix failures, PR, merge on green; then Part B2 (reverse, VID-15).
+
+### Phone checks for the owner (GT 50 Pro)
+
+1. Select a video clip with sound › **Speed** › **Curve** › **Montage**: the clip gets a different length, plays fast, slows in the middle, then fast again; its sound follows in step (with Keep pitch on, the voice keeps its pitch).
+2. With a ramp, move the playhead along the clip: the dot on the small graph follows the nearest point. Drag **Point speed** and release: the clip's length changes, the same footage still shows from start to end.
+3. **Add point** at the playhead, then **Delete point**: each is one Undo step.
+4. Split a ramped clip and trim its head: playback across the cut shows no jump.
+5. Export a project with a ramped clip: the export plays the same as the preview, sound in sync.
+6. Play a ramped 4K clip in the preview: playback stays smooth at the fast parts (report if it stutters).
+7. **None** returns the clip to 1x showing the same footage.
 
 ## Milestone 8 Part A (masks and video background removal, CI fully green)
 

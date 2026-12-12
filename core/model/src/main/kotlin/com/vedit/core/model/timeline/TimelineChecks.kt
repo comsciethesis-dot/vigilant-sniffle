@@ -30,6 +30,11 @@ object TimelineValidator {
                 if (c.speedPercent !in Speed.MIN_PERCENT..Speed.MAX_PERCENT) add("${c.id} has speed ${c.speedPercent}%")
                 if (!c.isMoving && c.speedPercent != Speed.NORMAL) add("${c.id} is a still with a speed change")
                 if (c.frozen && c.kind != ClipKind.VIDEO) add("${c.id} is a freeze frame but not a video")
+                c.speedCurve?.let { r ->
+                    if (!c.isMoving) add("${c.id} is a still with a speed ramp")
+                    if (c.speedPercent != Speed.NORMAL) add("${c.id} has a speed ramp and a speed of ${c.speedPercent}%")
+                    if (!SpeedCurves.valid(r)) add("${c.id} has an invalid speed ramp")
+                }
                 if (c.isText != (c.text != null)) add("${c.id} has text but is not a text clip or cue, or the other way round")
                 if (c.kind == ClipKind.TEXT && c.textStyle == null) add("${c.id} is a text clip without a style")
                 if (c.isText && c.sourceInUs != 0L) add("${c.id} is text with a source offset")

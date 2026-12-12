@@ -109,6 +109,11 @@ data class Clip(
      */
     val wordTimes: List<com.vedit.core.model.text.anim.WordTime>? = null,
     /**
+     * A speed ramp (VID-14) on a moving clip: when set it replaces [speedPercent] (which is then 100) for the
+     * clip's mapping from timeline to source ([sourceOffsetAt]). Schema v15.
+     */
+    val speedCurve: SpeedCurve? = null,
+    /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
      */
@@ -166,8 +171,28 @@ data class Clip(
     fun sourceTimeAt(timeUs: Long): Long = when {
         frozen -> sourceInUs
         !isMoving -> 0
-        else -> sourceInUs + Speed.sourceSpan(timeUs - startUs, speedPercent)
+        else -> sourceInUs + sourceOffsetAt(timeUs - startUs)
     }
+
+    /** Source microseconds past [sourceInUs] shown [offsetUs] into the clip (rounded down; negative before it), at its speed or ramp. */
+    fun sourceOffsetAt(offsetUs: Long): Long =
+        speedCurve?.let { SpeedCurves.sourceFloor(it, offsetUs) } ?: Speed.sourceSpan(offsetUs, speedPercent)
+
+    /** Source microseconds needed to show the first [offsetUs] of the clip (rounded up). */
+    fun sourceNeedFor(offsetUs: Long): Long =
+        speedCurve?.let { SpeedCurves.sourceCeil(it, offsetUs) } ?: Speed.sourceSpanCeil(offsetUs, speedPercent)
+
+    /** The longest span from the clip's start whose source need fits in [sourceUs]. */
+    fun offsetWithin(sourceUs: Long): Long =
+        speedCurve?.let { SpeedCurves.offsetWithin(it, sourceUs) } ?: Speed.timelineWithin(sourceUs, speedPercent)
+
+    /** The offset into the clip where it shows [sourceUs] past [sourceInUs] (rounded down). */
+    fun offsetOfSource(sourceUs: Long): Long =
+        speedCurve?.let { SpeedCurves.offsetOf(it, sourceUs) } ?: Math.floorDiv(Math.multiplyExact(sourceUs, 100L), speedPercent.toLong())
+
+    /** Speed in percent at the clip's first and last frame (its ramp's edges, or its constant speed). */
+    val startPercent: Int get() = speedCurve?.startPercent ?: speedPercent
+    val endPercent: Int get() = speedCurve?.let { Math.round(SpeedCurves.percentAt(it, durationUs)).toInt() } ?: speedPercent
 }
 
 /** Speed maths (VID-09): source time for timeline time and back, integer and exact. */

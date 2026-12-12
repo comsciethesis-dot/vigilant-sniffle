@@ -28,7 +28,9 @@ object SpeedEdits {
 
         val oldFrames = fm.frames(anchor)
         // Same source span: frames × old / new, to the nearest frame, at least one.
-        var newFrames = maxOf(1L, Math.floorDiv(2 * oldFrames * anchor.speedPercent + percent, 2L * percent))
+        var newFrames = if (anchor.speedCurve == null) maxOf(1L, Math.floorDiv(2 * oldFrames * anchor.speedPercent + percent, 2L * percent))
+        // From a speed ramp (VID-14): the source it showed, at the new constant speed.
+        else maxOf(1L, fm.nearestFrame(Math.floorDiv(Math.multiplyExact(anchor.sourceOffsetAt(anchor.durationUs), 100L), percent.toLong())))
         for ((_, c) in members) fm.maxFramesFrom(c, speedPercent = percent)?.let { newFrames = minOf(newFrames, it) }
         if (newFrames < 1) return rejected("At ${Speed.label(percent)} this clip would read past the end of its file.")
         val delta = newFrames - oldFrames
@@ -37,7 +39,9 @@ object SpeedEdits {
         val shifts = HashMap<String, Long>()
         for ((track, c) in members) {
             val base = changed[track.id] ?: track
-            val updated = scaleKeyframes(fm, c, c.speedPercent, percent).copy(endUs = fm.timeOf(fm.startFrame(c) + newFrames), speedPercent = percent, keepPitch = keepPitch)
+            val retimed = c.copy(endUs = fm.timeOf(fm.startFrame(c) + newFrames), speedPercent = percent, speedCurve = null, keepPitch = keepPitch)
+            val updated = if (c.speedCurve == null) scaleKeyframes(fm, c, c.speedPercent, percent).copy(endUs = retimed.endUs, speedPercent = percent, keepPitch = keepPitch)
+            else RampEdits.remapKeyframes(fm, c, retimed)
             changed[track.id] = base.copy(clips = base.clips.map { if (it.id == c.id) updated else it }).sorted()
             track.clips.filter { it.id !in group && it.startUs >= c.endUs }.forEach { shifts[it.id] = delta }
         }
@@ -93,7 +97,7 @@ object SpeedEdits {
         // A still has no animation: it holds the look the clip had at that frame.
         val still = clip.copy(
             id = gen.clip(), startUs = at, endUs = fm.timeOf(startFrame + frames), sourceInUs = stillSource,
-            linkId = null, frozen = true, speedPercent = Speed.NORMAL, visual = clip.visualAt(at), keyframes = emptyList(),
+            linkId = null, frozen = true, speedPercent = Speed.NORMAL, speedCurve = null, visual = clip.visualAt(at), keyframes = emptyList(),
         )
         val target = current.track(track.id)!!
         if (target.overlapping(still.startUs, still.endUs) != null) return rejected("There is no room for the freeze frame on \"${track.name}\".")

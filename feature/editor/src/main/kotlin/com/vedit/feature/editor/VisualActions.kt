@@ -45,6 +45,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     PAUSES,
     /** Shape masks (VID-12): the shapes, Invert, and the mask's size, place, turn and soft edge. */
     MASK,
+    /** Speed ramps (VID-14): the curve, its points, None and the ramp shapes; opened from Speed. */
+    CURVE(SPEED),
 }
 
 /** Crop shapes offered in the Crop level (VID-03); null sides mean Free. */

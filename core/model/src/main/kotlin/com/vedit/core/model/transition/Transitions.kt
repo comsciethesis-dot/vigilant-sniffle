@@ -3,6 +3,7 @@ package com.vedit.core.model.transition
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Speed
+import com.vedit.core.model.timeline.SpeedCurves
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.Track
 import com.vedit.core.model.timeline.TrackKind
@@ -99,7 +100,7 @@ object Transitions {
     fun sourceUs(clip: Clip, timeUs: Long): Long {
         if (clip.frozen) return clip.sourceInUs
         if (!clip.isMoving) return 0
-        val raw = clip.sourceInUs + Speed.sourceSpan(timeUs - clip.startUs, clip.speedPercent)
+        val raw = clip.sourceInUs + clip.sourceOffsetAt(timeUs - clip.startUs)
         val last = (clip.sourceDurationUs ?: Long.MAX_VALUE).let { if (it == Long.MAX_VALUE) it else maxOf(0L, it - 1) }
         return raw.coerceIn(0L, last)
     }
@@ -113,8 +114,8 @@ object Transitions {
         val a = p.from
         val b = p.to
         if (a.mediaId != b.mediaId || !a.isMoving || !b.isMoving || a.kind != ClipKind.VIDEO || b.kind != ClipKind.VIDEO) return false
-        if (a.speedPercent != b.speedPercent) return false
-        val aEnd = a.sourceInUs + Speed.sourceSpan(a.durationUs, a.speedPercent)
+        if (a.endPercent != b.startPercent) return false
+        val aEnd = a.sourceInUs + a.sourceOffsetAt(a.durationUs)
         return kotlin.math.abs(b.sourceInUs - aEnd) <= CONTINUOUS_TOLERANCE_US
     }
 
@@ -135,13 +136,13 @@ object Transitions {
     fun spareAfterUs(clip: Clip): Long {
         if (!clip.isMoving) return Long.MAX_VALUE
         val total = clip.sourceDurationUs ?: return 0
-        val used = clip.sourceInUs + Speed.sourceSpanCeil(clip.durationUs, clip.speedPercent)
-        return Speed.timelineWithin(maxOf(0L, total - used), clip.speedPercent)
+        val used = clip.sourceInUs + clip.sourceNeedFor(clip.durationUs)
+        return Speed.timelineWithin(maxOf(0L, total - used), maxOf(clip.endPercent, clip.speedCurve?.let(SpeedCurves::maxPercent) ?: 0))
     }
 
     /** Timeline time of footage [clip]'s source has before its start (unlimited for photos and freeze frames). */
     fun spareBeforeUs(clip: Clip): Long =
-        if (!clip.isMoving) Long.MAX_VALUE else Speed.timelineWithin(clip.sourceInUs, clip.speedPercent)
+        if (!clip.isMoving) Long.MAX_VALUE else Speed.timelineWithin(clip.sourceInUs, clip.startPercent)
 
     /**
      * How long each side holds its edge frame because its source has no more footage: (the outgoing clip after its

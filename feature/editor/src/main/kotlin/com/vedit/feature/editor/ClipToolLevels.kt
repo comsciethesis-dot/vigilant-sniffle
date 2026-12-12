@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -199,9 +200,10 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
         }
         ClipLevel.SPEED -> v.selectedMoving()?.let { moving ->
             LiveSlider("Speed", moving.speedPercent.toFloat(), Speed.MIN_PERCENT.toFloat()..Speed.MAX_PERCENT.toFloat(),
-                steps = (Speed.MAX_PERCENT - Speed.MIN_PERCENT) / 5 - 1, format = { Speed.label(snap5(it)) },
-                onChange = {}, onDone = { v.setSpeed(snap5(it)) })
+                steps = (Speed.MAX_PERCENT - Speed.MIN_PERCENT) / 5 - 1, format = { Speed.label(snapPercent(it)) },
+                onChange = {}, onDone = { v.setSpeed(snapPercent(it)) })
             Toggle(Icons.Outlined.Speed, "Keep pitch", moving.keepPitch) { v.setKeepPitch(!moving.keepPitch) }
+            Tool(Icons.Outlined.ShowChart, CURVE_TOOL, selected = moving.speedCurve != null) { v.open(ClipLevel.CURVE) }
         }
         ClipLevel.BLEND -> if (clip != null) {
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
@@ -225,7 +227,6 @@ internal fun LayerTools(vm: EditorViewModel) {
     }
 }
 
-private fun snap5(f: Float): Int = ((f / 5f).roundToInt() * 5).coerceIn(Speed.MIN_PERCENT, Speed.MAX_PERCENT)
 
 /** A slider that shows its value while dragging and reports the end once (one undo step). */
 @Composable
