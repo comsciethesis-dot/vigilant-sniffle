@@ -24,7 +24,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Latest work
 
-- **Milestone 8 Part C (analysis tools and track groups), 0.8.3-m8c, CI pending.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)", "Version code 27".
+- **Milestone 8 Part C (analysis tools and track groups), 0.8.3-m8c, CI pending.** First emulator run 48989695982 failed 1 of 65: `SoundJobsTest` matched two unrelated click recordings (score 0.23, margin 1.35); the line-up thresholds were raised to 0.35 and 1.6 (the real match scored 0.97, margin 4.4). Re-running. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)", "Version code 27".
   - Pure model (`:core:model`, package `ai`): `Fft`, `OnsetEnvelope`, `BeatTracker`, `SoundAlign`, `SceneDetector`; `timeline/SoundSyncEdits.kt` (beat markers, line up), `timeline/SceneEdits.kt` (split at or mark scene changes); `TrackEdits.group`/`ungroup`, group-wide Lock/Hide/Mute/Solo, `Track.groupId` (schema 17, `Migrations.v16ToV17`, fixture `manifest-v16.json`); new `AiJob`s FindScenes, FindBeats, AlignSound.
   - Engine (`:ai:runtime`): `SceneScan` (decodes every frame, histogram straight from the decoder's picture), `SoundJobs` (streams sound to the onset envelope), routed in `ModelJobs`.
   - Editor: video clip tool **Scenes** with the Scenes level (`SceneActions.kt`, `ClipLevel.SCENES`); sound clip tools **Beats** and **Line up** (`SoundSyncActions.kt`); track header menu **Group with…** and **Leave Group N** (`TrackHeaders.kt`).

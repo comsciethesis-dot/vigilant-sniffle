@@ -16,8 +16,9 @@ object SoundAlign {
     data class Match(val lagUs: Long, val score: Double, val margin: Double)
 
     const val MIN_OVERLAP = 300
-    const val MIN_SCORE = 0.2
-    const val MIN_MARGIN = 1.25
+    /** On the emulator, two unrelated click recordings peaked at 0.23 with margin 1.35; the same sound twice at 0.97, 4.4. */
+    const val MIN_SCORE = 0.35
+    const val MIN_MARGIN = 1.6
     private const val EXCLUDE = 10
 
     fun align(reference: FloatArray, other: FloatArray): Match? {
