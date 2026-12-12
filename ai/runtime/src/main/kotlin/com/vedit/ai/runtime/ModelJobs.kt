@@ -6,6 +6,9 @@ import com.vedit.core.model.Formatting
 import com.vedit.core.model.VLog
 import com.vedit.core.model.ai.AiEvent
 import com.vedit.core.model.ai.AiJob
+import com.vedit.core.model.ai.AiWire
+import com.vedit.core.model.ai.ReversedVideo
+import java.io.File
 import com.vedit.core.project.ai.ModelImport
 import com.vedit.core.project.ai.ModelImportException
 import com.vedit.core.project.ai.ModelStore
@@ -59,10 +62,28 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
             host.busy = true
             try { speech.run(job, ctx) } finally { host.busy = false }
         }
+        is AiJob.ReverseVideo -> reverse(job, ctx)
         is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
             host.busy = true
             try { vision.run(job, ctx) } finally { host.busy = false }
         }
+    }
+
+    /** VID-15: [VideoReverse], then its [ReversedVideo] next to it (temp file + rename). Needs no model. */
+    private fun reverse(job: AiJob.ReverseVideo, ctx: JobContext): AiEvent.Finished {
+        val out = File(job.outPath)
+        val result = VideoReverse(resolver, job.input, out, job.fromUs, job.untilUs, { ctx.cancelled }) { f, t -> ctx.progress(f, t) }.run()
+        val res = File(job.resultPath)
+        res.parentFile?.mkdirs()
+        val tmp = File(res.parentFile, ".${res.name}.part")
+        tmp.writeText(AiWire.json.encodeToString(ReversedVideo.serializer(), result))
+        if (!tmp.renameTo(res)) { tmp.delete(); out.delete(); throw JobFailure("The result could not be saved.") }
+        val sound = when {
+            result.hasSound -> " with its sound"
+            result.soundProblem != null -> "; ${result.soundProblem}"
+            else -> ""
+        }
+        return AiEvent.Finished(job.id, "Reversed ${result.frames} frames$sound.", null, job.outPath)
     }
 
     private fun import(job: AiJob.ImportModel, ctx: JobContext): AiEvent.Finished {

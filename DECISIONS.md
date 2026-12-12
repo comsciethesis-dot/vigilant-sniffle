@@ -552,3 +552,11 @@ A ramp is a list of points (timeline offset from the clip's start in microsecond
 ### 2026-12-12 — Milestone 8 Part B in two PRs, version code 25
 
 Part B is split: B1 is speed ramps (VID-14), shipped as 0.8.1-m8b, versionCode 25, same debug keystore, installs over 0.8.0-m8a. Projects saved by it use manifest schema 15 (speed ramps); 0.8.0-m8a refuses them with its "newer version" message. B2 is reverse (VID-15).
+
+### 2026-12-12 — Reverse (VID-15) as a pre-rendered copy
+
+The decoder can't play backwards efficiently (H.264 frames depend on earlier ones), so Reverse writes a reversed copy instead of reversing in the renderer: the part of the file the clip shows plus 0.1 s each side (so small trims still fit) is decoded one group of pictures at a time from the end, each group into a scratch file as 8-bit YUV 4:2:0, then encoded from its last frame to its first; the copy's time r shows the original's `until − r`. The sound is decoded to 16-bit PCM in a scratch file and AAC-encoded backwards. The copy is an ordinary media item with `MediaMetadata.reversedFrom` (original id and part; manifest schema 16), so preview and export need no change and stay one render path; the clip's `sourceInUs` becomes `until − (in + need)` and a speed ramp is mirrored. Reverse again swaps back to the original without re-rendering, and a copy that already covers a clip is reused. The job runs in the AI engine's foreground `mediaProcessing` service (`AiJob.ReverseVideo`) although it needs no model: that service already gives long media jobs a separate process, progress, Cancel and partial-file cleanup (CLAUDE.md "Device resources"). A sound the phone can't decode or encode leaves the copy silent with the reason shown; HDR sources are refused (8-bit SDR pipeline).
+
+### 2026-12-12 — Version code 26
+
+Milestone 8 Part B2 (reverse) ships as 0.8.2-m8b2, versionCode 26, same debug keystore, installs over 0.8.1-m8b. Projects saved by it use manifest schema 16 (`reversedFrom`); 0.8.1-m8b refuses them with its "newer version" message.

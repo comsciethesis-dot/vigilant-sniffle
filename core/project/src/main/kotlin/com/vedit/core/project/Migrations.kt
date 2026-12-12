@@ -26,7 +26,22 @@ object Migrations {
         Migration(12, ::v12ToV13),
         Migration(13, ::v13ToV14),
         Migration(14, ::v14ToV15),
+        Migration(15, ::v15ToV16),
     )
+
+    /**
+     * M8 Part B2: v15 → v16 adds reversed copies (VID-15): every media item's `metadata` gets `reversedFrom` null. A v15
+     * project has none, so it opens exactly as it was. A v15 file that already has the field is refused.
+     */
+    fun v15ToV16(v15: JsonObject): JsonObject {
+        val media = (v15["media"] as? JsonArray ?: JsonArray(emptyList())).map { item ->
+            val i = item as JsonObject
+            val meta = i["metadata"] as? JsonObject ?: error("a format 15 media item has no metadata")
+            require("reversedFrom" !in meta) { "a format 15 media item is already marked as reversed" }
+            JsonObject(i + ("metadata" to JsonObject(meta + ("reversedFrom" to JsonNull))))
+        }
+        return JsonObject(v15 + ("schemaVersion" to JsonPrimitive(16)) + ("media" to JsonArray(media)))
+    }
 
     /**
      * M8 Part B: v14 → v15 adds speed ramps (VID-14): every clip gets `speedCurve` null. A v14 project has none, so it

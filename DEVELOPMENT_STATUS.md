@@ -1,17 +1,38 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, on `claude/project-thread-vhkfai`, from `main` after PR #24 (Milestone 8 Part A) merged._
+_Last updated: 2026-12-12, Milestone 8 Part B2 (reverse), 0.8.2-m8b2, on `claude/project-thread-vhkfai`, from `main` after PR #25 (Milestone 8 Part B1) merged._
 
 ## Where milestone work stopped
 
-## Milestone 8 Part B1 (speed ramps, CI fully green)
+## Milestone 8 Part B2 (reverse, CI fully green)
+
+CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 0.8.2-m8b2 (versionCode 26) 54,805,434 bytes on `debug-latest`.
+
+VID-15 reverse: TESTED (FEATURES.md), manifest schema 16. Design: DECISIONS.md 2026-12-12 "Reverse (VID-15) as a pre-rendered copy".
+
+- **Local JVM runs:** `ReverseEditsTest` 4/4, `ManifestV16Test` 3/3, all `:core:model` and `:core:project` tests.
+- **Emulator:** `ReverseVideoTest` 3/3 (frame order exact, sound reversed, silent video, Cancel). Two red runs on the way: a stalled decoder when the part reaches the file's end (fixed in ab5be72: the decoder is never flushed straight after start, and is restarted after end of stream).
+- **Exact next step:** merge the PR; then Part C.
+
+### Phone checks for the owner (GT 50 Pro, Part B2)
+
+1. Select a video clip with sound › **Reverse**: progress shows over the preview with Cancel; then the clip plays backwards, its sound backwards too, and the reversed copy appears in the project's media.
+2. Tap **Reverse** again: the clip plays forwards at once (no new render), same footage.
+3. Reverse, Undo, Reverse: the second time reuses the copy (no render).
+4. Start a Reverse on a long 4K clip and press Cancel: nothing changes and no partial file is left in the media.
+5. Reverse a 4K 60 fps clip: note how long it takes and whether the phone gets hot; the copy plays smoothly in the preview.
+6. Export a project with a reversed clip: it plays backwards in the export, sound in sync.
+7. Reverse a ramped clip (Speed › Curve › Hero): the ramp is mirrored and plays backwards.
+8. Try an HDR video: a message says it can't be reversed yet.
+
+## Milestone 8 Part B1 (speed ramps, merged in PR #25, CI fully green)
 
 CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 0.8.1-m8b (versionCode 25) 54,771,242 bytes on `debug-latest`. `RampRenderTest`: a Montage ramp showed the same frame as each source time rendered on its own, at all 10 sampled times, in preview and export.
 
 VID-14 speed ramps: IMPLEMENTED (FEATURES.md), manifest schema 15. Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)".
 
 - **Local JVM runs:** `SpeedCurveTest` 7/7, `RampEditsTest` 7/7, `ManifestV15Test` 3/3, all `:core:model` and `:core:project` tests; the audio mix package compiled and tested on the JVM: `SpeedRampSoundTest` 4/4, `SpeedStageTest` 5/5.
-- **Exact next step:** merge PR #25, then Part B2 (reverse, VID-15).
+- **Exact next step:** done (PR #25 merged, merge 29980cd).
 
 ### Phone checks for the owner (GT 50 Pro)
 
@@ -216,6 +237,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part C: CI fully green; merge PR #23. Then Milestone 8; see HANDOFF.md "Next steps".
+0. Milestone 8 Part B2: green CI, PR, merge; then Parts C to E; see HANDOFF.md "Next steps".
 
 1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).
