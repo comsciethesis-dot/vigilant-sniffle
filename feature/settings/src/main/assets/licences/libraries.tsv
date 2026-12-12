@@ -1,0 +1,29 @@
+# Libraries in the app's APK and their licences (QA-07). One row per Maven group (a prefix ending in '.' covers
+# every group under it; group:artifact covers one artifact). Columns, tab-separated: match, name, SPDX licence,
+# copyright notice ("-" when the licence needs none). The Settings › About › Open-source licences screen shows this
+# file; CI (.github/scripts/check_licences.py) fails if a library in debugRuntimeClasspath matches no row.
+androidx.	AndroidX (Jetpack, Compose, Room, DataStore, Media3, Hilt for AndroidX)	Apache-2.0	-
+org.jetbrains.kotlin	Kotlin standard library	Apache-2.0	-
+org.jetbrains.kotlinx	kotlinx.coroutines, kotlinx.serialization	Apache-2.0	-
+org.jetbrains:annotations	JetBrains annotations	Apache-2.0	-
+org.jspecify	JSpecify annotations	Apache-2.0	-
+com.google.dagger	Dagger and Hilt	Apache-2.0	-
+javax.inject	javax.inject	Apache-2.0	-
+jakarta.inject	Jakarta Dependency Injection API	Apache-2.0	-
+com.google.guava	Guava	Apache-2.0	-
+com.google.errorprone	Error Prone annotations	Apache-2.0	-
+com.google.code.findbugs	JSR 305 annotations	Apache-2.0	-
+com.google.j2objc	J2ObjC annotations	Apache-2.0	-
+org.checkerframework	Checker Framework qualifiers (checker-compat-qual is offered under GPL-2.0 with the Classpath exception or MIT; used here under MIT)	MIT	Copyright 2004-present by the Checker Framework developers
+com.google.flogger	Flogger	Apache-2.0	-
+com.google.protobuf	Protocol Buffers (lite)	BSD-3-Clause	Copyright 2008 Google Inc. All rights reserved.
+com.google.mediapipe	MediaPipe Tasks (includes TensorFlow Lite)	Apache-2.0	-
+com.google.ai.edge.	Google AI Edge LiteRT	Apache-2.0	-
+com.google.android.datatransport	Google datatransport (its network permissions are removed; it can't send anything)	Apache-2.0	-
+com.google.firebase	Firebase encoders (used by datatransport)	Apache-2.0	-
+com.k2fsa.sherpa.onnx	sherpa-onnx	Apache-2.0	-
+com.k2fsa.sherpa.onnx:sherpa-onnx	ONNX Runtime (inside sherpa-onnx)	MIT	Copyright (c) Microsoft Corporation
+org.apache.commons	Apache Commons Compress, Commons Lang	Apache-2.0	-
+commons-io	Apache Commons IO	Apache-2.0	-
+commons-codec	Apache Commons Codec	Apache-2.0	-
+com.squareup.okio	Okio (used by DataStore)	Apache-2.0	-

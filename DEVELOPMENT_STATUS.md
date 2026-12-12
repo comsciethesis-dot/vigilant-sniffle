@@ -1,8 +1,24 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, on `claude/project-thread-vhkfai`, from `main` after PR #28 (Milestone 8 Part D) merged._
+_Last updated: 2026-12-12, Milestone 9 (release), Part B 0.9.1-m9b, on `claude/project-thread-fqj476`._
 
 ## Where milestone work stopped
+
+## Milestone 9 (release)
+
+Plan: DECISIONS.md 2026-12-12 "Milestone 9 in two parts". SET-08 DROPPED by the owner (English only).
+
+- **Part A (accessibility, UI-09), 0.9.0-m9a, PR #30.** `A11yAudit` at 100% and 200% font size on every screen. Push CI run 49026308852 (483ee95): unit 896 tests, 893 passed, 0 failed, 3 skipped. Emulator: see HANDOFF.md.
+- **Part B (docs, licences, completion report: QA-06, QA-07, QA-08), 0.9.1-m9b.** README.md, docs/USER_GUIDE.md, BUILD.md, INSTALL.md; licence table, Settings › About › Open-source licences, CI licence check; docs/COMPLETION_REPORT.md with `FeatureReportTest`, `DocsLinksTest`. Local JVM: all `:core:model` tests pass, including the two new ones.
+- **Exact next step:** CI green for Part B (push and emulator), PR, merge; then the Milestone 9 report and the post-Milestone 9 backlog (text animations, then the keyframe easing engine).
+
+### Phone checks for the owner (GT 50 Pro, Milestone 9)
+
+1. Phone Settings › Display › Font size at the largest, then open Projects, the editor, Settings, Effects Studio and AI Studio: no label is cut off mid-word, the Export button and the time (MM:SS / MM:SS) stay readable, the timeline's track names fit.
+2. Turn on TalkBack and swipe through the editor's toolbar, a selected clip's tools and the Projects screen: every button says its name (the + button says "New project").
+3. In the editor, tap the small buttons (main-track speaker, layer badges) with a thumb: each responds without hitting its neighbour.
+4. Settings › About › **Open-source licences**: the list opens, each "Show licence text" shows the full text, and the six fonts are listed.
+5. Back at normal font size, check the editor looks as before (no layout changes at 100%).
 
 ## Milestone 8 Part E (highlights, auto enhance; CI fully green)
 

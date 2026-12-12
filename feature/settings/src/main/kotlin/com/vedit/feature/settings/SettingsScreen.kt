@@ -68,7 +68,7 @@ private enum class Confirm { CLEAR_CACHE, CLEAR_THUMBS, CLEAR_LOGS, STOP_MIRROR,
 const val SHOW_PREVIEW_SPEED = "Show preview speed"
 
 @Composable
-fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, onOpenLicences: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
     val usage by viewModel.usage.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
@@ -193,6 +193,7 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
             SectionHeader("About")
             Note("VEDIT Studio ${viewModel.appInfo.versionName} (build ${viewModel.appInfo.versionCode}, ${viewModel.appInfo.buildType})")
             Note("Works fully offline. The app has no internet permission and never uploads anything.")
+            NavRow("Open-source licences", "The libraries and fonts in the app and their licences", onOpenLicences)
         }
     }
 

@@ -106,3 +106,12 @@ AI test models (CI only, never in the app): Silero VAD, GTCRN and Moonshine tiny
 
 AI test files (CI only, never in the app): `selfie_segmenter.tflite`, `blaze_face_short_range.tflite`, `efficientdet_lite0.tflite` (int8) from MediaPipe's model storage, and the test photos `portrait.jpg` and `cats_and_dogs.jpg` from MediaPipe's test assets, each checked by SHA-256 in the workflow.
 
+
+## Licences (QA-07, Milestone 9 Part B)
+
+Reviewed 2026-12-12. Every library that goes into the APK (Gradle's `debugRuntimeClasspath` of `:app`, including transitive ones) is listed in [`feature/settings/src/main/assets/licences/libraries.tsv`](feature/settings/src/main/assets/licences/libraries.tsv) with its licence. That file is the single list:
+
+- The app shows it in **Settings › About › Open-source licences**, with the full text of each licence (from the SPDX licence list) and the copyright notice that MIT and BSD require, plus the bundled fonts' OFL files.
+- CI runs `:app:dependencies --configuration debugRuntimeClasspath` on every push and `.github/scripts/check_licences.py` fails the build if any library has no row. The full table of libraries, versions and licences is in each run's summary.
+
+Result of the review (CI run 49033265008: 195 libraries in `debugRuntimeClasspath`): 191 are under Apache-2.0, one under BSD-3-Clause (protobuf-javalite), the Checker Framework annotations under MIT, sherpa-onnx under Apache-2.0 with ONNX Runtime inside it under MIT, and the fonts under OFL-1.1. `checker-compat-qual` 2.5.3 (annotations only) is offered under either GPL-2.0 with the Classpath exception or MIT; it is used under MIT. All allow use and redistribution in a personal app; nothing in the APK is used under a copyleft licence. The first run found four libraries without a row (Okio, Commons Codec, Jakarta Inject, and the dual licence above), each checked against its Maven POM and added; the check had also passed despite them because the step lacked `pipefail`, now fixed. Test-only libraries (JUnit under EPL-1.0, Robolectric under MIT, and the rest above) are not in the APK. CI-only test models are downloaded by the workflow and never shipped.

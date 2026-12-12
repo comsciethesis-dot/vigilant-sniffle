@@ -3,6 +3,8 @@ package com.vedit.feature.settings
 import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -76,7 +78,7 @@ class SettingsAccessibilityTest {
             ProjectSessionManager(repo, settings, SessionMarkers(File(root, "app")), scope),
             BackupMirror(context, store, archive, settings, scope, Dispatchers.IO), logs, appInfo,
         )
-        compose.setContent { VeditTheme { SettingsScreen(onOpenDeviceCapabilities = {}, viewModel = vm) } }
+        compose.setContent { VeditTheme { SettingsScreen(onOpenDeviceCapabilities = {}, onOpenLicences = {}, viewModel = vm) } }
         waitFor { vm.usage.value != null }
         compose.waitForIdle()
         compose.onNodeWithText("Settings").assertExists()
@@ -105,6 +107,23 @@ class SettingsAccessibilityTest {
 
     @Test @Config(fontScale = 2f)
     fun deviceCapabilitiesPassesTheAuditAtTheLargestFontSize() { capabilitiesScreen(); assertNone(problems("Device capabilities 200%")) }
+
+    private fun licencesScreen() {
+        compose.setContent { VeditTheme { OpenSourceLicencesScreen(onBack = {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Apache License 2.0").assertExists()
+    }
+
+    @Test fun licencesListEveryLicenceAndShowTheText() {
+        licencesScreen()
+        assertNone(problems("Licences"))
+        compose.onAllNodesWithText("Show licence text")[0].performClick()
+        compose.onNodeWithText("TERMS AND CONDITIONS", substring = true).assertExists()
+        assertNone(problems("Licences, text open"))
+    }
+
+    @Test @Config(fontScale = 2f)
+    fun licencesPassTheAuditAtTheLargestFontSize() { licencesScreen(); assertNone(problems("Licences 200%")) }
 
     private fun waitFor(timeoutMs: Long = 10_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
