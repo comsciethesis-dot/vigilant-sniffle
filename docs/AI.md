@@ -36,3 +36,17 @@ Name, family, number of files, size, where it runs (CPU), memory (estimated unti
 Models run in a separate background process with a notification and **Cancel**, one job at a time. Only one large model (48 MB or more) is loaded at a time; models are unloaded when Android needs memory. A model is refused when it would need more than half the phone's RAM, or more than is free at the moment (with 512 MB left for everything else). If a model makes the AI process stop, the editor keeps running, the job reports it, and the model's card says the last load didn't finish.
 
 Speech models run on the CPU with 2, 4 or 6 threads (Settings › AI). Their library can't tell when a faster path falls back to the CPU, so no other choice is offered.
+
+## AI tools in the editor (Part B)
+
+Each tool appears only when the models it needs are imported. While it runs, a strip over the preview shows what it is doing and how far it is, with **Cancel**; the result is one edit, so **Undo** takes it back.
+
+Select a clip with sound (a video with sound, or an audio clip):
+
+- **Auto captions** (needs a speech-to-text model and a voice activity model): the speech becomes captions on a new subtitle track named "Captions", cut into short lines (at most 42 characters or 5 seconds). Where the model gives word times (Whisper, Moonshine, SenseVoice and others), the word-by-word caption animations follow the voice; otherwise the times are estimated from the letters. Captions that would overlap go on a second track. Edit, restyle or export them as SRT like any subtitles.
+- **Cut pauses** (needs a voice activity model): finds the pauses and shows them as a suggestion before anything changes: choose the shortest pause to cut (0.4, 0.7, 1 or 2 s) and the bar shows how many pauses and how many seconds that is; **Cut** removes them and closes the gaps, together with the clip's linked picture or sound. A little silence (0.15 s) is kept at each side so words aren't clipped.
+- **Reduce noise** (needs a noise reduction model): makes a cleaned copy of the clip's sound as a new WAV in the project's recordings folder, puts it under the clip, linked to it, and mutes the original clip's sound (its volume goes to 0; volume keyframes move to the copy). The original file is never changed.
+
+Select a text clip or a caption:
+
+- **Read aloud** (needs a text-to-speech model): the words are spoken by the model into a WAV and added on an audio track where the text starts, like a voiceover.

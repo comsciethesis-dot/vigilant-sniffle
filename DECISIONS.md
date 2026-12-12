@@ -507,3 +507,11 @@ sherpa-onnx's NNAPI and XNNPACK providers fall back to the CPU without telling t
 
 ### 2026-12-11 — Version code 21
 0.7.0-m7a, same key.
+
+### 2026-12-12 — Milestone 7 Part B: how the speech tools work
+
+The editor's speech tools run as jobs in the AI engine's process, like imports. Sound is decoded by the mixer's own reader (48 kHz stereo float) and brought to 16 kHz mono with a 64-tap windowed-sinc low-pass before every third sample is kept (`SpeechAudio`); the models never see a whole file at once. Auto captions need a voice activity model as well as a speech-to-text model: the VAD splits long recordings into stretches of at most 20 s, which every offline recogniser handles, and gives the caption lines their pauses; without one the tool says so instead of guessing. Word times from the recogniser are stored on the caption clip (`Clip.wordTimes`, schema 13, migration v12→v13 adds null) and used by the existing word-timed caption animations through `MeasuredWordTiming`, which falls back to the letter-share estimate when the words were edited; splitting, retiming or head-trimming a caption drops its word times. Noise reduction writes a new WAV and mutes the original clip rather than replacing its media, so a video's linked sound keeps pointing at the video and the owner can bring the original back. Long recordings are cleaned in 10 s pieces with a 0.25 s cross-faded overlap, so piece borders don't click. Read aloud uses speaker 0 of the model at normal speed; the result lands like a voiceover (with its ducking). Pause cutting is always a suggestion first: nothing changes until the owner taps Cut.
+
+### 2026-12-12 — Version code 22
+
+Milestone 7 Part B ships as 0.7.1-m7b, versionCode 22, signed with the same debug keystore, so it installs over 0.7.0-m7a and keeps projects and imported models. Projects saved by it use manifest schema 13; 0.7.0-m7a refuses them with its "newer version" message.

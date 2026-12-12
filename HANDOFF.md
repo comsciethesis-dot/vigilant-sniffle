@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 00:58 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part A, AI engine and model manager, 0.7.0-m7a: CI green on 981dd63; main merged in, CI re-run before the PR)._
+_Last updated: 2026-12-12 03:20 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part B, 0.7.1-m7b: code CI fully green; BLOCKED on GitHub Actions billing)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,14 +17,20 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.6.1-m6b` (versionCode 20) | Milestone 6 complete: Part A preview performance (PR #18) and Part B export options (PR #19), merged 2026-12-11 on fully green CI; PR #20 recorded the CI results. Not yet checked on the phone. |
-| `claude/project-thread-o6tq6h` | `0.7.0-m7a` (versionCode 21) | Milestone 7 Part A: AI engine, model manager, AI Studio, Settings › AI (AI-01, AI-02, AI-09 speech, UI-08, SET-07). Branched from `main` 873405e. CI fully green (run 48901517958). |
+| `main` | `0.7.0-m7a` (versionCode 21) | Milestones 1 to 6 and Milestone 7 Part A merged (PR #21, 2026-12-12, CI run 48908549808 fully green). |
+| `claude/project-thread-o6tq6h` | `0.7.1-m7b` (versionCode 22) | Milestone 7 Part B: Auto captions (AI-03), Cut pauses (AI-04), Read aloud (AI-08), Reduce noise (AI-10). Restarted from `main` 5ee15ac after PR #21. PR #22; CI fully green (run 48918161270). |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 7 Part A (AI engine and model manager), TESTED on CI (CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped).** User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts" (engine process, sherpa-onnx from its GitHub release, how models are recognised and stored, CPU only for speech).
+- **Milestone 7 Part B (speech tools in the editor), TESTED on CI (CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped).** User doc: [docs/AI.md](docs/AI.md) "AI tools in the editor". Design: DECISIONS.md 2026-12-12 "Milestone 7 Part B: how the speech tools work".
+  - Pure model: `ai/SpeechText.kt` (tokens → words → caption cues), `ai/Silences.kt` (pauses, cut), `ai/SpeechAudio.kt` (48 kHz stereo → 16 kHz mono), `timeline/CaptionEdits.kt`, `timeline/CleanedSoundEdits.kt`, `Clip.wordTimes` (schema 13, `Migrations.v12ToV13`), `MeasuredWordTiming`; new `AiJob`s FindSpeech, Transcribe, Speak, Denoise.
+  - Engine: `ai/runtime/SpeechJobs.kt` (decodes with `AudioClipReader`, writes results and WAVs via temp + rename); `:ai:runtime` now depends on `:engine:audio`.
+  - Render: subtitle layers pass word times to `AnimatedTextDrawer` (`TextPlan`, `Compositor`), one path for preview and export.
+  - Editor: `AiEditActions`, `AiTools.kt` (tools only when models exist, Cut pauses suggestion level, progress strip with Cancel); `EditorViewModel` takes `AiClient`.
+  - Tests: local JVM `SpeechPartBTest`, `CaptionEditsTest`, `CleanedSoundEditsTest`, `SpeechAudioTest`, `ManifestV13Test` (all of `:core:model` and `:core:project` pass locally, 458 tests); Robolectric `EditorAiTest` (2) passed; emulator `SpeechJobsTest` passed: speech found at 0.39–6.21 s of the test recording, transcribed in 1.16 s ("After early nightfall the yellow lamps would light up…"), cleaned copy 6 625 000 µs of 6 625 000 µs.
+- **Milestone 7 Part A (AI engine and model manager), merged in PR #21; TESTED on CI (CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped).** User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts" (engine process, sherpa-onnx from its GitHub release, how models are recognised and stored, CPU only for speech).
   - Pure model (`:core:model`, package `ai`): `AiModels.kt` (manifest, tasks, roles), `ModelDetector`, `ModelChecks`, `AiJobs.kt` (jobs and events sent as JSON).
   - Storage (`:core:project`, package `ai`): `ModelStore` (`files/models/<id>/model.json`, atomic commit and removal), `ModelImport` (archives via Commons Compress, SHA-256 on the way, zip-slip safe, free-space checks, Cancel).
   - New modules: `:ai:speech` (sherpa-onnx 2.0.4 AAR from GitHub releases, SHA-256 checked; `SherpaModels` builds configs per family), `:ai:runtime` (`AiService` in process `:ai`, `ModelHost`, `ModelJobs`, `AiClient`), `:feature:ai` (`AiStudioScreen`, `AiStudioViewModel`).
@@ -35,13 +41,15 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 ## CI status
 
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
+- Part B: CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped. Run 48914749788 (856ac25) had failed to compile `:feature:editor` (a helper name clash, fixed in 724d9a6).
 - `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (details in DEVELOPMENT_STATUS.md).
 - This branch: CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped. On the emulator Moonshine tiny heard "After early nightfall, the yellow lamps would light up here and there…" (archive imported in 23.4 s, loads in 0.7 s, 146.2 MB measured), Silero VAD found the speech after a second of silence (sample 22112), GTCRN cleaned the recording; through the engine process: import, duplicate refusal, verify, rename and remove pass, and a fake model ends the engine process (an ONNX Runtime abort) while the app gets a readable failure. Earlier red runs (48896512573, 48897732423, 48899058953) were a build-script import, a return type and a test expectation, all fixed.
 
 ## Open problems
 
+- **BLOCKED (owner): GitHub Actions refuses to start jobs** ("recent account payments have failed or your spending limit needs to be increased"), from run 48923135444 (commit aea27b2, docs only; re-run once, same). PR #22 stays open until a fully green run on its head; Part C waits for CI.
 - A model whose files make the native library abort ends the AI process during import; the app reports it and the model's entry keeps the "last load didn't finish" note for the owner to remove.
-- Imported models can't be used by any tool until Part B (speech tools in the editor).
+- Read aloud (AI-08) has no automated run with a real text-to-speech model (none in CI); it uses speaker 0 at normal speed.
 - From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit).
 - Earlier phone checks still open: colour, transition follow-ups, Milestone 6 Parts A and B, QA-03/QA-05 (DEVELOPMENT_STATUS.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
@@ -59,6 +67,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. `main` gained PR #20 (docs only) after run 48901517958; it is merged into this branch. Re-run CI (push build and emulator), then open the Part A PR and merge on fully green CI.
-2. Part B: captions (AI-03, replacing the letter-share `WordTimingSource` estimate with recognised word times), silence detection with cut suggestions (AI-04), text to speech into an audio clip (AI-08), noise reduction (AI-10), all as `AiJob`s in the engine.
-3. Part C: MediaPipe picture tools (AI-05, AI-06, AI-07) and the GPU choice (AI-09).
+1. When the owner has fixed Actions billing: re-run CI on the branch head (push build and emulator), merge PR #22 on fully green CI, then restart the branch from `main` for Part C.
+2. Part C: MediaPipe picture tools (AI-05, AI-06, AI-07) and the GPU choice (AI-09). Check first that the MediaPipe Tasks AAR adds no INTERNET permission (strip it if it does) and pin its latest stable version.

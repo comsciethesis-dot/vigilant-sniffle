@@ -103,6 +103,12 @@ data class Clip(
     /** An effect clip's video effect (FX-01); null for every other clip. Its settings are animated by [keyframes] (KF-05). Schema v10. */
     val videoEffect: VideoEffect? = null,
     /**
+     * When each word of a subtitle cue is spoken, from the cue's start, as speech recognition measured it (AI-03);
+     * null when not measured. Caption animations use them while they still fit the text ([com.vedit.core.model.text.anim.MeasuredWordTiming]).
+     * Schema v13.
+     */
+    val wordTimes: List<com.vedit.core.model.text.anim.WordTime>? = null,
+    /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
      */

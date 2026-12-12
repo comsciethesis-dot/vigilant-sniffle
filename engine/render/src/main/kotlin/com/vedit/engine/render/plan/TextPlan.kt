@@ -2,6 +2,7 @@ package com.vedit.engine.render.plan
 
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.text.anim.TextAnimation
+import com.vedit.core.model.text.anim.WordTime
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.visual.ClipVisual
@@ -23,6 +24,8 @@ data class TextLayer(
     val durationUs: Long = 0,
     /** Fixes the random-looking presets for this clip, so every run draws the same. */
     val seed: Int = 0,
+    /** Word times measured by speech recognition for a cue (AI-03), or null to estimate them. */
+    val wordTimes: List<WordTime>? = null,
 )
 
 /**
@@ -37,7 +40,7 @@ object TextPlanner {
             val text = clip.text?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             if (clip.kind == ClipKind.SUBTITLE) {
                 TextLayer(clip.id, track.id, clip.kind, text, track.textStyle ?: TextStyle.SUBTITLE_DEFAULT, ClipVisual(y = track.subtitleY),
-                    track.animation, timeUs - clip.startUs, clip.endUs - clip.startUs, seedOf(clip.id))
+                    track.animation, timeUs - clip.startUs, clip.endUs - clip.startUs, seedOf(clip.id), clip.wordTimes)
             } else {
                 // Text clips animate like pictures (TXT-05): the look at this moment, keyframes evaluated.
                 // Text animations are drawn on top of that look and never written into the keyframes.

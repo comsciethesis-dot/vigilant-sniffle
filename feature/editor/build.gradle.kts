@@ -26,6 +26,8 @@ dependencies {
     implementation(project(":engine:export"))
     // MediaLibrary (import and missing-media checks) and its import report dialog.
     implementation(project(":feature:media"))
+    // The AI tools (Milestone 7 Part B) send their jobs to the AI engine.
+    implementation(project(":ai:runtime"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

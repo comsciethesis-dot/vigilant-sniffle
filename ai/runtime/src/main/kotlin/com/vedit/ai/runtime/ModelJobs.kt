@@ -25,6 +25,7 @@ class JobFailure(message: String) : Exception(message)
  * [com.vedit.core.project.ai.ModelJobCancelled].
  */
 class ModelJobs(private val resolver: ContentResolver, private val store: ModelStore, private val host: ModelHost) {
+    private val speech = SpeechJobs(resolver, store, host)
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.ImportModel -> import(job, ctx)
@@ -51,6 +52,11 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
             host.unload(job.modelId)
             if (!store.remove(job.modelId)) throw JobFailure("The model is no longer there.")
             AiEvent.Finished(job.id, "Removed \"${m?.name ?: "the model"}\" and freed ${Formatting.bytes(m?.sizeBytes ?: 0)}.", job.modelId)
+        }
+        is AiJob.FindSpeech, is AiJob.Transcribe, is AiJob.Speak, is AiJob.Denoise -> {
+            // A model in use is never unloaded on memory pressure.
+            host.busy = true
+            try { speech.run(job, ctx) } finally { host.busy = false }
         }
     }
 

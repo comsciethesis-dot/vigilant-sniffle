@@ -29,13 +29,13 @@ class ManifestV12Test {
         val v11Json = ManifestCodec.json.parseToJsonElement(v11Fixture()).jsonObject
         assertEquals(11, (v11Json["schemaVersion"] as JsonPrimitive).content.toInt())
         val m = codec.decode(v11Fixture())
-        assertEquals(12, m.schemaVersion)
+        assertEquals(ManifestCodec.CURRENT_SCHEMA_VERSION, m.schemaVersion)
         val effects = m.timeline.allClips().mapNotNull { it.second.videoEffect }.toList()
         assertTrue("the fixture has an effect clip", effects.isNotEmpty())
         assertTrue(effects.all { it.lutId == null })
         val v12Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v12 field is added", v11Json, stripV12(v12Json))
-        assertEquals("the migration writes exactly what the v12 code writes", v12Json, Migrations.v11ToV12(v11Json))
+        assertEquals("the migration writes exactly what the v12 code writes", stripV13(v12Json), Migrations.v11ToV12(v11Json))
     }
 
     @Test fun aV11FileThatAlreadyHasALutIsRefused() {
@@ -65,7 +65,7 @@ class ManifestV12Test {
         val text = codec.encode(changed)
         assertTrue(text.contains("\"lutId\": \"abc123\""))
         val back = codec.decode(text)
-        assertEquals(changed.copy(schemaVersion = 12), back)
+        assertEquals(changed.copy(schemaVersion = ManifestCodec.CURRENT_SCHEMA_VERSION), back)
         val clip = back.timeline.clip(id)!!
         assertEquals("abc123", clip.videoEffect!!.lutId)
         assertEquals(40.0, clip.keyframes.single().values.params[ColorKeys.EXPOSURE]!!, 0.0)

@@ -101,4 +101,6 @@ object TrimEdits {
 
 /** An effect clip whose head was trimmed by [deltaUs]: its effect time stays with the content, as its keyframes do. */
 private fun Clip.effectTimeShifted(deltaUs: Long): Clip =
-    videoEffect?.let { copy(videoEffect = it.copy(timeOffsetUs = it.timeOffsetUs + deltaUs)) } ?: this
+    (videoEffect?.let { copy(videoEffect = it.copy(timeOffsetUs = it.timeOffsetUs + deltaUs)) } ?: this)
+        // A cue trimmed at its start no longer starts with its first word: measured word times no longer apply (AI-03).
+        .let { if (deltaUs != 0L && it.wordTimes != null) it.copy(wordTimes = null) else it }

@@ -23,7 +23,26 @@ object Migrations {
         Migration(9, ::v9ToV10),
         Migration(10, ::v10ToV11),
         Migration(11, ::v11ToV12),
+        Migration(12, ::v12ToV13),
     )
+
+    /**
+     * M7 Part B: v12 → v13 adds measured word times to subtitle cues (AI-03): every clip gets `wordTimes` null. A v12
+     * project has none, so it opens exactly as it was. A v12 file whose clips already have the field is refused.
+     */
+    fun v12ToV13(v12: JsonObject): JsonObject {
+        val timeline = v12["timeline"] as? JsonObject ?: error("a format 12 project has no timeline")
+        val tracks = (timeline["tracks"] as? JsonArray ?: error("the timeline has no track list")).map { track ->
+            val t = track as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("wordTimes" !in c) { "a format 12 clip already has word times" }
+                JsonObject(c + ("wordTimes" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v12 + ("schemaVersion" to JsonPrimitive(13)) + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M5 Part C: v11 → v12 adds a LUT to colour clips (COL-06): every clip's `videoEffect`, where there is one, gets `lutId`

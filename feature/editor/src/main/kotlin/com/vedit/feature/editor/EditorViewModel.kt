@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vedit.ai.runtime.AiClient
 import com.vedit.core.data.EffectRequests
 import com.vedit.core.data.OpenResult
 import com.vedit.core.data.ProjectRepository
@@ -70,6 +71,7 @@ class EditorViewModel @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
     internal val settingsRepository: SettingsRepository,
     internal val effectRequests: EffectRequests,
+    aiClient: AiClient,
 ) : ViewModel() {
     /** Export sheet defaults from Settings (SET-06). */
     val exportDefaults: StateFlow<ExportDefaults> = settingsRepository.settings.map { it.exportDefaults }
@@ -124,6 +126,8 @@ class EditorViewModel @Inject constructor(
     internal val transitions = TransitionActions(this)
     /** Colour: Adjust, filters, LUTs, chroma key and before/after (COL-01..COL-07, PRV-09, VID-11). */
     internal val color = ColorActions(this)
+    /** Auto captions, Cut pauses, Read aloud and Reduce noise, run by the AI engine (Milestone 7 Part B). */
+    internal val ai = AiEditActions(this, aiClient)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
@@ -152,6 +156,7 @@ class EditorViewModel @Inject constructor(
     init {
         open()
         performance.start()
+        viewModelScope.launch { ai.refresh() }
         // A backup restored in the project workspace replaces the session; follow it.
         viewModelScope.launch {
             sessions.current.collect { s ->
