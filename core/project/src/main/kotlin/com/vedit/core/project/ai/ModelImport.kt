@@ -7,6 +7,7 @@ import com.vedit.core.model.ai.Detection
 import com.vedit.core.model.ai.ImportedFile
 import com.vedit.core.model.ai.ModelChecks
 import com.vedit.core.model.ai.ModelDetector
+import com.vedit.core.model.ai.VisionModels
 import com.vedit.core.model.ai.ModelPrecision
 import com.vedit.core.project.AtomicFileWriter
 import com.vedit.core.project.ai.ModelStore.Companion.toHex
@@ -83,7 +84,11 @@ class ModelImport(
             if (cancelled()) throw ModelJobCancelled()
             progress(UNPACK_SHARE, "Recognising the model")
             val sourceName = sources.joinToString("\n") { it.name }
-            val detection = ModelDetector.detect(staged.values.map { ImportedFile(it.path, it.bytes) }, sourceName, precision)
+            // A picture model (.tflite) says what it is in its own metadata; read it from the staged copy.
+            val detection = ModelDetector.detect(staged.values.map { st ->
+                val kind = if (st.path.lowercase().endsWith(".tflite")) File(staging, st.path).inputStream().buffered().use { VisionModels.sniff(it) } else null
+                ImportedFile(st.path, st.bytes, kind)
+            }, sourceName, precision)
             val found = when (detection) {
                 is Detection.NotRecognised -> throw ModelImportException(detection.reason)
                 is Detection.Found -> detection

@@ -117,7 +117,7 @@ class ModelDetectorTest {
     @Test
     fun unknownFilesGiveAReadableReason() {
         val tflite = ModelDetector.detect(files("selfie_segmenter.tflite"), "selfie_segmenter.tflite", ModelPrecision.SMALLER)
-        assertTrue(tflite is Detection.NotRecognised && "TensorFlow Lite" in tflite.reason)
+        assertTrue(tflite is Detection.NotRecognised && "MediaPipe metadata" in tflite.reason)
         val odd = ModelDetector.detect(files("a.onnx", "b.onnx"), "stuff.zip", ModelPrecision.SMALLER)
         assertTrue(odd is Detection.NotRecognised && "a.onnx" in odd.reason)
         val whisperNoTokens = ModelDetector.detect(files("w/tiny-encoder.onnx", "w/tiny-decoder.onnx"), "whisper-tiny.tar.bz2", ModelPrecision.SMALLER)

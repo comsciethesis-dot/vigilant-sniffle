@@ -45,28 +45,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Show the latest versions of pinned Google Maven libraries
-        # Information only: the versions are pinned in gradle/libs.versions.toml; this shows what is newer, and the
-        # public API and manifest of the MediaPipe Tasks version in use (this repository's sandbox can't reach Google Maven).
-        run: |
-          for a in com/google/mediapipe/tasks-vision com/google/mediapipe/tasks-core; do
-            echo "$a: $(curl -sf https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml | grep -oE '<(latest|release)>[^<]*' | tr '\n' ' ')"
-          done
-          v=1.3.0; mkdir -p /tmp/mp && cd /tmp/mp
-          for a in tasks-vision tasks-core; do
-            curl -sfo $a.aar https://dl.google.com/dl/android/maven2/com/google/mediapipe/$a/$v/$a-$v.aar && mkdir -p $a && unzip -qo $a.aar -d $a
-            curl -sf https://dl.google.com/dl/android/maven2/com/google/mediapipe/$a/$v/$a-$v.pom | grep -E "artifactId|<version>" | tr -s ' ' | head -30
-            echo "== $a manifest"; cat $a/AndroidManifest.xml
-          done
-          for c in com.google.mediapipe.tasks.core.BaseOptions\$Builder com.google.mediapipe.tasks.core.Delegate \
-                   com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter\$ImageSegmenterOptions\$Builder com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenterResult \
-                   com.google.mediapipe.tasks.vision.facedetector.FaceDetector com.google.mediapipe.tasks.vision.facedetector.FaceDetector\$FaceDetectorOptions\$Builder com.google.mediapipe.tasks.vision.facedetector.FaceDetectorResult \
-                   com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector\$ObjectDetectorOptions\$Builder com.google.mediapipe.tasks.vision.objectdetector.ObjectDetectorResult \
-                   com.google.mediapipe.tasks.components.containers.Detection com.google.mediapipe.tasks.components.containers.Category \
-                   com.google.mediapipe.framework.image.BitmapImageBuilder com.google.mediapipe.framework.image.ByteBufferExtractor com.google.mediapipe.framework.image.MPImage; do
-            javap -cp tasks-vision/classes.jar:tasks-core/classes.jar "$c" 2>&1 | grep -v "^Compiled" | head -40
-          done
-          ls tasks-vision/jni/* tasks-core/jni/* 2>/dev/null | head; du -sh tasks-vision/jni tasks-core/jni 2>/dev/null
       - name: Manifest policy unit tests (buildSrc)
         run: ./gradlew -p buildSrc test
 
@@ -256,6 +234,20 @@ jobs:
           e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534  gtcrn_simple.onnx
           d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2  sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
           SUMS
+          # MediaPipe picture models and two test photos (AI-05, AI-07, AI-09).
+          mp=https://storage.googleapis.com/mediapipe-models
+          curl -fsSL --retry 4 -o selfie_segmenter.tflite "$mp/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite"
+          curl -fsSL --retry 4 -o blaze_face_short_range.tflite "$mp/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite"
+          curl -fsSL --retry 4 -o efficientdet_lite0.tflite "$mp/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite"
+          curl -fsSL --retry 4 -o portrait.jpg https://storage.googleapis.com/mediapipe-assets/portrait.jpg
+          curl -fsSL --retry 4 -o cats_and_dogs.jpg https://storage.googleapis.com/mediapipe-assets/cats_and_dogs.jpg
+          sha256sum -c - <<'SUMS'
+          191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b  selfie_segmenter.tflite
+          b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f  blaze_face_short_range.tflite
+          0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb  efficientdet_lite0.tflite
+          a6f11efaa834706db23f275b6115058fa87fc7f14362681e6abe14e82749de3e  portrait.jpg
+          a2eaa7ad3a1aae4e623dd362a5f737e8a88d122597ecd1a02b3e1444db56df9c  cats_and_dogs.jpg
+          SUMS
           tar xjf sherpa-onnx-moonshine-tiny-en-int8.tar.bz2 --strip-components=2 sherpa-onnx-moonshine-tiny-en-int8/test_wavs/0.wav
           ls -l
 
@@ -281,7 +273,7 @@ jobs:
           # The device log is printed into the job log (crashes, and the PSNR and AAC delay lines), because the
           # uploaded artifacts can't be read from every environment. The tests' own result decides the step.
           script: |
-            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest :ai:runtime:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I ExportPartBTest:I MultiTrackParityTest:I SoundExport:I AiEngineTest:I SpeechJobsTest:I SpeechJobs:I AiService:I ModelHost:I ModelJobs:I AiClient:W ModelStore:W | tail -n 800; echo "::endgroup::"; exit $s
+            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest :ai:runtime:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I ExportPartBTest:I MultiTrackParityTest:I SoundExport:I AiEngineTest:I SpeechJobsTest:I SpeechJobs:I VisionJobsTest:I VisionJobs:I AiService:I ModelHost:I ModelJobs:I AiClient:W ModelStore:W | tail -n 800; echo "::endgroup::"; exit $s
 
       - name: Summarise instrumented tests
         if: always()

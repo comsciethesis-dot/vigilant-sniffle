@@ -19,23 +19,30 @@ Supported:
 | Noise reduction | GTCRN, DPDFNet |
 | Speech to text | Whisper, Moonshine, SenseVoice, Paraformer, NeMo CTC, Zipformer (offline transducer or CTC). Streaming (live) models are refused. |
 | Text to speech | Piper (VITS), Kokoro, Kitten |
+| Subject segmentation (background removal) | MediaPipe image segmenters (`.tflite`): Selfie segmenter, Selfie multiclass, DeepLab v3, Hair segmenter |
+| Face detection | MediaPipe BlazeFace (`.tflite`) |
+| Object detection | MediaPipe object detectors (`.tflite`), for example EfficientDet-Lite |
+
+Picture models are single MediaPipe `.tflite` files from MediaPipe's model pages. The app recognises them by what is inside the file (MediaPipe writes its own metadata into them), so a renamed file still works. A `.task` bundle is refused with a note to import its `.tflite` instead.
 
 Settings › AI › **When a model comes in two sizes** picks between the small (int8) files and full-precision ones for future imports.
 
 ## Each model's card
 
-Name, family, number of files, size, where it runs (CPU), memory (estimated until the first load, then measured), the start of its checksum and the result of the last load.
+Name, family, number of files, size, where it runs (CPU or GPU), memory (estimated until the first load, then measured), the start of its checksum and the result of the last load.
 
 - **Check it loads**: loads it again and measures time and memory.
 - **Check files**: re-reads every file and compares its SHA-256 with the one recorded at import.
 - **Use this one**: when several models do the same task, the one the tools use (otherwise the newest).
+- **Runs on CPU / GPU** (picture models only): switching to the GPU loads the model there and runs it once on a test picture; only if that works is the choice kept. Otherwise the model stays on the CPU and the card says why.
+- **Try on a photo** (face and object detectors): pick a photo and see what the model finds, with a box around each find and its score.
 - **Rename**, **Remove** (frees the space).
 
 ## How it runs
 
 Models run in a separate background process with a notification and **Cancel**, one job at a time. Only one large model (48 MB or more) is loaded at a time; models are unloaded when Android needs memory. A model is refused when it would need more than half the phone's RAM, or more than is free at the moment (with 512 MB left for everything else). If a model makes the AI process stop, the editor keeps running, the job reports it, and the model's card says the last load didn't finish.
 
-Speech models run on the CPU with 2, 4 or 6 threads (Settings › AI). Their library can't tell when a faster path falls back to the CPU, so no other choice is offered.
+Speech models run on the CPU with 2, 4 or 6 threads (Settings › AI). Their library can't tell when a faster path falls back to the CPU, so no other choice is offered. Picture models run with MediaPipe on the CPU by default, or on the GPU when the check above passes; MediaPipe reports a GPU failure instead of falling back quietly.
 
 ## AI tools in the editor (Part B)
 
@@ -50,3 +57,9 @@ Select a clip with sound (a video with sound, or an audio clip):
 Select a text clip or a caption:
 
 - **Read aloud** (needs a text-to-speech model): the words are spoken by the model into a WAV and added on an audio track where the text starts, like a voiceover.
+
+Select a photo clip:
+
+- **Remove background** (needs a subject segmentation model): the photo's subject is cut out by the model into a transparent PNG in the project's folder (at the photo's size, up to 4096 pixels on the longer side), and the clip shows the cut-out instead of the photo, with its position, size, effects and keyframes unchanged. Whatever is below the clip on the timeline (or the background colour) shows through. The original photo is never changed; **Undo** brings it back. If the model finds no subject (for example a selfie model on a landscape), it says so and nothing changes.
+
+Background removal for video (a moving matte, AI-06) is not in this milestone; see DECISIONS.md (2026-12-12).

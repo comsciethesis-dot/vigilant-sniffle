@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 7 Part B (speech tools in the editor), 0.7.1-m7b, on `claude/project-thread-o6tq6h`, restarted from `main` after PR #21 (Milestone 7 Part A) merged._
+_Last updated: 2026-12-12, Milestone 7 Part C (MediaPipe picture tools), 0.7.2-m7c, on `claude/project-thread-o6tq6h`, restarted from `main` after PR #22 (Milestone 7 Part B) merged._
 
 ## Where milestone work stopped
+
+## Milestone 7 Part C (MediaPipe picture tools, CI pending)
+
+AI-05 Remove background (photo clips), AI-07 face and object detection (AI Studio › Try on a photo), AI-09 CPU or GPU for picture models: IMPLEMENTED (FEATURES.md). AI-06 (video matte) moved to Milestone 8 (DECISIONS.md 2026-12-12). New module `:ai:vision` (MediaPipe Tasks vision 1.3.0). Local JVM: `VisionModelsTest` 2/2, `ModelDetectorTest` 9/9, `ModelImportTest` 8/8. Android build, Robolectric (`AiStudioTest`, `EditorAiTest`) and emulator `VisionJobsTest` results: CI, see HANDOFF.md "CI status".
+
+### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part C)
+
+1. On a computer, download from MediaPipe's model pages (ai.google.dev, "MediaPipe Solutions"): `selfie_segmenter.tflite` (Image segmentation), `blaze_face_short_range.tflite` (Face detection) and `efficientdet_lite0.tflite` (Object detection). Copy them to the phone, rename one if you like, and import each: they appear under Subject segmentation, Face detection and Object detection.
+2. Each picture model's card: tap **GPU**. Either it says it now runs on the GPU (with the load time), or it stays on the CPU and says why. Note which, and the load times on CPU and GPU.
+3. Face detection card › **Try on a photo**: boxes around the faces, with scores. Same with object detection on a photo of pets, cars or people.
+4. Editor: select a photo clip of a person › **Remove background**: progress strip with Cancel, then the person without the background, with the track below (or the background colour) showing through. Undo brings the photo back. Export and check the cut-out looks the same as the preview.
+5. Remove background on a photo with no person (a landscape) with the selfie model: it says no subject was found, and nothing changes.
+6. Check the app still has no internet access: Android Settings › Apps › VEDIT Studio › permissions lists no network permission.
 
 ## Milestone 7 Part B (speech tools in the editor, CI fully green)
 
@@ -161,6 +174,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part B: CI fully green (run 48918161270); merge PR #22. Then Part C (picture tools); see HANDOFF.md "Next steps".
+0. Milestone 7 Part C: get CI fully green (push build and the emulator job), open the PR and merge it. Then Milestone 8; see HANDOFF.md "Next steps".
 
 1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.NoiseAware
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +34,7 @@ const val CAPTIONS_TOOL = "Auto captions"
 const val PAUSES_TOOL = "Cut pauses"
 const val NOISE_TOOL = "Reduce noise"
 const val READ_ALOUD_TOOL = "Read aloud"
+const val REMOVE_BACKGROUND_TOOL = "Remove background"
 
 /** The AI tools of a selected clip with sound (AI-03, AI-04, AI-10); each shows only when its models are imported. */
 @Composable
@@ -50,6 +52,13 @@ internal fun AiSoundTools(vm: EditorViewModel, view: EditorView, timeline: Timel
 internal fun AiTextTools(vm: EditorViewModel) {
     val models by vm.ai.models.collectAsState()
     if (models.any { it.task == AiTask.TEXT_TO_SPEECH }) Tool(Icons.Outlined.Campaign, READ_ALOUD_TOOL) { vm.ai.readAloud() }
+}
+
+/** Remove background (AI-05) on a selected photo clip, when an image segmentation model is imported. */
+@Composable
+internal fun AiPhotoTools(vm: EditorViewModel, photoSelected: Boolean) {
+    val models by vm.ai.models.collectAsState()
+    if (photoSelected && models.any { it.task == AiTask.IMAGE_SEGMENTATION }) Tool(Icons.Outlined.HideImage, REMOVE_BACKGROUND_TOOL) { vm.ai.removeBackground() }
 }
 
 /** Pause lengths offered when cutting pauses (AI-04). */

@@ -17,6 +17,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.PowerManager
 import android.os.RemoteException
+import com.vedit.ai.vision.MediaPipeModels
 import com.vedit.core.model.VLog
 import com.vedit.core.model.ai.AiEvent
 import com.vedit.core.model.ai.AiJob
@@ -67,7 +68,8 @@ class AiService : Service() {
         // No job runs yet, so anything half-written belongs to a job that was interrupted.
         store.cleanLeftovers()
         val am = getSystemService(ActivityManager::class.java)
-        host = ModelHost(store, { ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.let { MemoryNow(it.totalMem, it.availMem) } })
+        host = ModelHost(store, { ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.let { MemoryNow(it.totalMem, it.availMem) } },
+            loadVision = { m, dir -> MediaPipeModels.load(this, m, dir) })
         jobs = ModelJobs(contentResolver, store, host)
         VLog.i(TAG, "AI engine started")
     }

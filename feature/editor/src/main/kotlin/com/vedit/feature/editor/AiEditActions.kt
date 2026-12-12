@@ -4,7 +4,9 @@ import com.vedit.ai.runtime.AiClient
 import com.vedit.ai.runtime.AiJobState
 import com.vedit.core.model.MediaItem
 import com.vedit.core.model.VLog
+import com.vedit.core.model.MediaType
 import com.vedit.core.model.ai.AiAudioInput
+import com.vedit.core.model.ai.AiImageInput
 import com.vedit.core.model.ai.AiJob
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiTask
@@ -20,7 +22,10 @@ import com.vedit.core.model.timeline.CaptionEdits
 import com.vedit.core.model.timeline.CleanedSoundEdits
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.MediaSource
 import com.vedit.core.model.timeline.RecordingEdits
+import com.vedit.core.model.timeline.ReplaceEdits
+import com.vedit.feature.media.MediaLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -37,10 +42,10 @@ data class PauseSuggestions(val clipId: String, val speech: List<SourceSpan>, va
 
 /**
  * The editor's AI tools (Milestone 7 Part B), each run by the AI engine in its own process: Auto captions (AI-03),
- * Cut pauses (AI-04), Read aloud (AI-08) and Reduce noise (AI-10). A tool shows only when the models it needs are
+ * Cut pauses (AI-04), Read aloud (AI-08), Reduce noise (AI-10) and, from Part C, Remove background (AI-05). A tool shows only when the models it needs are
  * imported in AI Studio. The job's progress shows over the preview with Cancel; the result becomes one undoable edit.
  */
-class AiEditActions internal constructor(private val vm: EditorViewModel, private val client: AiClient) {
+class AiEditActions internal constructor(private val vm: EditorViewModel, private val client: AiClient, private val library: MediaLibrary) {
     /** The imported models, read when the editor opens and after each job. */
     val models = MutableStateFlow<List<AiModelManifest>>(emptyList())
     /** The editor's running AI job; null when none. */
@@ -173,6 +178,29 @@ class AiEditActions internal constructor(private val vm: EditorViewModel, privat
         val track = RecordingEdits.trackFor(m.timeline, textClip.startUs)
         if (vm.edit { t, _ -> RecordingEdits.add(t, wav.item.id, wav.durationUs, p, track) }) {
             vm.showInfo("Added the text read aloud by ${model.name}.")
+        }
+    }
+
+    /**
+     * Remove background (AI-05): the selected photo clip's subject, cut out by the default segmentation model into a
+     * transparent PNG in the project's folder, replaces the photo in the clip (one undoable edit). The photo is kept.
+     */
+    fun removeBackground() = vm.launch {
+        val m = vm.session?.manifest?.value ?: return@launch
+        val clip = vm.view.value.selection.singleOrNull()?.let { m.timeline.clip(it) }?.takeIf { it.kind == ClipKind.IMAGE } ?: return@launch
+        val item = m.media.firstOrNull { it.id == clip.mediaId } ?: return@launch
+        if (item.id in vm.missing.value) return@launch vm.showMessage("\"${item.displayName}\" is offline. Relink it first.")
+        val model = modelFor(AiTask.IMAGE_SEGMENTATION) ?: return@launch vm.showMessage("Import a MediaPipe image segmentation model (for example selfie_segmenter.tflite) in AI Studio first.")
+        val dir = vm.recordingsDir() ?: return@launch
+        val out = File(dir, "cutout-${stamp()}.png")
+        val end = run(AiJob.RemoveBackground(client.newId(), AiImageInput(item.uri, item.displayName), model.id, out.path)) ?: return@launch
+        val session = vm.session ?: return@launch
+        val added = library.addGenerated(session, out).getOrElse { e ->
+            out.delete()
+            return@launch vm.showMessage("The cut-out could not be added: ${e.message}")
+        }
+        if (vm.edit { t, fm -> ReplaceEdits.replace(t, fm, clip.id, MediaSource(added.id, MediaType.IMAGE, null, false)) }) {
+            vm.showInfo("${end.message ?: "Background removed."} The original photo is unchanged; Undo brings it back.")
         }
     }
 

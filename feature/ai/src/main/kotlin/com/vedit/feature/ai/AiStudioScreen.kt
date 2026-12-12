@@ -18,7 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.Button
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,7 +42,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vedit.ai.runtime.AiJobState
 import com.vedit.core.model.Formatting
+import com.vedit.core.model.ai.Accelerator
 import com.vedit.core.model.ai.AiModelManifest
+import com.vedit.core.model.ai.AiRuntime
 import com.vedit.core.model.ai.AiTask
 import com.vedit.core.ui.ConfirmDialog
 import com.vedit.core.ui.EmptyState
@@ -59,6 +63,11 @@ interface AiStudioActions {
     fun rename(id: String, name: String)
     fun remove(id: String)
     fun makeDefault(m: AiModelManifest)
+    /** AI-09: run a picture model on the CPU or the GPU. */
+    fun setAccelerator(id: String, accelerator: Accelerator)
+    /** AI-07: pick a photo and show what detection model [id] finds in it. */
+    fun tryOnPhoto(id: String)
+    fun closeTrial()
 }
 
 /** AI Studio (UI-08) in the bottom navigation: the models this phone has for AI tools, and importing more (AI-01). */
@@ -67,6 +76,8 @@ fun AiStudioScreen(viewModel: AiStudioViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val jobs by viewModel.jobs.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> -> viewModel.import(uris) }
+    var trying by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> trying?.let { viewModel.tryOnPhoto(it, uri) } }
     val actions = remember(viewModel) {
         object : AiStudioActions {
             override fun pickFiles() = picker.launch(arrayOf("*/*"))
@@ -77,6 +88,12 @@ fun AiStudioScreen(viewModel: AiStudioViewModel = hiltViewModel()) {
             override fun rename(id: String, name: String) = viewModel.rename(id, name)
             override fun remove(id: String) = viewModel.remove(id)
             override fun makeDefault(m: AiModelManifest) { viewModel.makeDefault(m) }
+            override fun setAccelerator(id: String, accelerator: Accelerator) = viewModel.setAccelerator(id, accelerator)
+            override fun tryOnPhoto(id: String) {
+                trying = id
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            override fun closeTrial() = viewModel.closeTrial()
         }
     }
     AiStudioContent(state, jobs, actions)
@@ -91,8 +108,9 @@ fun AiStudioContent(state: AiStudioState, jobs: List<AiJobState>, actions: AiStu
     Scaffold(topBar = { TopAppBar(title = { Text("AI Studio") }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             jobs.forEach { j -> JobCard(j, actions) }
+            state.trial?.let { DetectionTrialCard(it, actions::closeTrial) }
             SectionHeader("Models")
-            Note("AI runs on this phone only. Models are imported from files you have; the app never downloads anything. Speech models are sherpa-onnx models: import their .tar.bz2 archive as it is, or all of a model's files together.")
+            Note("AI runs on this phone only. Models are imported from files you have; the app never downloads anything. Speech models are sherpa-onnx models: import their .tar.bz2 archive as it is, or all of a model's files together. Picture models are MediaPipe .tflite files.")
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = actions::pickFiles, enabled = !busy) {
                     Icon(Icons.Outlined.FileOpen, contentDescription = null)
@@ -103,7 +121,7 @@ fun AiStudioContent(state: AiStudioState, jobs: List<AiJobState>, actions: AiStu
             if (!state.loading && state.models.isEmpty()) {
                 EmptyState(
                     Icons.Outlined.Memory, "No models yet",
-                    "Supported: Silero or TEN voice activity, GTCRN or DPDFNet noise reduction, Whisper, Moonshine, SenseVoice, Paraformer, NeMo CTC and offline Zipformer speech to text, and Piper (VITS), Kokoro or Kitten text to speech.",
+                    "Supported: Silero or TEN voice activity, GTCRN or DPDFNet noise reduction, Whisper, Moonshine, SenseVoice, Paraformer, NeMo CTC and offline Zipformer speech to text, Piper (VITS), Kokoro or Kitten text to speech, and MediaPipe .tflite models: image segmenters (background removal), object and face detectors.",
                     Modifier.padding(16.dp),
                 )
             }
@@ -172,7 +190,16 @@ private fun ModelCard(row: ModelRow, busy: Boolean, actions: AiStudioActions, on
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            if (m.task.runtime == AiRuntime.MEDIAPIPE) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Runs on", style = MaterialTheme.typography.bodySmall)
+                    for (a in Accelerator.entries) {
+                        FilterChip(selected = m.accelerator == a, onClick = { actions.setAccelerator(m.id, a) }, enabled = !busy, label = { Text(a.label) })
+                    }
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (m.task == AiTask.FACE_DETECTION || m.task == AiTask.OBJECT_DETECTION) OutlinedButton(onClick = { actions.tryOnPhoto(m.id) }, enabled = !busy) { Text("Try on a photo") }
                 OutlinedButton(onClick = { actions.testLoad(m.id) }, enabled = !busy) { Text("Check it loads") }
                 OutlinedButton(onClick = { actions.verify(m.id) }, enabled = !busy) { Text("Check files") }
                 if (row.othersForTask > 0 && !row.isDefault) OutlinedButton(onClick = { actions.makeDefault(m) }) { Text("Use this one") }
@@ -200,6 +227,14 @@ fun archLabel(arch: String): String = when (arch) {
     "vits" -> "Piper (VITS)"
     "kokoro" -> "Kokoro"
     "kitten" -> "Kitten"
+    "selfie" -> "MediaPipe Selfie segmenter"
+    "selfie_multiclass" -> "MediaPipe Selfie multiclass"
+    "deeplab" -> "DeepLab v3"
+    "hair" -> "MediaPipe Hair segmenter"
+    "segmenter" -> "MediaPipe image segmenter"
+    "efficientdet" -> "EfficientDet-Lite"
+    "object_detector" -> "MediaPipe object detector"
+    "blaze_face" -> "BlazeFace"
     else -> arch
 }
 

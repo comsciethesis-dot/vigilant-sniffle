@@ -1,7 +1,10 @@
 package com.vedit.core.model.ai
 
-/** A file found in what the owner picked: its path inside the import (`/`-separated) and its size. */
-data class ImportedFile(val path: String, val bytes: Long)
+/**
+ * A file found in what the owner picked: its path inside the import (`/`-separated), its size and, for a `.tflite`
+ * file, what its metadata says it is ([VisionModels.sniff]).
+ */
+data class ImportedFile(val path: String, val bytes: Long, val kind: TfliteKind? = null)
 
 /** What [ModelDetector] made of an import. */
 sealed interface Detection {
@@ -38,10 +41,11 @@ object ModelDetector {
         val onnx = usable.filter { ext(it.path) == "onnx" }
         val hay = (listOf(sourceName) + usable.map { it.path }).joinToString("\n").lowercase()
         if (onnx.isEmpty()) {
-            val tflite = usable.any { ext(it.path) == "tflite" || ext(it.path) == "task" }
+            val tflite = usable.filter { ext(it.path) == "tflite" }
+            if (tflite.isNotEmpty()) return VisionModels.detect(files, tflite, sourceName)
             return Detection.NotRecognised(
                 when {
-                    tflite -> "This is a TensorFlow Lite (MediaPipe) model. This version of VEDIT Studio has no tool that uses it."
+                    usable.any { ext(it.path) == "task" } -> "This is a MediaPipe .task bundle. Import the model's .tflite file instead (MediaPipe's model pages offer it)."
                     usable.isEmpty() -> "Nothing usable was found in what you picked (only recordings, scripts or read-me files)."
                     else -> "No .onnx model file was found in what you picked. Speech models are imported as their sherpa-onnx archive (.tar.bz2) or as all their files together."
                 },
