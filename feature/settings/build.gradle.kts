@@ -33,6 +33,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.datastore.preferences)
+    testImplementation(libs.room.runtime)
 }
 
 tasks.withType<Test>().configureEach {

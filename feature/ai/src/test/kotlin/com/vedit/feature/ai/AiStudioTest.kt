@@ -22,6 +22,11 @@ import com.vedit.core.model.ai.ModelPrecision
 import com.vedit.core.ui.VeditTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.isRoot
+import com.vedit.core.ui.A11yAudit
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -122,4 +127,35 @@ class AiStudioTest {
         compose.onNodeWithText("Try on a photo").performScrollTo().performClick()
         assertEquals(listOf("close", "runs seg GPU", "try faces"), calls)
     }
+
+    /** UI-09: the accessibility audit ([A11yAudit]) over an empty studio, models with checks, a running job and a trial. */
+    private fun auditStudio(scale: String) {
+        val problems = linkedSetOf<String>()
+        val vad = model("vad", AiTask.VOICE_ACTIVITY, "silero", ModelLoadCheck(1, true, "Loads in 0.1 s and uses about 3.0 MB of memory (measured)."))
+        val a = model("a", AiTask.SPEECH_TO_TEXT, "whisper", ModelLoadCheck(1, false, "sherpa-onnx can't load it: bad"))
+        val faces = model("faces", AiTask.FACE_DETECTION, "blaze_face")
+        val trial = DetectionTrial(
+            Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888),
+            Detections(listOf(DetectedBox(0.1f, 0.1f, 0.5f, 0.6f, "Face", 0.93f)), 40, 30, "Model faces"),
+        )
+        val running = AiJobState(AiJob.ImportModel("j1", emptyList(), ModelPrecision.SMALLER, 4), AiJobState.Status.RUNNING, 0.4f, "Unpacking tokens.txt")
+        val failed = AiJobState(AiJob.Verify("j2", "vad"), AiJobState.Status.FAILED, message = "vad.onnx doesn't match its checksum")
+        val full = AiStudioState(
+            models = listOf(ModelRow(vad, emptyList(), true, 0), ModelRow(a, listOf("a.onnx is missing"), true, 1), ModelRow(faces, emptyList(), true, 0)),
+            loading = false, usageBytes = 6_000_000, freeBytes = 1_000_000_000,
+        )
+        var state by mutableStateOf(AiStudioState(loading = false) to emptyList<AiJobState>())
+        compose.setContent { VeditTheme { AiStudioContent(state.first, state.second, actions) } }
+        for ((where, s) in listOf("empty" to (AiStudioState(loading = false) to emptyList<AiJobState>()), "models" to (full to listOf(running, failed)), "trial" to (full.copy(trial = trial) to emptyList<AiJobState>()))) {
+            state = s
+            compose.waitForIdle()
+            for (r in compose.onAllNodes(isRoot()).fetchSemanticsNodes()) A11yAudit.problems(r, compose.density).forEach { problems += "$where $scale — $it" }
+        }
+        assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
+    }
+
+    @Test fun studioPassesTheAccessibilityAudit() = auditStudio("100%")
+
+    @Test @Config(fontScale = 2f)
+    fun studioPassesTheAccessibilityAuditAtTheLargestFontSize() = auditStudio("200%")
 }

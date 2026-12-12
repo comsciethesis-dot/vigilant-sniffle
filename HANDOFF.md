@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part E, 0.8.5-m8e: highlights, auto enhance, blocked items recorded; CI fully green, merging)._
+_Last updated: 2026-12-12, on branch `claude/project-thread-fqj476` (Milestone 9 Part A, 0.9.0-m9a: accessibility pass UI-09, in progress; CI pending)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -17,13 +17,14 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.8.4-m8d` (versionCode 28) | Milestones 1 to 7 and Milestone 8 Parts A to D merged (PR #28 merged 2026-12-12, merge 8cffd66; CI run 49001935333 fully green: unit 867, 864 passed, 3 skipped; emulator 68, 66 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.5-m8e` (versionCode 29) | Milestone 8 Part E: AI-13 highlights, AI-14 auto enhance TESTED; AI-11, AI-15, AI-16, VID-17, EXP-15 BLOCKED with reasons. No schema change (18). CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped; APK 54,945,290 bytes on `debug-latest`. |
+| `main` | `0.8.5-m8e` (versionCode 29) | Milestones 1 to 8 merged (PR #29 merged 2026-12-12, merge 33c16ae; CI run 49010713669 fully green: unit 876, 873 passed, 3 skipped; emulator 70, 68 passed, 2 skipped). |
+| `claude/project-thread-fqj476` | `0.9.0-m9a` (versionCode 30) | Milestone 9 Part A: accessibility pass (UI-09). In progress; CI pending. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
+- **Milestone 9 Part A (accessibility pass, UI-09), 0.9.0-m9a, in progress.** Plan: DECISIONS.md 2026-12-12 "Milestone 9 in two parts". `core/ui/A11yAudit.kt` checks a screen's semantics tree (a name for TalkBack on everything tappable, 48 dp touch targets, no text cut off without an ellipsis); Robolectric tests run it at 100% and 200% font size on the editor (`EditorAccessibilityTest`, `EditorAccessibilityLargeFontTest`), projects (`ProjectsAccessibilityTest`), settings and device capabilities (`SettingsAccessibilityTest`), Effects Studio and AI Studio (new methods in `EffectsStudioTest`, `AiStudioTest`). No Android SDK here: results come from CI.
 - **Milestone 8 Part E (highlights, auto enhance), 0.8.5-m8e, CI run 49010713669 (commit 69a9be5, 0.8.5-m8e): unit 876 tests, 873 passed, 0 failed, 3 skipped; emulator 70 tests, 68 passed, 0 failed, 2 skipped.** Design: DECISIONS.md 2026-12-12 "Milestone 8 Part E: what can be built offline with the allowed runtimes", "Version code 29". User doc: docs/EDITOR.md "Highlights and Auto enhance".
   - Pure model: `ai/Highlights` (rank sound and motion per half second, grow and join parts), `timeline/HighlightEdits` (keep: split and ripple-delete the rest; mark), `color/AutoEnhance` (white balance, exposure, contrast, saturation, checked with `ColorMath`), `ColorEdits.autoEnhance`; AiJobs FindHighlights, SampleColors.
   - Engine: `AnalysisJobs` (sound RMS via `AudioClipReader`, motion via `FrameWalker`; colour samples from a photo or eight frames).
@@ -114,5 +115,5 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Open Part E's PR and merge it (CI fully green); then the Milestone 8 report.
-3. Part E: AI-11, AI-13 to AI-16, VID-17 where possible; EXP-15 (MOV) is locked out of scope, so BLOCKED. Then the Milestone 8 report.
+1. Milestone 9 Part A: fix what the audit finds, get CI fully green (push run and emulator run), PR, merge.
+2. Milestone 9 Part B: documentation (QA-06), licensing review (QA-07), feature completion report (QA-08), full test pass. Then the Milestone 9 report.
