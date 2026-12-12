@@ -45,6 +45,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Show the latest versions of pinned Google Maven libraries
+        # Information only: the versions are pinned in gradle/libs.versions.toml; this shows what is newer.
+        run: |
+          for a in com/google/mediapipe/tasks-vision; do
+            echo "$a: $(curl -sf https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml | grep -oE '<(latest|release)>[^<]*' | tr '\n' ' ')"
+            curl -sf https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml | grep -oE '<version>[^<]*' | tail -n 8 | tr '\n' ' '; echo
+          done
       - name: Manifest policy unit tests (buildSrc)
         run: ./gradlew -p buildSrc test
 
