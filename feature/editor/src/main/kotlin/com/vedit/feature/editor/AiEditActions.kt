@@ -47,7 +47,7 @@ data class PauseSuggestions(val clipId: String, val speech: List<SourceSpan>, va
  * Cut pauses (AI-04), Read aloud (AI-08), Reduce noise (AI-10) and, from Part C, Remove background (AI-05). A tool shows only when the models it needs are
  * imported in AI Studio. The job's progress shows over the preview with Cancel; the result becomes one undoable edit.
  */
-class AiEditActions internal constructor(private val vm: EditorViewModel, private val client: AiClient, private val library: MediaLibrary) {
+class AiEditActions internal constructor(internal val vm: EditorViewModel, internal val client: AiClient, internal val library: MediaLibrary) {
     /** The imported models, read when the editor opens and after each job. */
     val models = MutableStateFlow<List<AiModelManifest>>(emptyList())
     /** The editor's running AI job; null when none. */
@@ -76,7 +76,7 @@ class AiEditActions internal constructor(private val vm: EditorViewModel, privat
     private fun resultFile(id: String): File = File(vm.context.cacheDir, "ai-results/$id.json")
 
     /** Runs [job] while showing its progress; the ended state, or null if the engine was not reached. */
-    private suspend fun run(job: AiJob): AiJobState? {
+    internal suspend fun run(job: AiJob): AiJobState? {
         if (running.value != null) { vm.showMessage("An AI job is already running. Wait for it or cancel it."); return null }
         vm.pause()
         running.value = AiJobState(job)
@@ -256,7 +256,7 @@ class AiEditActions internal constructor(private val vm: EditorViewModel, privat
         }
     }
 
-    private fun stamp(): String = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
+    internal fun stamp(): String = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())
 
     private class Wav(val item: MediaItem, val frames: Long, val rate: Int) {
         val durationUs: Long get() = RecordingEdits.fileDurationUs(frames, rate)
@@ -271,7 +271,7 @@ class AiEditActions internal constructor(private val vm: EditorViewModel, privat
         null
     }
 
-    private fun <T> readAndDelete(f: File, parse: (String) -> T): T? = try {
+    internal fun <T> readAndDelete(f: File, parse: (String) -> T): T? = try {
         parse(f.readText())
     } catch (e: Exception) {
         VLog.w(TAG, "Reading ${f.name} failed", e)

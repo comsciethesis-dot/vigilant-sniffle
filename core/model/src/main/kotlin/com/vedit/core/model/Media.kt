@@ -13,6 +13,13 @@ enum class MediaType { VIDEO, AUDIO, IMAGE }
 enum class PackedAlpha { BELOW, RIGHT }
 
 /**
+ * A reversed copy (VID-15): [fromUs] to [untilUs] of media [mediaId], picture and sound, played backwards. The copy's
+ * time r shows the original's time `untilUs − r`.
+ */
+@Serializable
+data class ReversedFrom(val mediaId: String, val fromUs: Long, val untilUs: Long)
+
+/**
  * Technical metadata recorded at import, as reported by the device's own media APIs.
  * Durations are microseconds. Fields the source does not report are null.
  */
@@ -44,6 +51,8 @@ data class MediaMetadata(
      * beside it, its alpha as grey. [width] and [height] are then the picture's part alone. Null for every other file.
      */
     val packedAlpha: PackedAlpha? = null,
+    /** A reversed copy this app wrote (VID-15, schema v16): which media, and which part of it, played backwards. */
+    val reversedFrom: ReversedFrom? = null,
 ) {
     companion object {
         /** Ends the import warning for a video whose sound this device cannot decode. */

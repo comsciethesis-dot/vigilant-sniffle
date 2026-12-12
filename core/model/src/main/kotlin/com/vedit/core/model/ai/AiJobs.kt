@@ -100,6 +100,22 @@ sealed interface AiJob {
         override val label: String get() = "Removing the background of ${input.name}"
     }
 
+    /**
+     * Reverse (VID-15): [fromUs]..[untilUs] of video [input], picture and sound, played backwards into an MP4 at
+     * [outPath]; writes [ReversedVideo] to [resultPath]. Uses no model: it runs in the engine's media-job service.
+     */
+    @Serializable @SerialName("reverse_video")
+    data class ReverseVideo(
+        override val id: String,
+        val input: AiImageInput,
+        val outPath: String,
+        val resultPath: String,
+        val fromUs: Long,
+        val untilUs: Long,
+    ) : AiJob {
+        override val label: String get() = "Reversing ${input.name}"
+    }
+
     /** Find faces or objects in picture [input] (AI-07) with detection model [modelId]; writes [Detections] to [resultPath]. */
     @Serializable @SerialName("detect")
     data class Detect(override val id: String, val input: AiImageInput, val modelId: String, val resultPath: String) : AiJob {
@@ -129,6 +145,10 @@ data class VideoCutout(
     val frames: Int,
     val subjectShare: Double,
 )
+
+/** What a reversal (VID-15) wrote: its length, its picture frames, and whether it has the sound too. */
+@Serializable
+data class ReversedVideo(val durationUs: Long, val frames: Int, val hasSound: Boolean, val soundProblem: String? = null)
 
 /** A picture to work on: its content URI and name. */
 @Serializable

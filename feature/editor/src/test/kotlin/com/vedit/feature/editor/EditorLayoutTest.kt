@@ -171,7 +171,7 @@ class EditorLayoutTest {
         val video = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.first()
         vm.actions.select(video.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate") + LOOK + listOf("Speed", "Freeze", "Reverse", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Unlink", "Copy", "Ripple delete"), tools())
         described(TOOLBAR_BACK)
         assertTrue(vm.view.value.selection.isEmpty())
         assertEquals(MAIN, tools())

@@ -26,7 +26,7 @@ class ManifestV15Test {
         assertTrue(m.timeline.allClips().all { it.second.speedCurve == null })
         val v15Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v15 field is added", v14Json, stripV15(v15Json))
-        assertEquals("the migration writes exactly what the v15 code writes", v15Json, Migrations.v14ToV15(v14Json))
+        assertEquals("the migration writes exactly what the v15 code wrote", stripV16(v15Json), Migrations.v14ToV15(v14Json))
     }
 
     @Test fun aV14FileThatAlreadyHasARampIsRefused() {
