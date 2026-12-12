@@ -54,6 +54,8 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
     val running = MutableStateFlow<AiJobState?>(null)
     /** Pauses found and waiting for the owner's choice; null when none. */
     val pauses = MutableStateFlow<PauseSuggestions?>(null)
+    /** Scene changes found in a clip (VID-13), shown as suggestions; null when none are shown. */
+    val scenes = MutableStateFlow<SceneSuggestions?>(null)
 
     fun has(vararg tasks: AiTask): Boolean = tasks.all { t -> models.value.any { it.task == t } }
 

@@ -116,6 +116,24 @@ sealed interface AiJob {
         override val label: String get() = "Reversing ${input.name}"
     }
 
+    /** Hard cuts in [fromUs]..[untilUs] of video [input] (VID-13, [SceneDetector]); writes [ScenesFound] to [resultPath]. Uses no model. */
+    @Serializable @SerialName("find_scenes")
+    data class FindScenes(override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val resultPath: String) : AiJob {
+        override val label: String get() = "Finding scenes in ${input.name}"
+    }
+
+    /** Beats in [input] (AUD-15, [BeatTracker]); writes [BeatsFound] to [resultPath]. Uses no model. */
+    @Serializable @SerialName("find_beats")
+    data class FindBeats(override val id: String, val input: AiAudioInput, val resultPath: String) : AiJob {
+        override val label: String get() = "Finding the beat in ${input.name}"
+    }
+
+    /** How [other] lines up with [reference] (AUD-16, [SoundAlign]); writes [SoundLineUp] to [resultPath]. Uses no model. */
+    @Serializable @SerialName("align_sound")
+    data class AlignSound(override val id: String, val reference: AiAudioInput, val other: AiAudioInput, val resultPath: String) : AiJob {
+        override val label: String get() = "Lining up ${other.name} with ${reference.name}"
+    }
+
     /** Find faces or objects in picture [input] (AI-07) with detection model [modelId]; writes [Detections] to [resultPath]. */
     @Serializable @SerialName("detect")
     data class Detect(override val id: String, val input: AiImageInput, val modelId: String, val resultPath: String) : AiJob {
@@ -201,3 +219,18 @@ object AiWire {
     fun encode(event: AiEvent): String = json.encodeToString(AiEvent.serializer(), event)
     fun decodeEvent(s: String): AiEvent = json.decodeFromString(AiEvent.serializer(), s)
 }
+
+/** What [AiJob.FindBeats] found: beat times in source microseconds of the input's file, and the tempo (null: no steady beat). */
+@Serializable
+data class BeatsFound(val beatsUs: List<Long>, val bpm: Double?)
+
+/**
+ * What [AiJob.AlignSound] found: the other file at `otherFromUs + y` sounds like the reference file at
+ * `referenceFromUs + y + lagUs`; null [lagUs] when no clear match. [score] and [margin] as in [SoundAlign.Match].
+ */
+@Serializable
+data class SoundLineUp(val referenceFromUs: Long, val otherFromUs: Long, val lagUs: Long?, val score: Double, val margin: Double)
+
+/** What [AiJob.FindScenes] found: where each new scene starts, in source microseconds, after looking at [frames] frames. */
+@Serializable
+data class ScenesFound(val cutsUs: List<Long>, val frames: Int)

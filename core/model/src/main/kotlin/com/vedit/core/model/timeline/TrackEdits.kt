@@ -1,6 +1,6 @@
 package com.vedit.core.model.timeline
 
-/** Track edits (TL-02, TL-03, TL-04). All are pure and undoable. */
+/** Track edits (TL-02, TL-03, TL-04, TL-07 groups). All are pure and undoable. */
 object TrackEdits {
     const val MAX_NAME_LENGTH = 40
 
@@ -14,8 +14,41 @@ object TrackEdits {
     fun delete(t: Timeline, trackId: String): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
         if (track.locked) return rejected("Track \"${track.name}\" is locked. Unlock it before deleting it.")
-        return applied(t.copy(tracks = t.tracks.filterNot { it.id == trackId }).normalizeLinks())
+        return applied(t.copy(tracks = t.tracks.filterNot { it.id == trackId }).normalizeLinks().normalizeGroups())
     }
+
+    /**
+     * Groups track [trackId] with [otherId] (TL-07): it joins the other's group, or both start a new one. Grouped
+     * tracks lock, hide, mute and solo together (each as far as its kind allows); their clips are unchanged.
+     */
+    fun group(t: Timeline, trackId: String, otherId: String): EditResult {
+        val track = t.track(trackId) ?: return rejected("That track no longer exists.")
+        val other = t.track(otherId) ?: return rejected("That track no longer exists.")
+        if (track.id == other.id) return rejected("Pick another track to group with.")
+        if (track.groupId != null && track.groupId == other.groupId) return rejected("They are already in the same group.")
+        val gen = t.ids()
+        val id = other.groupId ?: track.groupId ?: gen.group()
+        val joining = if (track.groupId != null && other.groupId == null) setOf(other.id) else setOf(track.id, other.id)
+        val oldGroup = if (other.groupId != null) track.groupId else null
+        // Joining another group brings the track's whole old group along.
+        val moved = t.tracks.filter { it.id in joining || (oldGroup != null && it.groupId == oldGroup) }
+        return applied(gen.commit(t.replaceTracks(moved.associate { it.id to it.copy(groupId = id) })))
+    }
+
+    /** Takes track [trackId] out of its group; a group left with one track ends. */
+    fun ungroup(t: Timeline, trackId: String): EditResult {
+        val track = t.track(trackId) ?: return rejected("That track no longer exists.")
+        if (track.groupId == null) return rejected("\"${track.name}\" is not in a group.")
+        return applied(t.replaceTracks(mapOf(trackId to track.copy(groupId = null))).normalizeGroups())
+    }
+
+    /** The tracks in [track]'s group (just [track] when it has none), in timeline order. */
+    fun groupOf(t: Timeline, track: Track): List<Track> =
+        track.groupId?.let { g -> t.tracks.filter { it.groupId == g } } ?: listOf(track)
+
+    /** Group names for the headers: "Group 1", "Group 2"… in the order the groups first appear. */
+    fun groupNames(t: Timeline): Map<String, String> =
+        t.tracks.mapNotNull { it.groupId }.distinct().mapIndexed { i, g -> g to "Group ${i + 1}" }.toMap()
 
     fun rename(t: Timeline, trackId: String, name: String): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
@@ -62,12 +95,12 @@ object TrackEdits {
         return applied(t.copy(tracks = list))
     }
 
-    fun setLocked(t: Timeline, trackId: String, locked: Boolean): EditResult = setFlag(t, trackId) { it.copy(locked = locked) }
+    fun setLocked(t: Timeline, trackId: String, locked: Boolean): EditResult = setFlag(t, trackId, { true }) { it.copy(locked = locked) }
 
     fun setHidden(t: Timeline, trackId: String, hidden: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
         if (!track.kind.isVisual) return rejected("Only video, text and subtitle tracks can be hidden; mute audio tracks instead.")
-        return setFlag(t, trackId) { it.copy(hidden = hidden) }
+        return setFlag(t, trackId, { it.kind.isVisual }) { it.copy(hidden = hidden) }
     }
 
     /**
@@ -77,18 +110,20 @@ object TrackEdits {
     fun setMuted(t: Timeline, trackId: String, muted: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
         if (track.kind.isText) return rejected("Text and subtitle tracks have no sound to mute.")
-        return setFlag(t, trackId) { it.copy(muted = muted) }
+        return setFlag(t, trackId, { !it.kind.isText }) { it.copy(muted = muted) }
     }
 
     /** Solo (TL-05): while any audio track is soloed, only soloed audio tracks are heard; a muted one stays silent. */
     fun setSolo(t: Timeline, trackId: String, solo: Boolean): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
         if (track.kind != TrackKind.AUDIO) return rejected("Only audio tracks can be soloed.")
-        return setFlag(t, trackId) { it.copy(solo = solo) }
+        return setFlag(t, trackId, { it.kind == TrackKind.AUDIO }) { it.copy(solo = solo) }
     }
 
-    private fun setFlag(t: Timeline, trackId: String, change: (Track) -> Track): EditResult {
+    /** Changes [trackId], and the tracks of its group that [applies] to (TL-07). */
+    private fun setFlag(t: Timeline, trackId: String, applies: (Track) -> Boolean, change: (Track) -> Track): EditResult {
         val track = t.track(trackId) ?: return rejected("That track no longer exists.")
-        return applied(t.replaceTracks(mapOf(trackId to change(track))))
+        val members = groupOf(t, track).filter { it.id == trackId || applies(it) }
+        return applied(t.replaceTracks(members.associate { it.id to change(it) }))
     }
 }

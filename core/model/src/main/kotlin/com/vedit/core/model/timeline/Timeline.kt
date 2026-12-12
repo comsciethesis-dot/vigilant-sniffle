@@ -243,6 +243,8 @@ data class Track(
     val solo: Boolean = false,
     /** Transitions at the cuts between this video track's clips (FX-08), by their clips. Schema v11. */
     val transitions: List<Transition> = emptyList(),
+    /** Track group (TL-07): tracks with the same id lock, hide, mute and solo together. Null: not grouped. Schema v17. */
+    val groupId: String? = null,
 ) {
     companion object {
         const val DEFAULT_SUBTITLE_Y = 0.36

@@ -560,3 +560,15 @@ The decoder can't play backwards efficiently (H.264 frames depend on earlier one
 ### 2026-12-12 — Version code 26
 
 Milestone 8 Part B2 (reverse) ships as 0.8.2-m8b2, versionCode 26, same debug keystore, installs over 0.8.1-m8b. Projects saved by it use manifest schema 16 (`reversedFrom`); 0.8.1-m8b refuses them with its "newer version" message.
+
+### 2026-12-12 — Milestone 8 Part C: sound and picture analysis without models
+
+Scene detection (VID-13), beats (AUD-15) and lining up two recordings (AUD-16) use classic signal processing, not AI models, so they work with nothing imported and give the same answer every time. They run as jobs in the AI engine's foreground `mediaProcessing` service like Reverse, because that service already gives long media jobs their own process, progress, Cancel and readable failures. Scenes: a 48-bin colour histogram of a sparse grid of every decoded frame; a cut needs a jump of at least 0.3 and three times the usual change around it, at least 0.5 s after the last, and single-frame flashes are skipped; gradual transitions are not detected. Beats and line-up share one onset envelope (spectral flux of 64 ms windows every 10 ms at 16 kHz); beats use autocorrelation for the tempo (weighted towards 120 a minute) and Ellis's dynamic programming for the beat places; line-up cross-correlates the two envelopes by FFT and needs a clear winner (score at least 0.35 and 1.6 times any lag more than 0.1 s away; raised from 0.2 and 1.25 after the emulator matched two unrelated click recordings at 0.23) before anything moves. Results are applied as ordinary undoable edits (markers, splits, a move), snapped to frames like every other edit.
+
+### 2026-12-12 — Track groups (TL-07)
+
+A track group is a shared `Track.groupId` (schema 17): grouped tracks lock, hide, mute and solo together, each as far as its kind allows (only layers hide, text has no sound, only audio tracks solo). Groups are made from the track header menu (Group with… a track; joining another group brings the whole old group along) and left one track at a time; a group with one track left ends. Groups do not change layer order or move tracks, and collapsing tracks remains TL-06. A group's colour shows on its headers' left edge.
+
+### 2026-12-12 — Version code 27
+
+Milestone 8 Part C ships as 0.8.3-m8c, versionCode 27, same debug keystore, installs over 0.8.2-m8b2. Projects saved by it use manifest schema 17 (`groupId`); 0.8.2-m8b2 refuses them with its "newer version" message.

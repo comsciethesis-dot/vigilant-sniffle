@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.vedit.core.model.timeline.TrackEdits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Lock
@@ -70,6 +72,11 @@ const val UNMUTE_CLIP_AUDIO = "Unmute clip audio"
 
 /** Test tag of a track's header row. */
 fun trackHeaderTag(trackId: String) = "track-header-$trackId"
+
+const val GROUP_WITH = "Group with…"
+
+/** Track group colours (TL-07), in the order the groups appear. */
+private val GROUP_COLOURS = listOf(Color(0xFF4FC3F7), Color(0xFFFFB74D), Color(0xFFAED581), Color(0xFFF06292), Color(0xFFBA68C8))
 private val SOLO = Color(0xFFFFD54F)
 
 /**
@@ -109,6 +116,7 @@ fun TrackHeaders(
             Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -scrollY.roundToInt()) }) {
                 val layers = timeline.tracks.filter { it.kind.isVisual }
                 val mainId = DropEdits.mainTrack(timeline)?.id
+                val groupNames = TrackEdits.groupNames(timeline)
                 val heights = timeline.tracks.map { t -> rows.row(t.id)?.height ?: with(density) { rowHeight(t).dp.toPx() } }
                 for ((index, track) in timeline.tracks.withIndex()) {
                     val group = timeline.tracks.filter { it.kind.isVisual == track.kind.isVisual }
@@ -123,6 +131,9 @@ fun TrackHeaders(
                         dragOffset = if (dragging == track.id) dragDy else 0f,
                         slide = { rowShift(track.id) },
                         actions = actions,
+                        groupName = track.groupId?.let { groupNames[it] },
+                        groupColour = track.groupId?.let { GROUP_COLOURS[groupNames.keys.indexOf(it) % GROUP_COLOURS.size] },
+                        others = timeline.tracks.filter { it.id != track.id && (track.groupId == null || it.groupId != track.groupId) },
                         onRename = { renaming = track.id },
                         onDelete = { if (track.clips.isEmpty()) actions.deleteTrack(track.id) else deleting = track.id },
                         onDragStart = { dragging = track.id; dragDy = 0f },
@@ -186,6 +197,9 @@ private fun HeaderRow(
     dragOffset: Float,
     slide: () -> Float,
     actions: EditorActions,
+    groupName: String?,
+    groupColour: Color?,
+    others: List<Track>,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onDragStart: () -> Unit,
@@ -193,12 +207,14 @@ private fun HeaderRow(
     onDragEnd: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    // TL-07: the menu's second page, the tracks this one can be grouped with.
+    var pickGroup by remember { mutableStateOf(false) }
     // Video, text and subtitle tracks can be hidden; audio tracks muted.
     val video = track.kind.isVisual
     val off = if (video) track.hidden else track.muted
     val state = listOfNotNull(
         "locked".takeIf { track.locked }, (if (video) "hidden" else "muted").takeIf { off },
-        "solo".takeIf { track.solo }, "clip sound muted".takeIf { video && track.muted },
+        "solo".takeIf { track.solo }, "clip sound muted".takeIf { video && track.muted }, groupName?.let { "in $it" },
     ).joinToString()
     val lifted = dragOffset != 0f
     Box(
@@ -207,6 +223,8 @@ private fun HeaderRow(
             .background(if (lifted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
+        // TL-07: a group's colour on the header's left edge.
+        if (groupColour != null) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(3.dp).background(groupColour))
         Column(
             Modifier.fillMaxSize()
                 .pointerInput(track.id) {
@@ -261,7 +279,12 @@ private fun HeaderRow(
             Text(track.name, Modifier.padding(horizontal = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu && pickGroup, onDismissRequest = { menu = false; pickGroup = false }) {
+            for (o in others) {
+                DropdownMenuItem(text = { Text("With ${o.name}") }, onClick = { menu = false; pickGroup = false; actions.groupTracks(track.id, o.id) })
+            }
+        }
+        DropdownMenu(expanded = menu && !pickGroup, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
             DropdownMenuItem(text = { Text(if (track.locked) "Unlock" else "Lock") }, onClick = { menu = false; actions.setLocked(track.id, !track.locked) })
             if (video) DropdownMenuItem(text = { Text(if (track.hidden) "Show" else "Hide") }, onClick = { menu = false; actions.setHidden(track.id, !track.hidden) })
@@ -273,6 +296,8 @@ private fun HeaderRow(
             if (main) DropdownMenuItem(text = { Text(if (track.muted) UNMUTE_CLIP_AUDIO else MUTE_CLIP_AUDIO) }, onClick = { menu = false; actions.setMuted(track.id, !track.muted) })
             if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; actions.moveTrack(track.id, up = true) })
             if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { menu = false; actions.moveTrack(track.id, up = false) })
+            if (others.isNotEmpty()) DropdownMenuItem(text = { Text(GROUP_WITH) }, onClick = { pickGroup = true })
+            if (groupName != null) DropdownMenuItem(text = { Text("Leave $groupName") }, onClick = { menu = false; actions.ungroupTrack(track.id) })
             DropdownMenuItem(text = { Text("Delete track") }, onClick = { menu = false; onDelete() })
         }
     }

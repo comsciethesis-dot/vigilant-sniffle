@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.MaterialTheme
@@ -109,6 +110,7 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (view.selection.any { timeline.clip(it)?.let { c -> c.kind == ClipKind.VIDEO && !c.frozen } == true }) Tool(Icons.Outlined.PauseCircle, "Freeze", onClick = v::freeze)
     // VID-15: plays the clip (and its sound) backwards from a reversed copy; again, forwards.
     if (vm.ai.reversibleVideo() != null) Tool(Icons.Outlined.SettingsBackupRestore, REVERSE_TOOL) { vm.ai.reverse() }
+    if (vm.ai.sceneClip() != null) Tool(Icons.Outlined.Theaters, SCENES_TOOL) { vm.ai.findScenes() }
     if (visual != null) {
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Layers, "Blend") { open(ClipLevel.BLEND) }

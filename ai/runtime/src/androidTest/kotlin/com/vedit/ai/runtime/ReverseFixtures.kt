@@ -28,8 +28,8 @@ internal object ReverseFixtures {
     private class Sample(val data: ByteArray, val ptsUs: Long, val flags: Int)
 
     /** [frames] numbered frames at [FPS] (a sync frame every second), plus [soundMs] of a swelling 440 Hz tone if > 0. */
-    fun video(file: File, frames: Int, soundMs: Int) {
-        val (vFormat, vSamples) = encodeVideo(frames)
+    fun video(file: File, frames: Int, soundMs: Int, luma: (Int) -> Int = ::lumaOf) {
+        val (vFormat, vSamples) = encodeVideo(frames, luma)
         val audio = if (soundMs > 0) encodeTone(soundMs) else null
         val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         try {
@@ -61,7 +61,7 @@ internal object ReverseFixtures {
         return info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
     }
 
-    private fun encodeVideo(frames: Int): Pair<MediaFormat, List<Sample>> {
+    private fun encodeVideo(frames: Int, luma: (Int) -> Int): Pair<MediaFormat, List<Sample>> {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, 2_000_000)
@@ -87,7 +87,7 @@ internal object ReverseFixtures {
                         } else {
                             val image = codec.getInputImage(i)!!
                             val (yp, up, vp) = image.planes
-                            val y = lumaOf(frame).toByte()
+                            val y = luma(frame).toByte()
                             for (r in 0 until H) for (x in 0 until W) yp.buffer.put(r * yp.rowStride + x * yp.pixelStride, y)
                             for (r in 0 until H / 2) for (x in 0 until W / 2) {
                                 up.buffer.put(r * up.rowStride + x * up.pixelStride, 128.toByte())

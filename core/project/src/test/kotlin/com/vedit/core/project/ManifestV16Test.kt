@@ -23,7 +23,7 @@ class ManifestV16Test {
         assertTrue(m.media.all { it.metadata.reversedFrom == null })
         val v16Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v16 field is added", v15Json, stripV16(v16Json))
-        assertEquals("the migration writes exactly what the v16 code writes", v16Json, Migrations.v15ToV16(v15Json))
+        assertEquals("the migration writes exactly what the v16 code wrote", stripV17(v16Json), Migrations.v15ToV16(v15Json))
     }
 
     @Test fun aV15FileThatAlreadyMarksAReversedCopyIsRefused() {

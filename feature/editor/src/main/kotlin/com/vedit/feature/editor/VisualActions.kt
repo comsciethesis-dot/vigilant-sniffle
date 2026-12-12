@@ -45,6 +45,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     PAUSES,
     /** Shape masks (VID-12): the shapes, Invert, and the mask's size, place, turn and soft edge. */
     MASK,
+    /** Scene detection (VID-13): the scene changes found in a clip, with Split and Mark. */
+    SCENES,
     /** Speed ramps (VID-14): the curve, its points, None and the ramp shapes; opened from Speed. */
     CURVE(SPEED),
 }

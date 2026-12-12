@@ -20,6 +20,7 @@ import com.vedit.core.model.timeline.TrackEdits
 import com.vedit.core.model.timeline.TrackKind
 import com.vedit.core.ui.VeditTheme
 import com.vedit.feature.editor.timeline.RULER_HEIGHT
+import com.vedit.feature.editor.timeline.GROUP_WITH
 import com.vedit.feature.editor.timeline.trackHeaderTag
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -138,6 +139,29 @@ class EditorTrackHeadersTest {
         compose.onNodeWithText("Solo").performClick()
         compose.waitForIdle()
         assertTrue("Solo reached the last audio track", timeline.track(lastAudio.id)!!.solo)
+    }
+
+    @Test fun groupWithFromTheMenuThenLockAndMuteActOnTheGroup() {
+        val video = timeline.tracks.first { it.kind == TrackKind.VIDEO }
+        val audio = timeline.tracks.first { it.kind == TrackKind.AUDIO }
+        header(video.id).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(GROUP_WITH).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("With ${audio.name}").performClick()
+        compose.waitForIdle()
+        val g = timeline.track(video.id)!!.groupId
+        assertTrue("grouped", g != null && timeline.track(audio.id)!!.groupId == g)
+        header(video.id).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Lock").performClick()
+        compose.waitForIdle()
+        assertTrue("locking the video track locked its group", timeline.track(video.id)!!.locked && timeline.track(audio.id)!!.locked)
+        header(video.id).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Leave Group 1").performClick()
+        compose.waitForIdle()
+        assertTrue("a group of one ends", timeline.track(audio.id)!!.groupId == null && timeline.track(video.id)!!.groupId == null)
     }
 
     private fun assertNear(what: String, expected: Dp, actual: Dp) =
