@@ -62,15 +62,15 @@ internal fun AiLevelTools(vm: EditorViewModel, level: ClipLevel): Boolean {
     val p by vm.ai.pauses.collectAsState()
     val found = p ?: return true
     for (len in PAUSE_LENGTHS_US) {
-        Tool(Icons.Outlined.Timer, "Over ${seconds(len)}", selected = found.minUs == len) { vm.ai.setPauseLength(len) }
+        Tool(Icons.Outlined.Timer, "Over ${pauseSeconds(len)}", selected = found.minUs == len) { vm.ai.setPauseLength(len) }
     }
     val n = found.gaps.size
-    if (n > 0) Tool(Icons.Outlined.ContentCut, "Cut $n (${seconds(found.totalUs)})", onClick = vm.ai::cutPauses)
+    if (n > 0) Tool(Icons.Outlined.ContentCut, "Cut $n (${pauseSeconds(found.totalUs)})", onClick = vm.ai::cutPauses)
     else Text("No pauses this long", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
     return true
 }
 
-private fun seconds(us: Long): String = "%.1f s".format(Locale.ROOT, us / 1e6)
+private fun pauseSeconds(us: Long): String = "%.1f s".format(Locale.ROOT, us / 1e6)
 
 /** An AI job in the editor: what it is doing, how far, and Cancel. */
 @Composable

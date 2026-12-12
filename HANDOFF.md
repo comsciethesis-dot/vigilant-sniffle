@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 01:50 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part B, speech tools in the editor, 0.7.1-m7b: first CI build pending)._
+_Last updated: 2026-12-12 02:03 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part B, speech tools in the editor, 0.7.1-m7b: CI build after a compile fix)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -41,6 +41,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 ## CI status
 
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
+- Part B: run 48914749788 (commit 856ac25) failed to compile `:feature:editor`: `AiTools.kt` declared a private `seconds(Long)` clashing with an internal one in `AnimationBars.kt` (renamed `pauseSeconds`). Re-run pending.
 - `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (details in DEVELOPMENT_STATUS.md).
 - This branch: CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped. On the emulator Moonshine tiny heard "After early nightfall, the yellow lamps would light up here and there…" (archive imported in 23.4 s, loads in 0.7 s, 146.2 MB measured), Silero VAD found the speech after a second of silence (sample 22112), GTCRN cleaned the recording; through the engine process: import, duplicate refusal, verify, rename and remove pass, and a fake model ends the engine process (an ONNX Runtime abort) while the app gets a readable failure. Earlier red runs (48896512573, 48897732423, 48899058953) were a build-script import, a return type and a test expectation, all fixed.
 
