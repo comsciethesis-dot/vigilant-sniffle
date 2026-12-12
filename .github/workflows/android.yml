@@ -114,6 +114,12 @@ jobs:
           fi
           cat app/build/reports/manifest-policy/debug.txt
 
+      - name: Licences of every library in the APK (QA-07)
+        run: |
+          ./gradlew --max-workers=2 -q :app:dependencies --configuration debugRuntimeClasspath > runtime-deps.txt
+          python3 .github/scripts/check_licences.py runtime-deps.txt | tee licences.md
+          cat licences.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Summarise unit tests
         if: always()
         run: |

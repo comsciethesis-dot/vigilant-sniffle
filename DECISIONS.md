@@ -600,3 +600,11 @@ The owner decided (2026-12-12, "English only") that the app stays in English, so
 ### 2026-12-12 — Version code 30
 
 Milestone 9 Part A ships as 0.9.0-m9a, versionCode 30, same debug keystore, installs over 0.8.5-m8e. No manifest change (schema 18).
+
+### 2026-12-12 — Version code 31
+
+Milestone 9 Part B ships as 0.9.1-m9b, versionCode 31, same debug keystore, installs over 0.9.0-m9a. No manifest change (schema 18).
+
+### 2026-12-12 — One licence table for the app and CI (QA-07)
+
+The licence review is kept as a table in the app's assets (`feature/settings/src/main/assets/licences/libraries.tsv`), one row per Maven group, rather than only in DEPENDENCIES.md. The Open-source licences screen reads it and CI checks every library in `debugRuntimeClasspath` against it, so a new transitive library can't ship without someone checking its licence. Licence texts come from the SPDX licence list; MIT and BSD rows carry the copyright notice those licences require. No licence plugin (such as OSS Licenses or AboutLibraries) was added: they bring their own dependencies and network-facing metadata, and a 25-row table needs neither.

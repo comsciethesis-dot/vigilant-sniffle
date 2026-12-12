@@ -35,6 +35,7 @@ import com.vedit.feature.media.MediaPreviewScreen
 import com.vedit.feature.projects.ProjectsScreen
 import com.vedit.feature.projects.WorkspaceScreen
 import com.vedit.feature.settings.DeviceCapabilitiesScreen
+import com.vedit.feature.settings.OpenSourceLicencesScreen
 import com.vedit.feature.settings.SettingsScreen
 
 /**
@@ -56,6 +57,7 @@ private object Routes {
     const val WORKSPACE = "project/{projectId}"
     const val PREVIEW = "project/{projectId}/media/{mediaId}"
     const val DEVICE = "settings/device"
+    const val LICENCES = "settings/licences"
     /** Without an id the editor resumes the last project (UI-06). */
     fun editor(id: String?) = if (id == null) "editor" else "editor?projectId=$id"
     fun workspace(id: String) = "project/$id"
@@ -137,9 +139,10 @@ fun VeditNavHost(incomingVedit: Uri?, onIncomingHandled: () -> Unit) {
                 }
                 composable(Section.AI.route) { AiStudioScreen() }
                 composable(Section.SETTINGS.route) {
-                    SettingsScreen(onOpenDeviceCapabilities = { nav.navigate(Routes.DEVICE) })
+                    SettingsScreen(onOpenDeviceCapabilities = { nav.navigate(Routes.DEVICE) }, onOpenLicences = { nav.navigate(Routes.LICENCES) })
                 }
                 composable(Routes.DEVICE) { DeviceCapabilitiesScreen(onBack = { nav.popBackStack() }) }
+                composable(Routes.LICENCES) { OpenSourceLicencesScreen(onBack = { nav.popBackStack() }) }
                 composable(Routes.WORKSPACE, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { backStack ->
                     val projectId = backStack.arguments?.getString("projectId").orEmpty()
                     WorkspaceScreen(

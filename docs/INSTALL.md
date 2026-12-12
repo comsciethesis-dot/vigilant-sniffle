@@ -15,7 +15,13 @@ To keep copies that survive an uninstall:
 
 ## Permissions
 
-The app requests no permissions at install time and has no internet access. It reads media only through the system file picker, and keeps read access to the files you pick. It never modifies, moves or deletes those files.
+The app has no internet access: the merged manifest has no `INTERNET` permission, and a build check fails if one appears. It reads media only through the system photo picker and file picker, keeps read access to the files you pick, and never modifies, moves or deletes them. No storage permission is asked for.
+
+| Permission | When Android asks | What for |
+|---|---|---|
+| Microphone (`RECORD_AUDIO`) | The first time you tap **Record** for a voiceover | Recording a voiceover. Refusing it only turns off recording. |
+| Notifications (`POST_NOTIFICATIONS`) | The first time you tap **Export** | The progress notification with **Cancel** while an export (and, once allowed, an AI job) runs. Refusing it hides the notification; the job still runs and shows its progress in the app. |
+| Foreground service (media processing, microphone), wake lock | Never (granted at install) | Keeping an export, proxy, AI job or recording running when the screen is off or you switch apps. |
 
 ## Logs
 
