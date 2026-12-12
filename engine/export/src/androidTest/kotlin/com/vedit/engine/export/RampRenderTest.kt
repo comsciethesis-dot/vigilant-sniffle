@@ -80,6 +80,19 @@ class RampRenderTest {
         val job = ExportJob("p", "Ramp", t, settings, RenderProject(media, settings.resolution, emptyMap()), AudioSnapshot(t, media, emptySet()), plan, encoder, DecodeBudget.FALLBACK)
         Exporter(context.contentResolver, TextRenderer.get(context), job, out, { false }, { 0 }) {}.run()
 
+        // What the renderer shows for each of those source times on its own: one 100% clip per time, starting there.
+        val refClips = expected.indices.map { i ->
+            val src = clip.sourceTimeAt(times[i])
+            Clip("r$i", "v", ClipKind.VIDEO, fm.timeOf(3L * i), fm.timeOf(3L * i + 3), src, 4_000_000)
+        }
+        val reference = ParityHarness.render(context, media, settings.resolution, Timeline(listOf(Track("t1", TrackKind.VIDEO, "Video 1", refClips))),
+            refClips.map { it.startUs }).map { frameOfGrey((it.getPixel(it.width / 2, it.height / 2) shr 8) and 0xFF) }
+        // For comparison in the log only: a constant 200% clip over the same times.
+        val constant = Timeline(listOf(Track("t1", TrackKind.VIDEO, "Video 1", listOf(Clip("k", "v", ClipKind.VIDEO, 0, fm.timeOf(60), 0, 4_000_000, speedPercent = 200)))))
+        ParityHarness.render(context, media, settings.resolution, constant, times.filter { it < fm.timeOf(60) }).forEachIndexed { i, b ->
+            Log.i(TAG, "constant 200%% at ${times[i]} µs: source frame ${times[i] * 2 * 25 / 1_000_000}, shown %.2f".format(frameOfGrey((b.getPixel(b.width / 2, b.height / 2) shr 8) and 0xFF)))
+        }
+
         val failures = mutableListOf<String>()
         MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
             times.forEachIndexed { i, time ->
@@ -88,9 +101,12 @@ class RampRenderTest {
                 val cy = exported.height / 2
                 val e = frameOfGrey((exported.getPixel(cx, cy) shr 8) and 0xFF)
                 val p = frameOfGrey((preview[i].getPixel(preview[i].width / 2, preview[i].height / 2) shr 8) and 0xFF)
-                Log.i(TAG, "t=$time µs: source frame ${expected[i]}, preview %.2f, export %.2f".format(p, e))
-                if (abs(p - expected[i]) > 1.2) failures += "preview at $time µs shows frame ${p.roundToInt()}, not ${expected[i]}"
-                if (abs(e - expected[i]) > 1.2) failures += "export at $time µs shows frame ${e.roundToInt()}, not ${expected[i]}"
+                val ref = reference[i]
+                Log.i(TAG, "t=$time µs: source frame ${expected[i]}, on its own %.2f, preview %.2f, export %.2f".format(ref, p, e))
+                // The ramp must show the frame the renderer shows for that source time, in the preview and the export.
+                if (abs(p - ref) > 0.6) failures += "preview at $time µs shows frame %.1f, the source time alone shows %.1f".format(p, ref)
+                if (abs(e - ref) > 0.6) failures += "export at $time µs shows frame %.1f, the source time alone shows %.1f".format(e, ref)
+                if (abs(ref - expected[i]) > 1.0) failures += "source time ${clip.sourceTimeAt(time)} µs shows frame %.1f, not ${expected[i]}".format(ref)
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
