@@ -79,7 +79,7 @@ class VideoMatte(
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible in info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).colorFormats
             }.sortedBy { it.isSoftwareOnly }
             if (encoders.isEmpty()) fail("this phone has no H.264 encoder that takes YUV frames.")
-            fun supports(info: MediaCodecInfo, w: Int, h: Int) = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities.isSizeSupported(w, h)
+            fun supports(info: MediaCodecInfo, w: Int, h: Int) = info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities?.isSizeSupported(w, h) == true
             val size = PackedAlphaMath.chooseSize(width, height) { w, h -> encoders.any { supports(it, w, h) } }
                 ?: fail("no H.264 encoder here takes a ${width}×$height picture with its alpha beside it.")
             val encoderInfo = encoders.first { supports(it, size.codedWidth, size.codedHeight) }
