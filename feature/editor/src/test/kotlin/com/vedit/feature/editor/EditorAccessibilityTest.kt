@@ -47,7 +47,15 @@ open class EditorAccessibilityTest {
     @Before fun setUp() {
         preloadClassesForNativeGraphics()
         graph = EditorTestGraph(context)
-        vm = graph.viewModel(graph.sampleProject())
+        val project = try { graph.sampleProject() } catch (e: IllegalStateException) {
+            // Diagnostic: after the 200% text sheet run, later tests have stalled here with every background
+            // thread taken. Name the threads that are not idle.
+            val dump = Thread.getAllStackTraces().filter { (t, st) ->
+                (t.name.contains("DefaultDispatcher") || t.name.contains("arch_disk_io")) && st.none { it.methodName == "park" && it.className.contains("CoroutineScheduler") }
+            }.entries.joinToString("\n") { (t, st) -> "${t.name} ${t.state}\n  " + st.take(40).joinToString("\n  ") }
+            throw IllegalStateException("sampleProject stalled; busy threads:\n$dump", e)
+        }
+        vm = graph.viewModel(project)
         compose.setContent { VeditTheme { EditorScreen({}, {}, {}, vm) } }
         waitFor { vm.load.value is EditorLoad.Ready && vm.missing.value.isNotEmpty() }
         session = (vm.load.value as EditorLoad.Ready).session

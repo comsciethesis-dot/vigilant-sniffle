@@ -38,6 +38,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,7 +121,11 @@ fun ProjectsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = startNewProject, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New project") })
+            // The button's own name: the label inside is not always merged into it (UI-09).
+            ExtendedFloatingActionButton(
+                onClick = startNewProject, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New project") },
+                modifier = Modifier.semantics { contentDescription = "New project" },
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {

@@ -111,7 +111,7 @@ fun TrackHeaders(
     val density = LocalDensity.current
     Column(modifier.width(HEADER_WIDTH).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Box(Modifier.fillMaxWidth().height(RULER_HEIGHT), contentAlignment = Alignment.CenterStart) {
-            FitText("Layers", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FitText("Layers", Modifier.padding(start = 4.dp, end = 2.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, minFontSize = 5.sp)
         }
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().scrollable(scrollable, Orientation.Vertical)) {
             // Unbounded: every row keeps its full height; the box clips what is out of view.
