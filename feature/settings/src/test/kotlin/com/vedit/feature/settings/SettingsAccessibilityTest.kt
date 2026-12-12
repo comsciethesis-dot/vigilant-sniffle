@@ -110,8 +110,8 @@ class SettingsAccessibilityTest {
 
     private fun licencesScreen() {
         compose.setContent { VeditTheme { OpenSourceLicencesScreen(onBack = {}) } }
-        // The list is read on the IO dispatcher and handed back through the main looper, so idle that looper while waiting.
-        waitFor(30_000) { compose.onAllNodesWithText("Apache License 2.0").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Apache License 2.0").assertExists()
     }
 
     @Test fun licencesListEveryLicenceAndShowTheText() {

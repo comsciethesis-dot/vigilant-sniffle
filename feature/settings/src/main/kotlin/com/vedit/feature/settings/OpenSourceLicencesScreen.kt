@@ -19,7 +19,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,12 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.vedit.core.ui.ErrorState
-import com.vedit.core.ui.LoadingState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private sealed interface LicencesState {
-    data object Loading : LicencesState
     data class Ready(val groups: List<LicenceGroup>, val fonts: List<FontLicence>) : LicencesState
     data class Failed(val message: String) : LicencesState
 }
@@ -42,11 +38,10 @@ private sealed interface LicencesState {
 @Composable
 fun OpenSourceLicencesScreen(onBack: () -> Unit) {
     val assets = LocalContext.current.assets
-    val state by produceState<LicencesState>(LicencesState.Loading) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { LicenceCatalog.load(assets) }
-                .fold({ LicencesState.Ready(it.first, it.second) }, { LicencesState.Failed("Couldn't read the licence list: ${it.message}") })
-        }
+    // About 40 KB of text from the APK's own assets: read once, directly, so the screen opens complete.
+    val state: LicencesState = remember(assets) {
+        runCatching { LicenceCatalog.load(assets) }
+            .fold<LicencesState, Pair<List<LicenceGroup>, List<FontLicence>>>({ LicencesState.Ready(it.first, it.second) }, { LicencesState.Failed("Couldn't read the licence list: ${it.message}") })
     }
     Scaffold(
         topBar = {
@@ -57,7 +52,6 @@ fun OpenSourceLicencesScreen(onBack: () -> Unit) {
         },
     ) { padding ->
         when (val s = state) {
-            LicencesState.Loading -> LoadingState("Reading licences…")
             is LicencesState.Failed -> ErrorState(s.message, onRetry = null)
             is LicencesState.Ready -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item { Explain("VEDIT Studio is built with these open-source libraries and fonts. Each is used under the licence shown.") }
