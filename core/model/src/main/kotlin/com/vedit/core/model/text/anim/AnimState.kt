@@ -39,9 +39,27 @@ data class AnimState(
     val hbox: Double = 0.0,
     /** Drawing order among pieces: larger is nearer the viewer (Donut). */
     val depth: Double = 0.0,
+    /** TXT-13: colour channels pulled apart sideways by this much (reference units; red one way, blue the other). */
+    val split: Double = 0.0,
+    /** TXT-13: the piece drawn in square blocks this size (reference units); 0 = sharp. */
+    val pixel: Double = 0.0,
+    /** TXT-13: horizontal slices shifted sideways by up to this (reference units); [glitchStep] picks which slices. */
+    val glitch: Double = 0.0,
+    val glitchStep: Double = 0.0,
+    /** TXT-13: each row swayed sideways by up to this (reference units) in a wave; [wavePhase] in turns. */
+    val wave: Double = 0.0,
+    val wavePhase: Double = 0.0,
+    /** TXT-13: the letters' colour mixed towards the pure colour of [hue] (degrees) by [tint] (0..1). */
+    val tint: Double = 0.0,
+    val hue: Double = 0.0,
 ) {
-    /** True if this is the normal look (the pivot doesn't matter then). */
-    fun isNormal(): Boolean = this.copy(px = 0.5, py = 0.5) == NORMAL
+    /** True if this is the normal look (the pivot, and phases of effects that are off, don't matter then). */
+    fun isNormal(): Boolean = this.copy(
+        px = 0.5, py = 0.5,
+        glitchStep = if (glitch == 0.0) 0.0 else glitchStep,
+        wavePhase = if (wave == 0.0) 0.0 else wavePhase,
+        hue = if (tint == 0.0) 0.0 else hue,
+    ) == NORMAL
 
     /** True if this moves the piece (its matrix is not the identity). */
     val moves: Boolean get() = tx != 0.0 || ty != 0.0 || sx != 1.0 || sy != 1.0 || rot != 0.0 || rx != 0.0 || ry != 0.0 || skew != 0.0
@@ -69,3 +87,36 @@ data class Mask(val x0: Double, val y0: Double, val x1: Double, val y1: Double, 
 
 /** [count] stripes across the box (horizontal stripes unless [vertical]); each shows its first [amount]. */
 data class Blinds(val count: Int, val amount: Double, val vertical: Boolean = false)
+
+/**
+ * TXT-13 picture effects of one piece at one moment, composed from every active preset (see [AnimState] for
+ * the fields; lengths in reference units). [NONE] draws the piece as it is.
+ */
+data class PieceFx(
+    val split: Double = 0.0,
+    val pixel: Double = 0.0,
+    val glitch: Double = 0.0,
+    val glitchStep: Double = 0.0,
+    val wave: Double = 0.0,
+    val wavePhase: Double = 0.0,
+    val tint: Double = 0.0,
+    val hue: Double = 0.0,
+) {
+    val isNone: Boolean get() = split == 0.0 && pixel == 0.0 && glitch == 0.0 && wave == 0.0 && tint == 0.0
+
+    /** This and [s] together: the strongest of each effect wins (with its own step, phase or hue). */
+    fun with(s: AnimState): PieceFx = PieceFx(
+        split = if (kotlin.math.abs(s.split) > kotlin.math.abs(split)) s.split else split,
+        pixel = maxOf(pixel, s.pixel),
+        glitch = if (s.glitch > glitch) s.glitch else glitch,
+        glitchStep = if (s.glitch > glitch) s.glitchStep else glitchStep,
+        wave = if (kotlin.math.abs(s.wave) > kotlin.math.abs(wave)) s.wave else wave,
+        wavePhase = if (kotlin.math.abs(s.wave) > kotlin.math.abs(wave)) s.wavePhase else wavePhase,
+        tint = if (s.tint > tint) s.tint.coerceIn(0.0, 1.0) else tint,
+        hue = if (s.tint > tint) s.hue else hue,
+    )
+
+    companion object {
+        val NONE = PieceFx()
+    }
+}

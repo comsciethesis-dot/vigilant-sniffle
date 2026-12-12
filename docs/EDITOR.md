@@ -201,9 +201,9 @@ Trim and move text clips on the timeline like any clip. Emoji work.
 
 Text is drawn by the same renderer for the preview and the export, at the export's own resolution, so it stays sharp.
 
-### Text animations (Milestone 3 Part D)
+### Text animations (Milestone 3 Part D, TXT-13)
 
-**Animation** on a text clip's toolbar (or the **Animations** tab of the text sheet) opens the animations. 148 presets, all free; docs/TEXT_ANIMATIONS.md describes each one.
+**Animation** on a text clip's toolbar (or the **Animations** tab of the text sheet) opens the animations. 236 presets, all free; docs/TEXT_ANIMATIONS.md describes each one. Each tab lists the basic set first, then the effect-heavy set (from **Glitch In**, **Glitch Out** and **Glitch**): glitches, pixels, colour splits, rainbow tints, wavy and heat-haze distortion, neon, hologram and TV looks. Search finds them by name (try "glitch", "neon" or "rainbow").
 
 - Top row: **search** (finds names in all four tabs), **bookmarks** (your bookmarked animations, kept in the app for all projects), then the tabs **In**, **Out**, **Loop** and **Captions**.
 - The grid shows 4 tiles per row, **None** first. Each tile shows "ABC123" moving with its animation. The chosen tile has a white outline. **Tap** a tile to apply it: it plays once on your text in the preview, then the playhead returns. **None** removes that tab's animation. **Press and hold** a tile to bookmark it (or remove the bookmark).

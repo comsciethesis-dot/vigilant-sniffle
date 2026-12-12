@@ -24,6 +24,8 @@ class PieceFrame(
     val highlight: Double,
     val wipeU: Double,
     val depth: Double,
+    /** TXT-13 picture effects (RGB split, pixels, glitch, wave, tint). */
+    val fx: PieceFx = PieceFx.NONE,
 )
 
 /** A caption highlight box: [matrix] takes the unit square to block reference units. */
@@ -287,6 +289,7 @@ object TextAnimator {
         var highlight = 0.0
         var wipeU = Mask.OPEN
         var depth = 0.0
+        var fx = PieceFx.NONE
         // Coarsest applied last: M = whole · line · word · letter.
         for ((s, b) in states.asReversed()) m = Transform3D.multiply(m, matrixOf(s, b))
         for ((s, b) in states) {
@@ -308,8 +311,9 @@ object TextAnimator {
                 wipeU = if (s.wipe >= 1.0) Mask.OPEN else (b.x + s.wipe * b.w - cell.x) / cell.w
             }
             depth += s.depth
+            fx = fx.with(s)
         }
-        return PieceFrame(piece, Transform3D.multiply(m, Transform3D.rectFromUnit(cell.x, cell.y, cell.w, cell.h)), opacity, blur, mul, 1 - keep, echo, mask, blinds, highlight, wipeU, depth)
+        return PieceFrame(piece, Transform3D.multiply(m, Transform3D.rectFromUnit(cell.x, cell.y, cell.w, cell.h)), opacity, blur, mul, 1 - keep, echo, mask, blinds, highlight, wipeU, depth, fx)
     }
 
     private fun toCell(m: Mask, unit: Box, cell: Box): CellMask {

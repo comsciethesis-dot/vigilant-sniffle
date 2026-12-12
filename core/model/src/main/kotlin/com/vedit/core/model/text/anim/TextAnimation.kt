@@ -90,11 +90,11 @@ data class TextAnimation(
     }
 }
 
-/** Every text animation preset (TXT-07): 65 In, 43 Out, 30 Loop and 10 Captions, in the panel's order. */
+/** Every text animation preset (TXT-07 and TXT-13): 101 In, 71 Out, 54 Loop and 10 Captions, in the panel's order. */
 object TextAnimPresets {
-    val IN: List<AnimPreset> = InPresets.ALL
-    val OUT: List<AnimPreset> = OutPresets.ALL
-    val LOOP: List<AnimPreset> = LoopPresets.ALL
+    val IN: List<AnimPreset> = InPresets.ALL + InFxPresets.ALL
+    val OUT: List<AnimPreset> = OutPresets.ALL + OutFxPresets.ALL
+    val LOOP: List<AnimPreset> = LoopPresets.ALL + LoopFxPresets.ALL
     val CAPTIONS: List<AnimPreset> = CaptionPresets.ALL
     val ALL: List<AnimPreset> = IN + OUT + LOOP + CAPTIONS
 

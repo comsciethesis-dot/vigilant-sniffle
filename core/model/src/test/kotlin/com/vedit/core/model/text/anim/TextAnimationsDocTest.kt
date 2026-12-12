@@ -26,10 +26,12 @@ class TextAnimationsDocTest {
     }
 
     private fun generate(): String = buildString {
-        appendLine("# Text animations (TXT-07)")
+        appendLine("# Text animations (TXT-07, TXT-13)")
         appendLine()
-        appendLine("The 148 presets of the text panel's Animations tab (Milestone 3 Part D), in the panel's order, with what each")
-        appendLine("one does. In plays from the start of the text for its In length, Out ends at its end, Loop runs for the whole")
+        appendLine("The 236 presets of the text panel's Animations tab, in the panel's order, with what each one does: the basic")
+        appendLine("set of TXT-07 first (148), then the effect-heavy set of TXT-13 (88: glitches, pixels, colour splits, rainbow")
+        appendLine("tints, wavy distortion, neon and TV looks), from Glitch In, Glitch Out and Glitch on. In plays from the start of")
+        appendLine("the text for its In length, Out ends at its end, Loop runs for the whole")
         appendLine("text at the chosen speed, and Captions spread the words over the whole text. All four can be combined; see")
         appendLine("docs/EDITOR.md, \"Text animations\". This file is generated from the presets' own descriptions and a test checks it.")
         for (tab in AnimTab.entries) {

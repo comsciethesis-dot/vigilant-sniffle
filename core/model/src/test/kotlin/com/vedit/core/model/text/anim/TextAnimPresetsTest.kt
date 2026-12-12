@@ -7,7 +7,10 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** TXT-07: the 148 presets, their names and order, their ends, and that each looks different from the rest. */
+/**
+ * TXT-07 and TXT-13: the 236 presets (148 basic, 88 effect-heavy), their names and order, their ends, and that
+ * each looks different from the rest.
+ */
 class TextAnimPresetsTest {
     private val inNames = listOf(
         "Fade In", "Gradual Glow", "Shadow In", "Flash In", "Blur In", "Dim to Bright", "Light On", "Typewriter I", "Typewriter II", "Typewriter III",
@@ -17,6 +20,21 @@ class TextAnimPresetsTest {
         "Mini Zoom", "Drop In", "Rise Up", "Expand", "Compress", "Blow Up", "Spin In", "Flip Up", "Flip Down", "Flip Left",
         "Flip Right", "Rotate In", "Twirl In", "Tumble In", "Random", "Shuffle", "Word by Word", "Letter by Letter", "Fly In", "Float In",
         "Fall In", "Rain Down", "Rise Letter", "Slide & Fade", "Pop & Fade",
+    )
+    private val inFxNames = listOf(
+        "Glitch In", "Digital In", "Pixel In", "Pixel Drop", "RGB In", "Chroma Zoom", "Rainbow In", "Colour Sweep", "Wavy In", "Liquid In",
+        "Heat Haze In", "Neon Flicker In", "Spotlight", "Scanline In", "TV On", "Glitch Letters", "Shatter In", "Swirl In", "Vortex In", "Elastic In",
+        "Jelly In", "Rubber Band", "Speed In", "Whip In", "Burst In", "Ghost In", "Cascade", "Domino", "Letter Flip", "Ocean In",
+        "Stamp", "Hologram In", "Sparkle In", "Ink Bleed", "Rise & Shine", "Chroma Wipe",
+    )
+    private val outFxNames = listOf(
+        "Glitch Out", "Digital Out", "Pixel Out", "RGB Out", "Chroma Zoom Out", "Rainbow Out", "Wavy Out", "Melt", "Heat Haze Out", "Neon Flicker Out",
+        "TV Off", "Scanline Out", "Glitch Letters Out", "Shatter Out", "Swirl Out", "Vortex Out", "Jelly Out", "Speed Out", "Whip Out", "Burst Out",
+        "Ghost Out", "Evaporate", "Hologram Out", "Dissolve", "Domino Out", "Letter Flip Out", "Ink Out", "Sink",
+    )
+    private val loopFxNames = listOf(
+        "Glitch", "RGB Split", "Pixel Pulse", "Rainbow", "Rainbow Wave", "Wavy", "Liquid", "Neon", "Hologram", "Heat Haze", "Jelly", "Wobble",
+        "Rubber", "Glow Pulse", "Shadow Orbit", "Orbit", "Zigzag", "Tilt", "Swing 3D", "Chroma Shake", "Static", "Dreamy", "Pixel Wave", "Disco",
     )
     private val outNames = listOf(
         "Fade Out", "Gradual Dim", "Flash Out", "Shadow Out", "Blur Out", "Bright to Dim", "Typewriter Out", "Wipe Right Out", "Wipe Left Out", "Wipe Up Out",
@@ -38,13 +56,14 @@ class TextAnimPresetsTest {
     private val em = letters.em
     private val seed = "c42".hashCode()
 
-    @Test fun all148PresetsExistWithTheExactNamesAndOrder() {
-        assertEquals(inNames, TextAnimPresets.IN.map { it.name })
-        assertEquals(outNames, TextAnimPresets.OUT.map { it.name })
-        assertEquals(loopNames, TextAnimPresets.LOOP.map { it.name })
+    @Test fun all236PresetsExistWithTheExactNamesAndOrder() {
+        assertEquals(inNames + inFxNames, TextAnimPresets.IN.map { it.name })
+        assertEquals(outNames + outFxNames, TextAnimPresets.OUT.map { it.name })
+        assertEquals(loopNames + loopFxNames, TextAnimPresets.LOOP.map { it.name })
         assertEquals(captionNames, TextAnimPresets.CAPTIONS.map { it.name })
-        assertEquals(148, TextAnimPresets.ALL.size)
-        assertEquals(148, TextAnimPresets.ALL.map { it.id }.toSet().size)
+        assertEquals(88, inFxNames.size + outFxNames.size + loopFxNames.size)
+        assertEquals(236, TextAnimPresets.ALL.size)
+        assertEquals(236, TextAnimPresets.ALL.map { it.id }.toSet().size)
         assertTrue(TextAnimPresets.ALL.all { it.description.isNotBlank() })
         assertEquals(setOf("cap.highlight_box", "cap.simple_karaoke", "cap.word_highlight"), TextAnimPresets.ALL.filter { it.usesHighlight }.map { it.id }.toSet())
     }
@@ -59,6 +78,10 @@ class TextAnimPresetsTest {
                 for (pf in f.pieces + listOfNotNull(f.box)) {
                     assertTrue("${p.id} matrix at frame $frame", pf.matrix.all { it.isFinite() })
                     assertTrue("${p.id} values at frame $frame", listOf(pf.opacity, pf.blur, pf.mul, pf.whiten, pf.depth).all { it.isFinite() })
+                    with(pf.fx) {
+                        assertTrue("${p.id} effects at frame $frame", listOf(split, pixel, glitch, glitchStep, wave, wavePhase, tint, hue).all { it.isFinite() })
+                        assertTrue("${p.id} effect ranges at frame $frame", pixel >= 0 && glitch >= 0 && tint in 0.0..1.0)
+                    }
                     // The picture never goes behind the viewer (w > 0 at the cell's corners).
                     for ((u, v) in CORNERS) assertTrue("${p.id} w at frame $frame", Transform3D.wOf(pf.matrix, u, v) > 0)
                 }
@@ -126,7 +149,10 @@ class TextAnimPresetsTest {
     }
 
     @Test fun randomPresetsGiveTheSameResultOnEveryRun() {
-        val random = listOf("in.random", "in.shuffle", "in.rain_down", "in.tumble_in", "out.random_out", "loop.jitter", "loop.shake", "loop.hard_shake", "loop.tremble")
+        val random = listOf(
+            "in.random", "in.shuffle", "in.rain_down", "in.tumble_in", "out.random_out", "loop.jitter", "loop.shake", "loop.hard_shake", "loop.tremble",
+            "in.glitch_in", "in.shatter_in", "out.glitch_out", "out.dissolve", "loop.glitch", "loop.static", "loop.chroma_shake",
+        )
         for (id in random) {
             val p = TextAnimPresets.byId(id)!!
             assertEquals(id, signature(p).toList(), signature(p).toList())
@@ -143,7 +169,7 @@ class TextAnimPresetsTest {
 
     @Test fun searchFindsByNameAcrossAllTabs() {
         val flips = TextAnimPresets.search("flip")
-        assertEquals(8, flips.size)
+        assertEquals(10, flips.size)
         assertTrue(flips.all { "flip" in it.name.lowercase() })
         assertEquals(setOf(AnimTab.IN, AnimTab.OUT), flips.map { it.tab }.toSet())
         assertEquals(listOf("in.word_by_word", "cap.word_by_word"), TextAnimPresets.search("WORD BY").map { it.id })
@@ -169,6 +195,10 @@ class TextAnimPresetsTest {
         assertTrue("$what glow or shadow", (f.echo?.opacity ?: 0.0) <= t)
         assertTrue("$what blinds", (f.blinds?.amount ?: 1.0) >= 1 - t)
         f.mask?.let { m -> for ((u, v) in INNER) assertTrue("$what mask at $u,$v", maskAlpha(m, u, v) >= 1 - t) }
+        with(f.fx) {
+            assertTrue("$what split, pixels, glitch or wave", abs(split) <= t * em && pixel <= t * em && glitch <= t * em && abs(wave) <= t * em)
+            assertTrue("$what tint", tint <= t)
+        }
     }
 
     /** Sampled look of a preset on [letters]: per sample and piece, its cell corners (in ems) and its shading. */
@@ -197,6 +227,11 @@ class TextAnimPresetsTest {
                 out += (pf.echo?.dy ?: 0.0) / em
                 out += pf.highlight * (if (pf.wipeU >= Mask.OPEN) 1.0 else pf.wipeU.coerceIn(0.0, 1.0))
                 out += f.highlightBoxes.sumOf { it.opacity }
+                // TXT-13 effects: sizes in quarter ems, the tint as a point on the colour wheel.
+                with(pf.fx) {
+                    out += split / em * 4; out += pixel / em * 4; out += glitch / em * 4; out += wave / em * 4
+                    out += tint * kotlin.math.cos(Math.toRadians(hue)); out += tint * kotlin.math.sin(Math.toRadians(hue))
+                }
             }
         }
         return out.toDoubleArray()

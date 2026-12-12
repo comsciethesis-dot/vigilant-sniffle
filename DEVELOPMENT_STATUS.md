@@ -1,8 +1,19 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 9 (release), Part B 0.9.1-m9b, on `claude/project-thread-fqj476`._
+_Last updated: 2026-12-12, post-Milestone 9 backlog item 1 Part A (TXT-13), 0.10.0-b1a, on `claude/project-thread-ftfeuz`._
 
 ## Where milestone work stopped
+
+## Backlog item 1 (text animations, effects, transitions)
+
+Plan: DECISIONS.md 2026-12-12 "Post-Milestone 9 backlog item 1 in two parts, version code 32".
+
+- **Part A (TXT-13, 88 effect-heavy text animations), 0.10.0-b1a.** Builds: `:core:model` compiles and all its tests pass locally (JVM); the Android modules build only on CI (no Android SDK here). CI: pending. Next step: push run, emulator run, PR, merge; then Part B (more effects and transitions).
+- **Phone checks (owner, GT 50 Pro), pending:**
+  1. Text sheet › Animations: In, Out and Loop each end with the new presets (In from Glitch In, Out from Glitch Out, Loop from Glitch); every tile moves; search "glitch", "neon", "rainbow" finds them.
+  2. Apply Glitch In, Pixel In, RGB In, Rainbow In, TV On to a title: preview plays smoothly (no stutter compared with Fade In), and the export looks the same as the preview.
+  3. Loop › Rainbow, Wavy, Hologram, Neon on a white title with an outline: the outline stays dark while the letters change colour; nothing flashes harshly.
+  4. Out › TV Off, Melt, Shatter Out, Sink: export a 5 s clip and compare with the preview.
 
 ## Milestone 9 (release)
 
