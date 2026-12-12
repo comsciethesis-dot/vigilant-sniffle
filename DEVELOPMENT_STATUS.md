@@ -4,13 +4,15 @@ _Last updated: 2026-12-12, Milestone 8 Part B2 (reverse), 0.8.2-m8b2, on `claude
 
 ## Where milestone work stopped
 
-## Milestone 8 Part B2 (reverse, CI pending)
+## Milestone 8 Part B2 (reverse, CI fully green)
 
-VID-15 reverse: IMPLEMENTED (FEATURES.md), manifest schema 16. Design: DECISIONS.md 2026-12-12 "Reverse (VID-15) as a pre-rendered copy".
+CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 0.8.2-m8b2 (versionCode 26) 54,805,434 bytes on `debug-latest`.
+
+VID-15 reverse: TESTED (FEATURES.md), manifest schema 16. Design: DECISIONS.md 2026-12-12 "Reverse (VID-15) as a pre-rendered copy".
 
 - **Local JVM runs:** `ReverseEditsTest` 4/4, `ManifestV16Test` 3/3, all `:core:model` and `:core:project` tests.
-- **Not compiled locally:** `:ai:runtime` and `:feature:editor` (no Android SDK here); CI compiles them and runs `ReverseVideoTest` on the emulator.
-- **Exact next step:** green CI, PR, merge; then Part C.
+- **Emulator:** `ReverseVideoTest` 3/3 (frame order exact, sound reversed, silent video, Cancel). Two red runs on the way: a stalled decoder when the part reaches the file's end (fixed in ab5be72: the decoder is never flushed straight after start, and is restarted after end of stream).
+- **Exact next step:** merge the PR; then Part C.
 
 ### Phone checks for the owner (GT 50 Pro, Part B2)
 

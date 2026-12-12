@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part B2, 0.8.2-m8b2, reverse; CI pending)._
+_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part B2, 0.8.2-m8b2, reverse; CI fully green, merging its PR)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -18,17 +18,17 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 | Branch | Version | State |
 |---|---|---|
 | `main` | `0.8.1-m8b` (versionCode 25) | Milestones 1 to 7 and Milestone 8 Parts A and B1 merged (PR #25 merged 2026-12-12, merge 29980cd; CI run 48972317619 fully green: unit 822, 819 passed, 3 skipped; emulator 60, 58 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.2-m8b2` (versionCode 26) | Milestone 8 Part B2: VID-15 reverse, IMPLEMENTED; manifest schema 16. CI pending. |
+| `claude/project-thread-vhkfai` | `0.8.2-m8b2` (versionCode 26) | Milestone 8 Part B2: VID-15 reverse, TESTED; manifest schema 16. CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 8 Part B2 (reverse), 0.8.2-m8b2, CI pending.** Design: DECISIONS.md 2026-12-12 "Reverse (VID-15) as a pre-rendered copy", "Version code 26".
+- **Milestone 8 Part B2 (reverse), 0.8.2-m8b2, TESTED on CI (CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped).** Design: DECISIONS.md 2026-12-12 "Reverse (VID-15) as a pre-rendered copy", "Version code 26".
   - Model: `MediaMetadata.reversedFrom` (`ReversedFrom`, schema 16, `Migrations.v15ToV16`, fixture `manifest-v15.json`); `timeline/ReverseEdits.kt` (part to render, swap to the copy and back, ramp mirrored); `AiJob.ReverseVideo`, `ReversedVideo`.
   - Engine: `ai/runtime/VideoReverse.kt` and `ReverseParts.kt` (sample table, YUV copy, reversed sound, muxing), routed in `ModelJobs`.
   - Editor: video clip tool **Reverse** (`ReverseActions.kt`), after Freeze.
-  - Tests: local JVM `ReverseEditsTest` 4/4, `ManifestV16Test` 3/3, all of `:core:model` and `:core:project`; emulator `ReverseVideoTest` (3, new; on CI).
+  - Tests: local JVM `ReverseEditsTest` 4/4, `ManifestV16Test` 3/3, all of `:core:model` and `:core:project`; emulator `ReverseVideoTest` (3) passed on CI: 40 frames reversed exactly (copy frames show 49 down to 10), sound reversed (head rms 0.29, tail 0.12), a silent video reversed without sound, Cancel leaves no files.
 - **Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, PR #25, TESTED on CI (CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped).** Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)", "Milestone 8 Part B in two PRs, version code 25".
   - Model: `timeline/SpeedCurve.kt` (`SpeedPoint`, `SpeedRamp`, `SpeedCurve`, exact `SpeedCurves` maths), `Clip.speedCurve` and the clip's mapping helpers (`sourceOffsetAt`, `sourceNeedFor`, `offsetWithin`, `offsetOfSource`, `startPercent`, `endPercent`); `timeline/RampEdits.kt` (set ramp, set/add/remove point, keyframes follow the content). Every former constant-speed call site now goes through the clip's mapping (trims, splits, transitions, transition sound, cut-outs, replace, pauses/captions, checks). Schema 15, `Migrations.v14ToV15`, fixture `manifest-v14.json`.
   - Sound: `SoundSpeed` (constant or ramp) passed to `ClipSourceOpener`; `SpeedStage` reads WSOLA or varispeed positions from the ramp's integral.
@@ -63,7 +63,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part B2 (this branch): run 48977307903 (98c5729): build job green; emulator 63 tests, 60 passed, 1 failed, 2 skipped. `ReverseVideoTest.aPartIsReversedWithItsSound` passed (frames 49 down to 10 exactly, sound head rms 0.29 vs tail 0.12); `aSilentVideoIsReversedWithoutSound` failed: "the video decoder stopped producing frames" after the group that reached the file's end (a flush after end of stream left the decoder silent). Next commit restarted the decoder after end of stream; run 48981325939 (36b22dd): same failure. Next commit: the decoder is never flushed straight after start() (that drops the codec-specific data), and a stall now reports the group, frames, samples in and out.
+- Milestone 8 Part B2 (this branch): run 48977307903 (98c5729): build job green; emulator 63 tests, 60 passed, 1 failed, 2 skipped. `ReverseVideoTest.aPartIsReversedWithItsSound` passed (frames 49 down to 10 exactly, sound head rms 0.29 vs tail 0.12); `aSilentVideoIsReversedWithoutSound` failed: "the video decoder stopped producing frames" after the group that reached the file's end (a flush after end of stream left the decoder silent). Next commit restarted the decoder after end of stream; run 48981325939 (36b22dd): same failure. Next commit: the decoder is never flushed straight after start() (that drops the codec-specific data), and a stall now reports the group, frames, samples in and out. CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 54,805,434 bytes on `debug-latest`.
 - Milestone 8 Part B1 (this branch): run 48964815372 (f1d82ee): `:feature:effects` Robolectric `EffectsStudioTest.everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings` failed with CalledFromWrongThreadException: `CyclingFrames` (`:core:ui`) wrote its frame index after resuming from a background delay, and the test's frame clock ran a recomposition on that background thread. Fixed in 1468bc6: the background clock posts each step to the main thread. Run 48965785538 (1468bc6): build job green; emulator 60 tests, 57 passed, 1 failed, 2 skipped: `RampRenderTest` saw preview and export agree at every sampled frame, but in the ramp's 200% parts both showed one source frame earlier than the integral says (frame 10 for source 0.467 s). The test now also renders each source time on its own (a 100% clip starting there) and a constant 200% clip, to tell a ramp error from the renderer's own frame choice. Run 48968999386 (4f88cb1): the ramp matched the source time rendered on its own at all 10 sampled times, in preview and export; a constant 200% clip showed the same one-frame-early reading at the same source times (0.467 s and 0.933 s showed fixture frames 10 and 22, not 11 and 23, while 1.4 s and 1.867 s were exact). So it is not the ramp; the test now asserts ramp = renderer exactly and the integral coarsely (2 frames), and the early frames are listed under open problems. CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 54,771,242 bytes on `debug-latest`.
 - Milestone 8 Part A (merged in PR #24): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
 - Part C: CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. APK 54,687,722 bytes. Run 48949128684 (437faa5) failed to compile `:feature:ai` (`matchParentSize` imported as a top-level function; it is a `BoxScope` member). Fixed in the next commit. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
@@ -95,6 +95,6 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get CI fully green on Part B2 (push build plus dispatched emulator job), open its PR, merge.
+1. Merge the Part B2 PR (CI fully green).
 2. Milestone 8 Part C: VID-13 scene detection, AUD-15 beats to markers, AUD-16 align recordings, TL-07 group tracks.
 3. Part D: VID-16 stabilization, VID-18 tracking, AI-12 smart reframe. Part E: the rest (EXP-15 MOV is locked out of scope: BLOCKED).
