@@ -4,13 +4,13 @@ _Last updated: 2026-12-12, Milestone 8 Part D (stabilize, track, smart reframe),
 
 ## Where milestone work stopped
 
-## Milestone 8 Part D (stabilize, track, smart reframe; CI pending)
+## Milestone 8 Part D (stabilize, track, smart reframe; CI fully green)
 
-VID-16, VID-18, AI-12: IMPLEMENTED (FEATURES.md), manifest schema 18. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models".
+VID-16, VID-18: TESTED; AI-12: IMPLEMENTED (CI run 49001935333 (commit 33477a5, 0.8.4-m8d): unit 867 tests, 864 passed, 0 failed, 3 skipped; emulator 68 tests, 66 passed, 0 failed, 2 skipped), manifest schema 18. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models".
 
 - **Local JVM runs:** `MotionEstimatorTest`, `StabilizationTest`, `StabilizeEditsTest`, `PointTrackerTest`, `FollowEditsTest`, `ManifestV18Test`, and all `:core:model` and `:core:project` tests pass.
 - **Not tested automatically:** Smart reframe's detector step (CI has detection models only for photos in `VisionJobsTest`; the subject path → keyframes step is covered by `FollowEditsTest`).
-- **Exact next step:** green CI, PR, merge; then Part E.
+- **Exact next step:** PR, merge; then Part E.
 
 ### Phone checks for the owner (GT 50 Pro, Part D)
 
