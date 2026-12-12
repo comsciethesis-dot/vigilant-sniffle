@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 11:00 UTC, on branch `claude/project-thread-vhkfai` (Milestone 8 Part B1, 0.8.1-m8b, speed ramps; CI pending)._
+_Last updated: 2026-12-12 11:00 UTC, on branch `claude/project-thread-vhkfai` (Milestone 8 Part B1, 0.8.1-m8b, speed ramps; CI re-running after a tile-animation thread fix)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -58,7 +58,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part B1 (this branch): not run yet.
+- Milestone 8 Part B1 (this branch): run 48964815372 (f1d82ee): `:feature:effects` Robolectric `EffectsStudioTest.everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings` failed with CalledFromWrongThreadException: `CyclingFrames` (`:core:ui`) wrote its frame index after resuming from a background delay, and the test's frame clock ran a recomposition on that background thread. Fixed in the next commit: the background clock posts each step to the main thread.
 - Milestone 8 Part A (merged in PR #24): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
 - Part C: CI run 48953787444 (commit 435fac7, 0.7.2-m7c): unit 780 tests, 777 passed, 0 failed, 3 skipped; emulator 56 tests, 54 passed, 0 failed, 2 skipped. APK 54,687,722 bytes. Run 48949128684 (437faa5) failed to compile `:feature:ai` (`matchParentSize` imported as a top-level function; it is a `BoxScope` member). Fixed in the next commit. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.

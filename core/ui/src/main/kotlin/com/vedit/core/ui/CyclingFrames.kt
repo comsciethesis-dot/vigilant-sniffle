@@ -1,6 +1,8 @@
 package com.vedit.core.ui
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +29,16 @@ fun CyclingFrames(frames: List<Bitmap>, frameMs: Long, modifier: Modifier = Modi
     if (frames.isEmpty()) return
     var index by remember(frames) { mutableIntStateOf(0) }
     LaunchedEffect(frames) {
-        while (frames.size > 1) {
-            withContext(Dispatchers.Default) { delay(frameMs) }
-            index = (index + 1) % frames.size
+        if (frames.size <= 1) return@LaunchedEffect
+        // The clock runs on a background thread and only posts each step to the main thread, so the frame index is
+        // always written there: resuming the effect from the background thread could otherwise run a recomposition
+        // on that thread (seen in a Robolectric run as CalledFromWrongThreadException).
+        val main = Handler(Looper.getMainLooper())
+        withContext(Dispatchers.Default) {
+            while (true) {
+                delay(frameMs)
+                main.post { index = (index + 1) % frames.size }
+            }
         }
     }
     val i = index.coerceIn(0, frames.lastIndex)
