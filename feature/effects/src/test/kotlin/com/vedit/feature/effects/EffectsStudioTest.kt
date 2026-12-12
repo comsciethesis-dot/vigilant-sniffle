@@ -148,7 +148,7 @@ class EffectsStudioTest {
         for (g in EffectGroup.entries) { group(g); audit(g.name) }
         compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); audit("search")
         compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); compose.waitForIdle()
-        row("Blur").performClick(); audit("Blur page")
+        group(EffectGroup.BASIC); row("Blur").performClick(); audit("Blur page")
         assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
     }
 

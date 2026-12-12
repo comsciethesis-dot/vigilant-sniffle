@@ -1,5 +1,6 @@
 package com.vedit.feature.editor.timeline
 
+import com.vedit.core.ui.FitText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -110,7 +111,7 @@ fun TrackHeaders(
     val density = LocalDensity.current
     Column(modifier.width(HEADER_WIDTH).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Box(Modifier.fillMaxWidth().height(RULER_HEIGHT), contentAlignment = Alignment.CenterStart) {
-            Text("Layers", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FitText("Layers", Modifier.padding(start = 6.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().scrollable(scrollable, Orientation.Vertical)) {
             // Unbounded: every row keeps its full height; the box clips what is out of view.

@@ -55,11 +55,16 @@ open class EditorAccessibilityTest {
     }
 
     @After fun tearDown() {
-        // Diagnostic: worker threads still busy in app code after a test (a later test once found every
-        // background thread taken). Printed, not asserted.
-        Thread.getAllStackTraces().filter { (t, st) -> t.name.contains("DefaultDispatcher") && st.any { it.className.startsWith("com.vedit") } }
-            .forEach { (t, st) -> println("busy after test: ${t.name} ${t.state}\n  " + st.take(25).joinToString("\n  ")) }
         graph.close()
+        // Diagnostic: after the 200% run, every later editor test once stalled creating its project, as if the
+        // background threads were all taken. Any thread still in app code a second after closing is reported.
+        Thread.sleep(1000)
+        val busy = Thread.getAllStackTraces().filter { (t, st) ->
+            t != Thread.currentThread() && !t.name.contains("Main", ignoreCase = true) && st.take(12).any { it.className.startsWith("com.vedit") }
+        }
+        check(busy.isEmpty()) {
+            "threads still busy in app code after the test:\n" + busy.entries.joinToString("\n") { (t, st) -> "${t.name} ${t.state}\n  " + st.take(30).joinToString("\n  ") }
+        }
     }
 
     /** Audits the screen (and any dialog or menu over it) and keeps what it finds under [where]. */

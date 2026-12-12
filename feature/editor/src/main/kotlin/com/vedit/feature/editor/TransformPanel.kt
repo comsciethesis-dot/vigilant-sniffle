@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +120,7 @@ internal fun TransformPanel(vm: EditorViewModel, view: EditorView) {
             TextButton(onClick = { v.resetAdvanced(tab) }, modifier = Modifier.width(104.dp).height(48.dp)) {
                 Icon(Icons.Outlined.RestartAlt, contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(ADVANCED_RESET, fontSize = 13.sp)
+                FitText(ADVANCED_RESET, fontSize = 13.sp)
             }
             Text("Advanced", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)

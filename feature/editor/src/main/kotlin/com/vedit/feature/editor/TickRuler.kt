@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -82,7 +83,7 @@ internal fun TickRuler(
     val onReleaseNow by rememberUpdatedState(onRelease)
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth().height(RULER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(64.dp).padding(start = 12.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        FitText(label, Modifier.width(64.dp).padding(start = 12.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
         Box(
             Modifier.weight(1f).fillMaxHeight()
                 .testTag(rulerTag(label))

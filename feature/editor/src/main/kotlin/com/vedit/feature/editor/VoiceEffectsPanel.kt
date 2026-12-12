@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,7 +142,7 @@ private fun VoiceTile(preset: VoicePreset?, selected: Boolean, onClick: () -> Un
         ) {
             Icon(voiceIcon(preset), contentDescription = null, Modifier.size(26.dp), tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
+        FitText(
             preset?.label ?: "None", fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center,
             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
         )
