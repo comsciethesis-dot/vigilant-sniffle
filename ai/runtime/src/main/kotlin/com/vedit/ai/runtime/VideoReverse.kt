@@ -36,6 +36,8 @@ class VideoReverse(
 ) {
     private val tmp = File(out.parentFile, ".${out.name}.part")
     private val scratch = File(out.parentFile, ".${out.name}.frames")
+    /** The decoder was given end of stream; it is restarted, not flushed, for the next group. */
+    private var decoderEnded = false
 
     fun run(): ReversedVideo {
         out.parentFile?.mkdirs()
@@ -115,7 +117,7 @@ class VideoReverse(
                     var done = 0
                     for (group in table.groups.asReversed()) {
                         if (cancelled()) throw ModelJobCancelled()
-                        val stored = decodeGroup(ex, decoder, coder, group, file, frameBytes)
+                        val stored = decodeGroup(ex, decoder, format, coder, group, file, frameBytes)
                         for (i in stored.indices.reversed()) {
                             file.seek(i.toLong() * frameBytes)
                             file.readFully(buffer)
@@ -142,8 +144,16 @@ class VideoReverse(
     }
 
     /** Decodes [group]'s frames in display order into [file] (one slot each); returns them in that order. */
-    private fun decodeGroup(ex: MediaExtractor, decoder: MediaCodec, coder: YuvFrames, group: SampleTable.Group, file: RandomAccessFile, frameBytes: Int): List<SampleTable.Frame> {
-        decoder.flush()
+    private fun decodeGroup(ex: MediaExtractor, decoder: MediaCodec, format: MediaFormat, coder: YuvFrames, group: SampleTable.Group, file: RandomAccessFile, frameBytes: Int): List<SampleTable.Frame> {
+        if (decoderEnded) {
+            // A flush after end of stream left the emulator's decoder silent (CI run 48977307903): start it afresh.
+            decoder.stop()
+            decoder.configure(format, null, null, 0)
+            decoder.start()
+            decoderEnded = false
+        } else {
+            decoder.flush()
+        }
         ex.seekTo(group.syncUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
         val wanted = group.frames.associateBy { it.ptsUs }
         val stored = ArrayList<SampleTable.Frame>()
@@ -160,6 +170,7 @@ class VideoReverse(
                     if (n < 0) {
                         decoder.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         inputDone = true
+                        decoderEnded = true
                     } else {
                         decoder.queueInputBuffer(inIndex, 0, n, ex.sampleTime, 0)
                         ex.advance()
