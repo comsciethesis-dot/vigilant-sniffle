@@ -214,7 +214,7 @@ class EditorAnimationsTest {
         compose.waitForIdle()
         val names = compose.onAllNodes(hasContentDescription(" animation Flip", substring = true)).fetchSemanticsNodes()
         assertTrue("flips found: ${names.size}", names.isNotEmpty())
-        assertEquals(8, TextAnimPresets.search("flip").size)
+        assertEquals(10, TextAnimPresets.search("flip").size)
         shown("Out animation Flip Out Up").fetchSemanticsNode()
         shown("In animation Flip Up").fetchSemanticsNode()
         // Bookmark two by pressing and holding.
