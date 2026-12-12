@@ -4,9 +4,11 @@ _Last updated: 2026-12-12, Milestone 7 Part B (speech tools in the editor), 0.7.
 
 ## Where milestone work stopped
 
-## Milestone 7 Part B (speech tools in the editor, IMPLEMENTED, CI pending)
+## Milestone 7 Part B (speech tools in the editor, CI fully green)
 
-AI-03 Auto captions, AI-04 Cut pauses, AI-08 Read aloud, AI-10 Reduce noise, all IMPLEMENTED (FEATURES.md). Schema 13 (`Clip.wordTimes`). Local JVM: all `:core:model` and `:core:project` tests pass (458), including `SpeechPartBTest` 4/4, `CaptionEditsTest` 3/3, `CleanedSoundEditsTest` 1/1, `SpeechAudioTest` 2/2, `ManifestV13Test`. Pending CI: Robolectric `EditorAiTest` (2), emulator `SpeechJobsTest` (FindSpeech, Transcribe and Denoise through the engine on a real recording).
+CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped; APK 0.7.1-m7b (versionCode 22) on `debug-latest`. `SpeechJobsTest` on the emulator: speech 0.39–6.21 s, transcript in 1.16 s, cleaned copy the full 6.625 s.
+
+AI-03 Auto captions, AI-04 Cut pauses, AI-08 Read aloud, AI-10 Reduce noise, all IMPLEMENTED (FEATURES.md). Schema 13 (`Clip.wordTimes`). Local JVM: all `:core:model` and `:core:project` tests pass (458), including `SpeechPartBTest` 4/4, `CaptionEditsTest` 3/3, `CleanedSoundEditsTest` 1/1, `SpeechAudioTest` 2/2, `ManifestV13Test`. Robolectric `EditorAiTest` (2) passed; Read aloud has no automated run with a real voice model.
 
 ### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part B)
 
@@ -159,6 +161,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part B: CI (push build, then emulator by workflow_dispatch), PR, merge on fully green CI. Then Part C (picture tools); see HANDOFF.md "Next steps".
+0. Milestone 7 Part B: CI fully green (run 48918161270); merge PR #22. Then Part C (picture tools); see HANDOFF.md "Next steps".
 
 1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).
