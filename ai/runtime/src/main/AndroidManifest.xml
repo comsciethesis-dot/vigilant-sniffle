@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- AI-02: model jobs run in a mediaProcessing foreground service with progress and Cancel. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+        <!-- The AI engine runs in its own process (":ai"): a model that ends its native library's process, or
+             runs out of memory, never takes the editor with it (DECISIONS.md 2026-12-11 "AI engine process"). -->
+        <service
+            android:name="com.vedit.ai.runtime.AiService"
+            android:exported="false"
+            android:process=":ai"
+            android:foregroundServiceType="mediaProcessing" />
+    </application>
+</manifest>

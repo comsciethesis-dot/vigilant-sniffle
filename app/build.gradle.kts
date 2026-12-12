@@ -10,8 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "com.vedit.studio"
-        versionCode = 20
-        versionName = "0.6.1-m6b"
+        versionCode = 21
+        versionName = "0.7.0-m7a"
+        // The phone is arm64 (DEVICE_REPORT.txt). The AI libraries ship native code for four ABIs; only arm64 goes in
+        // the APK (the emulator tests run the library modules' own test APKs, which keep x86_64).
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // One committed, project-specific debug keystore for every build (local and CI), so updates
@@ -30,7 +33,12 @@ android {
     }
     // Dex files are stored compressed (owner decision 2026-12-08, DECISIONS.md). Stored uncompressed,
     // the unshrunk debug dex made the APK 81 MB; the GT 50 Pro refused that build as invalid (cause unconfirmed).
-    packaging { dex { useLegacyPackaging = true } }
+    packaging {
+        dex { useLegacyPackaging = true }
+        // Native libraries stored compressed too (extracted at install), for the same reason: a smaller APK
+        // (DECISIONS.md 2026-12-11 "AI engine process").
+        jniLibs { useLegacyPackaging = true }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -75,6 +83,8 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:editor"))
     implementation(project(":feature:effects"))
+    implementation(project(":feature:ai"))
+    implementation(project(":ai:runtime"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

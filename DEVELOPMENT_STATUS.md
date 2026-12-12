@@ -1,8 +1,28 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 6 complete (Parts A and B merged in PRs #18 and #19), 0.6.1-m6b on `main`. TXT-13 still postponed._
+_Last updated: 2026-12-12, Milestone 7 Part A (AI engine and model manager), 0.7.0-m7a, on `claude/project-thread-o6tq6h`, branched from `main` after PR #19 (Milestone 6 Part B) merged._
 
 ## Where milestone work stopped
+
+## Milestone 7 Part A (AI engine and model manager, CI fully green)
+
+CI run 48901517958 (workflow_dispatch, commit 981dd63): build job success, unit 762 tests, 759 passed, 0 failed, 3 skipped; manifest check OK (no INTERNET); APK 0.7.0-m7a (versionCode 21) 45,284,703 bytes on `debug-latest`; emulator 54 tests, 52 passed, 0 failed, 2 skipped (4K export, not supported by the emulator's encoder; and the existing skip). `AiEngineTest` 2/2 with real models.
+
+AI-01, AI-02, UI-08, SET-07 IMPLEMENTED; AI-09 IN PROGRESS (CPU only for speech models, with the reason; GPU choice with Part C). User doc: docs/AI.md. Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts".
+
+- **Local JVM runs (no Android SDK here):** `ModelDetectorTest` 9/9, `ModelChecksTest` 6/6, `AiWireTest` 1/1, `ModelImportTest` 8/8. A real `sherpa-onnx-moonshine-tiny-en-int8.tar.bz2` (107 MB) imported by `ModelImport` in 10 s (5 files kept, 6 left out); `silero_vad.onnx` and `gtcrn_simple.onnx` recognised. `:ai:speech` compiled against the real sherpa-onnx 2.0.4 classes.
+- **New tests pending CI:** `AiStudioTest` (Robolectric, 3); `AiEngineTest` (emulator, 2): Moonshine, Silero and GTCRN imported, loaded and run (transcribes "yellow lamps" from the model's own test recording; VAD finds speech after a second of silence; GTCRN returns the audio), and the engine process imports, refuses a duplicate, verifies, renames, refuses a fake model and removes through `AiClient`.
+
+### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part A)
+
+1. The bottom navigation shows **AI**; AI Studio says no models yet and lists what is supported.
+2. Download on a computer and copy to the phone: `silero_vad.onnx` and `sherpa-onnx-whisper-tiny.en.tar.bz2` (or `sherpa-onnx-moonshine-tiny-en-int8.tar.bz2`) from github.com/k2-fsa/sherpa-onnx/releases (asr-models). Import each: a notification with progress and Cancel, then a card with its size, measured memory and "Loads in … s".
+3. Cancel an import of the large archive halfway: nothing is kept, the free space shown is unchanged.
+4. Import the same archive again: refused as already imported.
+5. Check files, Rename, Remove on a model; Remove frees the space shown.
+6. Settings › AI: threads and model size choices are there.
+7. The editor and an open project keep working while an import runs.
+
 
 ## Milestone 6 Part B (export options, merged in PR #19, CI green)
 
@@ -125,5 +145,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-1. Milestone 7 (offline AI), branched from `main`, when the coordinator starts it.
-2. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).
+0. Milestone 7 Part A: CI fully green (run 48901517958); `main` (PR #20, docs) merged in, so CI runs again; then the PR and the merge. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
+
+1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).

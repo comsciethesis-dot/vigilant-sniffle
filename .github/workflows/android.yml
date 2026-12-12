@@ -220,11 +220,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # AI-01/AI-02 emulator tests import real sherpa-onnx models (Milestone 7). The app itself never downloads anything;
+      # only CI fetches these test files, each checked against its SHA-256, into the AI module's test assets.
+      - name: Download AI test models
+        run: |
+          d=ai/runtime/build/test-models; mkdir -p "$d"; cd "$d"
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl -fsSL --retry 4 -o silero_vad.onnx "$base/asr-models/silero_vad.onnx"
+          curl -fsSL --retry 4 -o gtcrn_simple.onnx "$base/speech-enhancement-models/gtcrn_simple.onnx"
+          curl -fsSL --retry 4 -o sherpa-onnx-moonshine-tiny-en-int8.tar.bz2 "$base/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2"
+          sha256sum -c - <<'SUMS'
+          9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  silero_vad.onnx
+          e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534  gtcrn_simple.onnx
+          d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2  sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          SUMS
+          tar xjf sherpa-onnx-moonshine-tiny-en-int8.tar.bz2 --strip-components=2 sherpa-onnx-moonshine-tiny-en-int8/test_wavs/0.wav
+          ls -l
+
       # Compile everything before the emulator starts, so the two never compete for the runner's
       # CPU and memory (a previous run lost the runner that way), then free the Gradle daemons' memory.
       - name: Build test APKs
         run: |
-          ./gradlew :engine:media:assembleDebugAndroidTest :feature:media:assembleDebugAndroidTest :engine:export:assembleDebugAndroidTest :engine:media:assembleDebug :feature:media:assembleDebug :engine:export:assembleDebug
+          ./gradlew :engine:media:assembleDebugAndroidTest :feature:media:assembleDebugAndroidTest :engine:export:assembleDebugAndroidTest :ai:runtime:assembleDebugAndroidTest :engine:media:assembleDebug :feature:media:assembleDebug :engine:export:assembleDebug :ai:runtime:assembleDebug
           ./gradlew --stop
 
       - name: Run instrumented tests
@@ -242,7 +259,7 @@ jobs:
           # The device log is printed into the job log (crashes, and the PSNR and AAC delay lines), because the
           # uploaded artifacts can't be read from every environment. The tests' own result decides the step.
           script: |
-            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I ExportPartBTest:I MultiTrackParityTest:I SoundExport:I | tail -n 800; echo "::endgroup::"; exit $s
+            ./gradlew --max-workers=2 :engine:media:connectedDebugAndroidTest :feature:media:connectedDebugAndroidTest :engine:export:connectedDebugAndroidTest :ai:runtime:connectedDebugAndroidTest --continue; s=$?; echo "::group::Device crash log"; adb logcat -d -b crash | tail -n 300; echo "::endgroup::"; echo "::group::Device test log"; adb logcat -d -s AndroidRuntime:E DEBUG:F AacDelay:I MuxerSink:W Exporter:W LookParityTest:I TextParityTest:I TextAnimationParityTest:I KeyframeParityTest:I ExporterTest:I AudioMixExportTest:I AudioEffectsExportTest:I EffectsRenderTest:I TransitionsRenderTest:I ColorRenderTest:I PerformanceRenderTest:I ProxyMaker:I ExportPartBTest:I MultiTrackParityTest:I SoundExport:I AiEngineTest:I AiService:I ModelHost:I ModelJobs:I AiClient:W ModelStore:W | tail -n 800; echo "::endgroup::"; exit $s
 
       - name: Summarise instrumented tests
         if: always()

@@ -40,6 +40,13 @@ class VeditApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         VLog.install(logSink)
+        // The AI engine (Milestone 7) runs in its own process ":ai", which starts this class too. It only needs the
+        // log there: no project, index, backup or settings work may run in a second process.
+        if (getProcessName() != packageName) {
+            installCrashLogger()
+            VLog.i(TAG, "Process ${getProcessName()} start ${BuildConfig.VERSION_NAME}")
+            return
+        }
         installCrashLogger()
         VLog.i(TAG, "Start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         mirror.install(backups)
@@ -68,6 +75,7 @@ class VeditApplication : Application() {
     /** Thumbnail bitmaps are only a cache of files on disk; let them go when Android needs memory. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (getProcessName() != packageName) return
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) ThumbnailMemoryCache.clear()
     }
 

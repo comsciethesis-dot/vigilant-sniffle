@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 23:05 UTC, on branch `claude/project-thread-ln1zm6` (docs only: Milestone 6 complete, CI results recorded after PR #19 merged)._
+_Last updated: 2026-12-12 00:58 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part A, AI engine and model manager, 0.7.0-m7a: CI green on 981dd63; main merged in, CI re-run before the PR)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -11,38 +11,39 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 1. [CLAUDE.md](CLAUDE.md): rules, locked decisions, how to work, the report format.
 2. [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md): detailed status, build and test results, known gaps.
 3. [FEATURES.md](FEATURES.md): every feature with its milestone and status.
-4. [DECISIONS.md](DECISIONS.md), [DEPENDENCIES.md](DEPENDENCIES.md), [docs/](docs/) (BUILD, INSTALL, EDITOR, EFFECTS, TRANSITIONS, TEXT_ANIMATIONS, COLOR, PERFORMANCE, EXPORT, BENCHMARK).
+4. [DECISIONS.md](DECISIONS.md), [DEPENDENCIES.md](DEPENDENCIES.md), [docs/](docs/) (BUILD, INSTALL, EDITOR, EFFECTS, TRANSITIONS, TEXT_ANIMATIONS, COLOR, PERFORMANCE, EXPORT, BENCHMARK, AI).
 
 ## Branches and version
 
 | Branch | Version | State |
 |---|---|---|
-| `main` | `0.6.1-m6b` (versionCode 20) | Milestone 6 complete: Part A preview performance (PR #18) and Part B export options (PR #19), both merged 2026-12-11 on fully green CI. Not yet checked on the phone. |
-| `claude/project-thread-ln1zm6` | `0.6.1-m6b` | Docs only: FEATURES.md statuses and CI results for Milestone 6. |
+| `main` | `0.6.1-m6b` (versionCode 20) | Milestone 6 complete: Part A preview performance (PR #18) and Part B export options (PR #19), merged 2026-12-11 on fully green CI; PR #20 recorded the CI results. Not yet checked on the phone. |
+| `claude/project-thread-o6tq6h` | `0.7.0-m7a` (versionCode 21) | Milestone 7 Part A: AI engine, model manager, AI Studio, Settings › AI (AI-01, AI-02, AI-09 speech, UI-08, SET-07). Branched from `main` 873405e. CI fully green (run 48901517958). |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 6 Part B (export options), merged in PR #19 (CI run 48885547256 green).** User doc: [docs/EXPORT.md](docs/EXPORT.md); owner-run tests: [docs/BENCHMARK.md](docs/BENCHMARK.md); design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
-  - Options model: `core/model/ExportOptions.kt` (`VideoCodec`, `ExportFormat`, `ExportRangeKind`); planning: `ExportPlanner.plan(..., selection)`, `plan/ExportRanges.kt`, HEVC share in `ExportBitrates`; encoders per codec: `EncoderSupport`, `EncoderChoice.limits`.
-  - Encoding: `Exporter` (range offset for picture, sound and loudness), `SoundExport.kt` (M4A via `MuxerSink` audio-only, WAV via `WavWriter`), `GallerySave` (Music/ for sound).
-  - Queue and history: `ExportJobs` (queue, `next`, `remove`), `ExportService` (runs the queue in one service, records every ending), `ExportHistoryStore` + `core/model/export/ExportHistory.kt`.
-  - UI: `ExportSetupForm` (Make, Part, Codec, encoder limits, Add to queue), `ExportQueueHistory.kt`, `ExportSheet`; Settings › Export defaults › Codec.
-  - MED-16: `core/model/media/MediaCopies.kt`, `MediaLibrary.copyIntoProject`, `ProjectStore.mediaDir` + `Recordings.relocateCopies`, editor `MediaCopyActions` (menu item, progress badge).
-  - Tests: listed in DEVELOPMENT_STATUS.md "Milestone 6 Part B".
-- **Milestone 6 Part A (preview performance)** merged in PR #18 (0.6.0-m6a). Details: [docs/PERFORMANCE.md](docs/PERFORMANCE.md), DEVELOPMENT_STATUS.md.
+- **Milestone 7 Part A (AI engine and model manager), TESTED on CI (CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped).** User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts" (engine process, sherpa-onnx from its GitHub release, how models are recognised and stored, CPU only for speech).
+  - Pure model (`:core:model`, package `ai`): `AiModels.kt` (manifest, tasks, roles), `ModelDetector`, `ModelChecks`, `AiJobs.kt` (jobs and events sent as JSON).
+  - Storage (`:core:project`, package `ai`): `ModelStore` (`files/models/<id>/model.json`, atomic commit and removal), `ModelImport` (archives via Commons Compress, SHA-256 on the way, zip-slip safe, free-space checks, Cancel).
+  - New modules: `:ai:speech` (sherpa-onnx 2.0.4 AAR from GitHub releases, SHA-256 checked; `SherpaModels` builds configs per family), `:ai:runtime` (`AiService` in process `:ai`, `ModelHost`, `ModelJobs`, `AiClient`), `:feature:ai` (`AiStudioScreen`, `AiStudioViewModel`).
+  - App: bottom navigation "AI"; `VeditApplication` only logs in the `:ai` process; APK carries arm64-v8a only, native libraries compressed. Settings › AI (threads, precision).
+  - CI: the emulator job downloads Silero VAD, GTCRN and Moonshine tiny (SHA-256 checked) as `:ai:runtime` test assets and runs `AiEngineTest`.
+- **Milestone 6** merged in PRs #18 and #19 (details in DEVELOPMENT_STATUS.md).
 
 ## CI status
 
-- Workflow: `.github/workflows/android.yml` (build job on every push; emulator job only on workflow_dispatch). Since PR #19 the build step compiles first, stops the Kotlin compile daemon, then runs unit tests (run 48883405714 ran the runner out of memory otherwise).
-- `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (the 4K export, and HEVC: the emulator's HEVC encoder stops at 512×512). Measured: 10-minute export, video and audio both 600 000 000 µs, picture and tone 1 µs apart; range tone at 499 999 µs (500 000 expected); WAV onset at sample 72 000 exactly; multi-track parity 49.0–50.8 dB.
-- Part A: run 48865365671 (unit 720, 717 passed, 3 skipped; emulator 44, 43 passed, 1 skipped).
+- Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
+- `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (details in DEVELOPMENT_STATUS.md).
+- This branch: CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped. On the emulator Moonshine tiny heard "After early nightfall, the yellow lamps would light up here and there…" (archive imported in 23.4 s, loads in 0.7 s, 146.2 MB measured), Silero VAD found the speech after a second of silence (sample 22112), GTCRN cleaned the recording; through the engine process: import, duplicate refusal, verify, rename and remove pass, and a fake model ends the engine process (an ONNX Runtime abort) while the app gets a readable failure. Earlier red runs (48896512573, 48897732423, 48899058953) were a build-script import, a return type and a test expectation, all fixed.
 
 ## Open problems
 
-- The export queue (EXP-14) has no automated end-to-end test. A real HEVC export has not been observed (emulator limit). This environment has no Android SDK.
-- Colour, the transition follow-ups, Part A and Part B haven't been checked on the phone (lists in DEVELOPMENT_STATUS.md); QA-03 and QA-05 need the owner (docs/BENCHMARK.md).
+- A model whose files make the native library abort ends the AI process during import; the app reports it and the model's entry keeps the "last load didn't finish" note for the owner to remove.
+- Imported models can't be used by any tool until Part B (speech tools in the editor).
+- From Milestone 6: the export queue (EXP-14) has no automated end-to-end test; a real HEVC export has not been observed (emulator limit).
+- Earlier phone checks still open: colour, transition follow-ups, Milestone 6 Parts A and B, QA-03/QA-05 (DEVELOPMENT_STATUS.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
 - LUT files live in the app's LUT library, not in `.vedit` archives; a restored project on a fresh install reports its LUT missing until it is imported again.
 - Known gaps from earlier milestones: "Known gaps" in DEVELOPMENT_STATUS.md.
@@ -58,5 +59,6 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Milestone 7 (offline AI) when the coordinator starts it, branched from `main`.
-2. Owner's phone checks: DEVELOPMENT_STATUS.md lists for Milestone 6 Parts A and B, colour and the transition follow-ups; QA-03 and QA-05 in docs/BENCHMARK.md.
+1. `main` gained PR #20 (docs only) after run 48901517958; it is merged into this branch. Re-run CI (push build and emulator), then open the Part A PR and merge on fully green CI.
+2. Part B: captions (AI-03, replacing the letter-share `WordTimingSource` estimate with recognised word times), silence detection with cut suggestions (AI-04), text to speech into an audio clip (AI-08), noise reduction (AI-10), all as `AiJob`s in the engine.
+3. Part C: MediaPipe picture tools (AI-05, AI-06, AI-07) and the GPU choice (AI-09).

@@ -87,3 +87,12 @@ Emoji and scripts these fonts lack come from the phone's own system fonts (fallb
 **Milestone 3 Part C:** no new dependencies. Keyframe easing and Bézier curves are plain Kotlin in `:core:model`; the drag-and-drop animations use Compose `Animatable` and haptics from Compose UI, already pinned through the Compose BOM.
 
 **Milestone 4 Part B:** no new dependencies. Equalizer, compressor (Even out), master limiter, pitch shift, echo, reverb, ducking, voice effects and the ITU-R BS.1770 loudness meter are our own Kotlin in `:engine:audio`. The reverb follows the published layout of Jezar's Freeverb, which is public domain; no Freeverb code was copied (no GPL code involved).
+
+## Milestone 7 (offline AI), pinned 2026-12-11
+
+| Dependency | Version | License | Why |
+|---|---|---|---|
+| sherpa-onnx Android AAR (`com.k2fsa.sherpa.onnx:sherpa-onnx`) | 2.0.4 | Apache-2.0 (bundles ONNX Runtime, MIT) | Speech to text, voice activity, text to speech, noise reduction (CLAUDE.md "AI"). From its GitHub release `v2.0.4/sherpa-onnx-2.0.4.aar`, SHA-256 `1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc`, checked by `:ai:speech` before every build. Its manifest requests no permissions. Only arm64-v8a goes into the app's APK. |
+| Apache Commons Compress | 1.28.0 | Apache-2.0 | Unpacking model archives (`.tar.bz2`, `.tar.gz`, `.tar`) in `:core:project`. Brings commons-io 2.x and commons-lang3 3.x (Apache-2.0). |
+
+AI test models (CI only, never in the app): Silero VAD, GTCRN and Moonshine tiny (int8) from sherpa-onnx's releases, checked by SHA-256 in the workflow.

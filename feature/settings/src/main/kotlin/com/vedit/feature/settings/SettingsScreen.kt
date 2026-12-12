@@ -51,6 +51,7 @@ import com.vedit.core.model.ExportLocation
 import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
+import com.vedit.core.model.ai.ModelPrecision
 import com.vedit.core.ui.ConfirmDialog
 import com.vedit.core.ui.ErrorBanner
 import com.vedit.core.ui.ProgressDialog
@@ -143,6 +144,15 @@ fun SettingsScreen(onOpenDeviceCapabilities: () -> Unit, viewModel: SettingsView
             SectionHeader("Preview")
             PreviewSpeedSwitch(s.showPreviewSpeed, viewModel::setShowPreviewSpeed)
             PreviewPerformanceSettings(s, viewModel.proxyBytes.collectAsStateWithLifecycle().value, viewModel, onDeleteProxies = { confirm = Confirm.CLEAR_PROXIES })
+
+            SectionHeader("AI")
+            Group("CPU threads per model") {
+                AppSettings.AI_THREADS.forEach { n -> FilterChip(s.aiThreads == n, { viewModel.setAiThreads(n) }, { Text("$n") }) }
+            }
+            Group("When a model comes in two sizes") {
+                ModelPrecision.entries.forEach { p -> FilterChip(s.aiPrecision == p, { viewModel.setAiPrecision(p) }, { Text(p.label) }) }
+            }
+            Note("More threads finish sooner but warm the phone more. Many model archives hold each file twice: small (int8) files use about a quarter of the memory and are a little less accurate; this applies to models imported from now on. Speech models run on the CPU: their library can't tell when a faster path falls back to the CPU, so no other choice is offered. Which model each tool uses is chosen in AI Studio.")
 
             SectionHeader("Appearance")
             ThemeMode.entries.forEach { t ->

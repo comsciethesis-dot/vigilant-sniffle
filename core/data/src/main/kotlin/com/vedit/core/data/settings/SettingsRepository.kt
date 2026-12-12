@@ -13,6 +13,8 @@ import com.vedit.core.model.VideoCodec
 import com.vedit.core.model.ExportQuality
 import com.vedit.core.model.ExportResolution
 import com.vedit.core.model.FrameRate
+import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.ModelPrecision
 import com.vedit.core.model.effect.EffectRegistry
 import com.vedit.core.model.perf.PreviewResolution
 import com.vedit.core.model.proxy.ProxyMode
@@ -107,6 +109,27 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[HARDWARE] = if (on) 1 else 0 }
     }
 
+    suspend fun setAiThreads(n: Int) {
+        store.edit { it[AI_THREADS] = n }
+    }
+    suspend fun setAiPrecision(p: ModelPrecision) {
+        store.edit { it[AI_PRECISION] = p.name }
+    }
+    /** Makes model [modelId] the default for [task] (SET-07); null goes back to the newest model. */
+    suspend fun setAiDefaultModel(task: AiTask, modelId: String?) {
+        store.edit { p ->
+            val now = decodeAiDefaults(p[AI_DEFAULTS]).toMutableMap()
+            if (modelId == null) now.remove(task) else now[task] = modelId
+            p[AI_DEFAULTS] = now.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
+        }
+    }
+
+    private fun decodeAiDefaults(raw: String?): Map<AiTask, String> = raw?.split('\n').orEmpty().mapNotNull { line ->
+        val task = AiTask.entries.firstOrNull { it.name == line.substringBefore('=') } ?: return@mapNotNull null
+        val id = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        task to id
+    }.toMap()
+
     private fun read(p: Preferences): AppSettings {
         val d = AppSettings()
         val aspect = runCatching { AspectRatio(p[ASPECT_W]!!, p[ASPECT_H]!!) }.getOrNull()
@@ -136,6 +159,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             proxyMode = p[PROXY_MODE]?.let { n -> ProxyMode.entries.firstOrNull { it.name == n } } ?: d.proxyMode,
             proxyQuality = p[PROXY_QUALITY]?.let { n -> ProxyQuality.entries.firstOrNull { it.name == n } } ?: d.proxyQuality,
             hardwareAcceleration = p[HARDWARE]?.let { it != 0 } ?: d.hardwareAcceleration,
+            aiThreads = p[AI_THREADS]?.takeIf { it in AppSettings.AI_THREADS } ?: d.aiThreads,
+            aiPrecision = p[AI_PRECISION]?.let { n -> ModelPrecision.entries.firstOrNull { it.name == n } } ?: d.aiPrecision,
+            aiDefaultModels = decodeAiDefaults(p[AI_DEFAULTS]),
         )
     }
 
@@ -162,5 +188,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val PROXY_MODE = stringPreferencesKey("proxy_mode")
         val PROXY_QUALITY = stringPreferencesKey("proxy_quality")
         val HARDWARE = intPreferencesKey("hardware_acceleration")
+        val AI_THREADS = intPreferencesKey("ai_threads")
+        val AI_PRECISION = stringPreferencesKey("ai_precision")
+        val AI_DEFAULTS = stringPreferencesKey("ai_default_models")
     }
 }

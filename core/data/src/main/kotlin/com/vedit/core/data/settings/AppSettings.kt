@@ -5,6 +5,8 @@ import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.AutoFormat
 import com.vedit.core.model.ExportDefaults
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.ModelPrecision
 import com.vedit.core.model.perf.PreviewResolution
 import com.vedit.core.model.proxy.ProxyMode
 import com.vedit.core.model.proxy.ProxyQuality
@@ -37,6 +39,12 @@ data class AppSettings(
     val proxyQuality: ProxyQuality = ProxyQuality.STANDARD,
     /** Hardware video decoders and encoders (SET-05); off uses software codecs only. */
     val hardwareAcceleration: Boolean = true,
+    /** AI defaults (SET-07): CPU threads a model may use. */
+    val aiThreads: Int = 4,
+    /** AI defaults (SET-07): which files to keep when a model archive has two precisions. */
+    val aiPrecision: ModelPrecision = ModelPrecision.SMALLER,
+    /** AI defaults (SET-07): the model chosen for each task, by id; tasks not listed use the newest model. */
+    val aiDefaultModels: Map<AiTask, String> = emptyMap(),
 ) {
     /**
      * Where a new project starts before its media decides its size class and frame rate ([AutoFormat]):
@@ -49,5 +57,6 @@ data class AppSettings(
     companion object {
         val AUTOSAVE_INTERVALS_SEC = listOf(15, 30, 60, 120, 300)
         val BACKUP_COUNT_RANGE = 1..20
+        val AI_THREADS = listOf(2, 4, 6)
     }
 }
