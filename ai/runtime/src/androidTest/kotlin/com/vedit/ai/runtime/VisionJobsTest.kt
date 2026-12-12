@@ -1,0 +1,131 @@
+package com.vedit.ai.runtime
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.vedit.core.model.ai.Accelerator
+import com.vedit.core.model.ai.AiImageInput
+import com.vedit.core.model.ai.AiJob
+import com.vedit.core.model.ai.AiSource
+import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.AiWire
+import com.vedit.core.model.ai.Detections
+import com.vedit.core.model.ai.ModelPrecision
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * AI-05, AI-07, AI-09 through the AI engine's process with real MediaPipe models and photos: import (the kind is found
+ * from the file's contents, not its name), background removal, face and object detection, and the CPU/GPU choice.
+ * Skipped when CI didn't package the models.
+ */
+@RunWith(AndroidJUnit4::class)
+class VisionJobsTest {
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** Copies test asset [name] to a file, under [as] if given (to show that names don't matter). */
+    private fun asset(name: String, `as`: String = name): File? = try {
+        val out = File(context.cacheDir, "test-vision/$`as`").apply { parentFile!!.mkdirs() }
+        if (!out.isFile) context.assets.open(name).use { input -> out.outputStream().use { input.copyTo(it) } }
+        out
+    } catch (e: java.io.IOException) {
+        null
+    }
+
+    @Test
+    fun pictureModelsImportCutOutAndDetect() = runBlocking {
+        val segFile = asset("selfie_segmenter.tflite", "model-a.tflite")
+        val faceFile = asset("blaze_face_short_range.tflite", "model-b.tflite")
+        val objFile = asset("efficientdet_lite0.tflite", "model-c.tflite")
+        val portrait = asset("portrait.jpg")
+        val pets = asset("cats_and_dogs.jpg")
+        assumeTrue("test models not packaged", listOf(segFile, faceFile, objFile, portrait, pets).all { it != null })
+        val client = AiClient(context)
+        val store = client.models
+        store.list().forEach { store.remove(it.id) }
+        suspend fun run(job: AiJob): AiJobState { client.submit(job); return withTimeout(300_000) { client.await(job.id) } }
+        fun src(f: File) = AiSource(Uri.fromFile(f).toString(), f.name, f.length())
+        fun image(f: File) = AiImageInput(Uri.fromFile(f).toString(), f.name)
+
+        // AI-09 import: renamed files are still recognised by their contents.
+        for (f in listOf(segFile!!, faceFile!!, objFile!!)) {
+            val r = run(AiJob.ImportModel(client.newId(), listOf(src(f)), ModelPrecision.SMALLER, 2))
+            assertEquals(r.message, AiJobState.Status.DONE, r.status)
+        }
+        val models = store.list()
+        Log.i(TAG, "Imported: ${models.map { "${it.name} ${it.task} ${it.architecture} ${it.accelerator}" }}")
+        val seg = models.single { it.task == AiTask.IMAGE_SEGMENTATION }
+        val faces = models.single { it.task == AiTask.FACE_DETECTION }
+        val objects = models.single { it.task == AiTask.OBJECT_DETECTION }
+        for (m in models) {
+            val r = run(AiJob.TestLoad(client.newId(), m.id, 1))
+            assertEquals(r.message, AiJobState.Status.DONE, r.status)
+            Log.i(TAG, "${m.name}: ${store.read(m.id)?.lastCheck?.message}")
+        }
+
+        // AI-05: the portrait's subject is kept, its background made transparent, at the photo's size.
+        val cut = File(context.cacheDir, "test-vision/cutout.png").apply { delete() }
+        val t0 = System.currentTimeMillis()
+        val r = run(AiJob.RemoveBackground(client.newId(), image(portrait!!), seg.id, cut.path))
+        assertEquals(r.message, AiJobState.Status.DONE, r.status)
+        Log.i(TAG, "Cut-out in ${System.currentTimeMillis() - t0} ms: ${r.message}")
+        val photo = BitmapFactory.decodeFile(portrait.path)
+        val out = BitmapFactory.decodeFile(cut.path)
+        assertEquals(photo.width, out.width)
+        assertEquals(photo.height, out.height)
+        assertTrue(out.hasAlpha())
+        val w = out.width
+        val h = out.height
+        val corners = listOf(out.getPixel(2, 2), out.getPixel(w - 3, 2)).map { it ushr 24 }
+        val centre = out.getPixel(w / 2, h / 2) ushr 24
+        Log.i(TAG, "Alpha: corners $corners, centre $centre")
+        assertTrue("corners $corners", corners.all { it < 64 })
+        assertTrue("centre $centre", centre > 192)
+        assertTrue(File(cut.parentFile, ".${cut.name}.part").exists().not())
+
+        // AI-07: the face in the portrait, and the cats and dogs in the other photo.
+        val found = File(context.cacheDir, "test-vision/found.json")
+        suspend fun detect(m: String, f: File): Detections {
+            found.delete()
+            val d = run(AiJob.Detect(client.newId(), image(f), m, found.path))
+            assertEquals(d.message, AiJobState.Status.DONE, d.status)
+            return AiWire.json.decodeFromString(Detections.serializer(), found.readText())
+        }
+        val face = detect(faces.id, portrait)
+        Log.i(TAG, "Faces: ${face.boxes}")
+        assertTrue(face.boxes.isNotEmpty())
+        val b = face.boxes.first()
+        assertTrue("face $b", b.left < 0.5f && b.right > 0.5f && b.score > 0.5f)
+        val pet = detect(objects.id, pets!!)
+        Log.i(TAG, "Objects: ${pet.boxes}")
+        val labels = pet.boxes.map { it.label.lowercase() }
+        assertTrue("found $labels", labels.count { it == "cat" || it == "dog" } >= 2)
+        assertTrue(pet.boxes.all { it.left in 0f..1f && it.right in 0f..1f && it.top in 0f..1f && it.bottom in 0f..1f && it.left < it.right && it.top < it.bottom })
+
+        // AI-09 accelerator: the GPU is used only if the model really loads and runs there; otherwise it stays on the CPU.
+        val g = run(AiJob.SetAccelerator(client.newId(), faces.id, Accelerator.GPU))
+        Log.i(TAG, "GPU: ${g.status} ${g.message}")
+        val after = store.read(faces.id)!!.accelerator
+        if (g.status == AiJobState.Status.DONE) {
+            assertEquals(Accelerator.GPU, after)
+            assertTrue(detect(faces.id, portrait).boxes.isNotEmpty())
+        } else {
+            assertEquals(Accelerator.CPU, after)
+            assertTrue(g.message, g.message.orEmpty().contains("stays on the CPU"))
+        }
+        store.list().forEach { store.remove(it.id) }
+    }
+
+    private companion object {
+        const val TAG = "VisionJobsTest"
+    }
+}

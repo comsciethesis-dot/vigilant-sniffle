@@ -515,3 +515,16 @@ The editor's speech tools run as jobs in the AI engine's process, like imports. 
 ### 2026-12-12 — Version code 22
 
 Milestone 7 Part B ships as 0.7.1-m7b, versionCode 22, signed with the same debug keystore, so it installs over 0.7.0-m7a and keeps projects and imported models. Projects saved by it use manifest schema 13; 0.7.0-m7a refuses them with its "newer version" message.
+
+### 2026-12-12 — Milestone 7 Part C: MediaPipe picture models
+
+Picture models use MediaPipe Tasks vision 1.3.0 (the newest on Google Maven when pinned), in the AI engine's process like the speech models, in a new `:ai:vision` module. Owners import the plain `.tflite` files MediaPipe publishes; the kind is read from the file's contents (MediaPipe's embedded metadata: segmenter, object detector, or BlazeFace's face-detection marker), because the files are often renamed; a file without MediaPipe metadata is refused with that reason instead of being guessed at. `.task` bundles are refused with a note. Each model is loaded from a memory-mapped buffer and run once on a small test picture before it counts as loaded. MediaPipe's GPU delegate reports failures, so picture models offer CPU or GPU; the GPU is kept only after a load and a test run there succeed (AI-09). Background removal writes a transparent PNG (subject alpha = segmenter confidence, background label inverted) and swaps it into the clip with the existing Replace edit, so transforms, effects and keyframes stay and the original photo is untouched; preview and export draw it through the same photo path, which already blends premultiplied alpha. Pictures are decoded at most 4096 px on the longer side. MediaPipe brings Google's datatransport telemetry libraries; the app's manifest already removes INTERNET and ACCESS_NETWORK_STATE, so nothing can be sent (DEPENDENCIES.md).
+
+### 2026-12-12 — AI-06 (video subject segmentation) moves to Milestone 8
+
+A pre-rendered video matte needs a new kind of track the compositor decodes in step with the video, for both preview and export, plus a background job that runs the segmenter on every frame and encodes the matte. That is a compositor change of its own, and Milestone 8 (performance, proxies) is where decoder budgets are reworked. The segmenter loading and mask code from AI-05 is shared, so only the matte track and the per-frame job remain. Marked NOT STARTED, milestone 7 → 8, in FEATURES.md; not silently dropped.
+
+### 2026-12-12 — Version code 23
+
+Milestone 7 Part C ships as 0.7.2-m7c, versionCode 23, same debug keystore, installs over 0.7.1-m7b. No manifest schema change (still 13): cut-outs are ordinary photo media items.
+

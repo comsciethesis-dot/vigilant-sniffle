@@ -26,6 +26,7 @@ class JobFailure(message: String) : Exception(message)
  */
 class ModelJobs(private val resolver: ContentResolver, private val store: ModelStore, private val host: ModelHost) {
     private val speech = SpeechJobs(resolver, store, host)
+    private val vision = VisionJobs(resolver, store, host)
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.ImportModel -> import(job, ctx)
@@ -57,6 +58,10 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
             // A model in use is never unloaded on memory pressure.
             host.busy = true
             try { speech.run(job, ctx) } finally { host.busy = false }
+        }
+        is AiJob.RemoveBackground, is AiJob.Detect, is AiJob.SetAccelerator -> {
+            host.busy = true
+            try { vision.run(job, ctx) } finally { host.busy = false }
         }
     }
 

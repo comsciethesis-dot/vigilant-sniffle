@@ -8,7 +8,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vedit.ai.runtime.AiJobState
+import android.graphics.Bitmap
+import com.vedit.core.model.ai.Accelerator
 import com.vedit.core.model.ai.AiJob
+import com.vedit.core.model.ai.DetectedBox
+import com.vedit.core.model.ai.Detections
 import com.vedit.core.model.ai.AiModelFile
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiTask
@@ -38,6 +42,9 @@ class AiStudioTest {
         override fun rename(id: String, name: String) { calls += "rename $id $name" }
         override fun remove(id: String) { calls += "remove $id" }
         override fun makeDefault(m: AiModelManifest) { calls += "default ${m.id}" }
+        override fun setAccelerator(id: String, accelerator: Accelerator) { calls += "runs $id ${accelerator.label}" }
+        override fun tryOnPhoto(id: String) { calls += "try $id" }
+        override fun closeTrial() { calls += "close" }
     }
 
     private fun model(id: String, task: AiTask, arch: String, check: ModelLoadCheck? = null): AiModelManifest {
@@ -94,5 +101,25 @@ class AiStudioTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Dismiss").performClick()
         assertEquals(listOf("cancel j1", "dismiss j2"), calls)
+    }
+
+    @Test
+    fun pictureModelsOfferCpuOrGpuAndDetectorsCanBeTriedOnAPhoto() {
+        val seg = model("seg", AiTask.IMAGE_SEGMENTATION, "selfie")
+        val faces = model("faces", AiTask.FACE_DETECTION, "blaze_face")
+        val trial = DetectionTrial(
+            Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888),
+            Detections(listOf(DetectedBox(0.1f, 0.1f, 0.5f, 0.6f, "Face", 0.93f)), 40, 30, "Model faces"),
+        )
+        val state = AiStudioState(listOf(ModelRow(seg, emptyList(), true, 0), ModelRow(faces, emptyList(), true, 0)), false, trial = trial)
+        compose.setContent { VeditTheme { AiStudioContent(state, emptyList(), actions) } }
+        compose.onNodeWithText("Model faces: 1 found").assertExists()
+        compose.onNodeWithText("Face 93%").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        // Only the detector offers a trial; both picture models offer CPU and GPU.
+        assertEquals(1, compose.onAllNodesWithText("Try on a photo").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("GPU")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Try on a photo").performScrollTo().performClick()
+        assertEquals(listOf("close", "runs seg GPU", "try faces"), calls)
     }
 }

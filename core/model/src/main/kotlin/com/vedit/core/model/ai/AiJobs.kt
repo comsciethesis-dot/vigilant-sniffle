@@ -72,7 +72,32 @@ sealed interface AiJob {
     data class Denoise(override val id: String, val input: AiAudioInput, val modelId: String, val threads: Int, val outPath: String) : AiJob {
         override val label: String get() = "Reducing noise in ${input.name}"
     }
+
+    /**
+     * Cut the subject of picture [input] out of its background (AI-05) with segmentation model [modelId]: a PNG with
+     * transparency written to [outPath]; the picture itself is only read.
+     */
+    @Serializable @SerialName("remove_background")
+    data class RemoveBackground(override val id: String, val input: AiImageInput, val modelId: String, val outPath: String) : AiJob {
+        override val label: String get() = "Removing the background of ${input.name}"
+    }
+
+    /** Find faces or objects in picture [input] (AI-07) with detection model [modelId]; writes [Detections] to [resultPath]. */
+    @Serializable @SerialName("detect")
+    data class Detect(override val id: String, val input: AiImageInput, val modelId: String, val resultPath: String) : AiJob {
+        override val label: String get() = "Looking for faces and objects in ${input.name}"
+    }
+
+    /** Run picture model [modelId] on [accelerator] from now on (AI-09), after a test load there; refused if it fails. */
+    @Serializable @SerialName("accelerator")
+    data class SetAccelerator(override val id: String, val modelId: String, val accelerator: Accelerator) : AiJob {
+        override val label: String get() = "Trying the model on the ${accelerator.label}"
+    }
 }
+
+/** A picture to work on: its content URI and name. */
+@Serializable
+data class AiImageInput(val uri: String, val name: String)
 
 /** A stretch of a file's sound to work on: content URI, name, and the range in microseconds of the source media. */
 @Serializable

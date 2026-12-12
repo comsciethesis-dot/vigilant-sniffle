@@ -21,6 +21,7 @@ import com.vedit.engine.media.ThumbnailGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -126,6 +127,26 @@ class MediaLibrary(
         onProgress(uris.size, uris.size, "")
         failures.forEach { VLog.w(TAG, "Import refused: ${it.name}: ${it.reason}") }
         ImportReport(added, duplicates, failures, inOrder)
+    }
+
+    /**
+     * Adds a file the app made itself inside the project's folder (for example a background-removed photo, AI-05)
+     * to [session]: probed like any import, with a thumbnail, but no URI grant is needed for the app's own file.
+     */
+    suspend fun addGenerated(session: ProjectSession, file: File): Result<MediaItem> = withContext(io) {
+        when (val probe = probeFile(Uri.fromFile(file))) {
+            is ProbeResult.Unsupported -> Result.failure(IllegalStateException(probe.reason))
+            is ProbeResult.Supported -> {
+                val item = MediaItem(
+                    id = UUID.randomUUID().toString(), uri = Uri.fromFile(file).toString(), displayName = file.name, type = probe.type,
+                    metadata = probe.metadata, fingerprint = probe.fingerprint, importedAtMs = System.currentTimeMillis(),
+                )
+                makeThumbnail(session.id, item)
+                session.update { m -> m.copy(media = m.media + item) }
+                VLog.i(TAG, "Added generated ${item.type} ${item.metadata.container} to ${session.id}")
+                Result.success(item)
+            }
+        }
     }
 
     /**

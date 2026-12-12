@@ -19,6 +19,7 @@ dependencies {
     // AiClient hands out the ModelStore the screens read.
     api(project(":core:project"))
     implementation(project(":ai:speech"))
+    implementation(project(":ai:vision"))
     // The speech jobs decode sound with the mixer's reader and write WAV files with the voiceover writer.
     implementation(project(":engine:audio"))
     implementation(libs.androidx.core.ktx)

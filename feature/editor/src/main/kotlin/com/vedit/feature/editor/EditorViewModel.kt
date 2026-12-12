@@ -127,7 +127,7 @@ class EditorViewModel @Inject constructor(
     /** Colour: Adjust, filters, LUTs, chroma key and before/after (COL-01..COL-07, PRV-09, VID-11). */
     internal val color = ColorActions(this)
     /** Auto captions, Cut pauses, Read aloud and Reduce noise, run by the AI engine (Milestone 7 Part B). */
-    internal val ai = AiEditActions(this, aiClient)
+    internal val ai = AiEditActions(this, aiClient, library)
     /** A text style while a slider is still moving; one undoable edit when released. */
     internal val liveStyle = MutableStateFlow<LiveStyle?>(null)
     /** Words being typed in the text panel (clip id → text): shown live, one undoable edit when done. */
