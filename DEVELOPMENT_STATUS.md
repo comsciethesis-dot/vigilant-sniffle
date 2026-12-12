@@ -24,12 +24,12 @@ AI-01, AI-02, UI-08, SET-07 IMPLEMENTED; AI-09 IN PROGRESS (CPU only for speech 
 7. The editor and an open project keep working while an import runs.
 
 
-## Milestone 6 Part B (export options, IMPLEMENTED, CI pending)
+## Milestone 6 Part B (export options, merged in PR #19, CI green)
 
 EXP-08 (HEVC), EXP-10 (encoder limits shown before export), EXP-11 (history), EXP-12 (range: in to out, selected clips), EXP-13 (sound only: M4A, WAV), EXP-14 (queue), MED-16 (copy media into project), SET-06 codec default, AUD-14 (10-minute drift test), QA-02 (multi-track parity test). QA-03 and QA-05 are owner-run on the phone: procedure and template in docs/BENCHMARK.md. User doc: docs/EXPORT.md. Design: DECISIONS.md 2026-12-11 "HEVC bitrates", "Ranges, sound alone, queue and history", "Copy media into project".
 
 - **Local JVM runs (no Android SDK here):** `ExportPartBTest` (unit) 6/6, `ExportHistoryTest` 3/3, `MediaCopiesTest` 3/3, all `:core:project` tests pass, all render/export plan tests pass; `:core:model` passes except the three doc-file tests (working-directory only; they pass on CI).
-- **New emulator tests (pending CI):** `ExportPartBTest` (range, M4A, WAV, HEVC where available, 10-minute drift), `MultiTrackParityTest`, `MediaLibraryTest` copy and cancelled copy. New Robolectric test: `EditorExportPartBTest` (3).
+- **CI run 48885547256:** unit 735 tests, 732 passed, 3 skipped (includes `EditorExportPartBTest`); emulator 52 tests, 50 passed, 2 skipped. `ExportPartBTest`: range, M4A, WAV and the 10-minute drift test passed (picture and tone 1 µs apart after 10 minutes); HEVC skipped (emulator encoder stops at 512×512). `MultiTrackParityTest` 49.0–50.8 dB. `MediaLibraryTest` copy and cancelled copy passed.
 - **Not covered by an automated test:** the export queue (EXP-14) end to end.
 
 ### Phone checks pending for the owner (GT 50 Pro, Part B)
@@ -145,8 +145,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part A: CI fully green (run 48901517958); open the PR and merge. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
+0. Milestone 7 Part A: CI fully green (run 48901517958); `main` (PR #20, docs) merged in, so CI runs again; then the PR and the merge. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
 
-1. CI for Milestone 6 Part B: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
-2. Tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.
-3. Owner's phone checks still open: colour (Part C), the transition follow-ups, Part A and Part B (lists above), and QA-03/QA-05 (docs/BENCHMARK.md).
+1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).
