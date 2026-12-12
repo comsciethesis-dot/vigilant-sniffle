@@ -44,7 +44,11 @@ class EglCore {
     /** The GL extensions of this context, read once it is current. */
     val extensions: Set<String> by lazy { (GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: "").split(' ').filter { it.isNotBlank() }.toSet() }
 
-    val maxTextureSize: Int by lazy { IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0] }
+    /** GL_MAX_TEXTURE_SIZE; a driver answering nothing (0) gets the OpenGL ES 3.0 guaranteed minimum, 2048. */
+    val maxTextureSize: Int by lazy {
+        val n = IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
+        if (n > 0) n else 2048
+    }
 
     fun createWindowSurface(surface: Surface): EGLSurface {
         val s = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)

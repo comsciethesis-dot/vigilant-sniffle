@@ -74,6 +74,8 @@ internal class PieceAtlas(val back: Bitmap?, val front: Bitmap, val slots: List<
 
     companion object {
         private const val GAP = 2
+        /** Below this many texels per reference unit the letters are unreadable; give up instead. */
+        private const val MIN_SCALE = 1e-3f
 
         /**
          * Rasterises [pieces] of [block]. Rows are packed left to right within [maxSide]; if they don't fit,
@@ -82,12 +84,15 @@ internal class PieceAtlas(val back: Bitmap?, val front: Bitmap, val slots: List<
         fun build(block: TextBlock, pieces: TextPieces, scale: Float, maxSide: Int): PieceAtlas {
             val underline = block.spec.style.underline
             val drawn = pieces.pieces.map { !it.blank || underline }
+            // Every drawn piece takes at least 1 texel plus gaps, so a side this small can never fit.
+            require(maxSide > 4 * GAP) { "Atlas side $maxSide is too small" }
             var k = scale
-            while (true) {
+            while (k > MIN_SCALE) {
                 val packed = pack(pieces, drawn, k, maxSide)
                 if (packed != null) return draw(block, pieces, packed.first, packed.second, k)
                 k *= 0.8f
             }
+            error("${pieces.pieces.size} text pieces don't fit a $maxSide-texel atlas")
         }
 
         private fun pack(pieces: TextPieces, drawn: List<Boolean>, k: Float, maxSide: Int): Pair<List<AtlasSlot?>, IntArray>? {
