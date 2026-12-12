@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -129,7 +130,7 @@ internal fun TextSheet(
             TabRow(selectedTabIndex = view.textTab.ordinal, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                 for (tab in TextTab.entries) {
                     Tab(selected = view.textTab == tab, onClick = { vm.text.openTab(tab) }, modifier = Modifier.height(48.dp)) {
-                        Text(tab.label, fontSize = TAB_LABEL_SIZE)
+                        FitText(tab.label, fontSize = TAB_LABEL_SIZE)
                     }
                 }
             }

@@ -3,6 +3,7 @@ package com.vedit.feature.editor.timeline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,13 +45,13 @@ internal fun MainTrackSpeaker(t: Timeline, rows: TrackRows, axis: TimeAxis, rule
     if (x + sizePx < 0f || y + sizePx / 2 < rulerPx) return
     val label = if (main.muted) UNMUTE_CLIP_AUDIO else MUTE_CLIP_AUDIO
     Box(
-        Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.size(SPEAKER_SIZE)
+        Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.requiredSize(SPEAKER_SIZE)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
     ) {
         IconButton(
             onClick = onToggle,
-            modifier = Modifier.testTag(MAIN_SPEAKER_TAG).size(SPEAKER_SIZE).semantics { stateDescription = if (main.muted) "muted" else "on" },
+            modifier = Modifier.testTag(MAIN_SPEAKER_TAG).requiredSize(SPEAKER_SIZE).semantics { stateDescription = if (main.muted) "muted" else "on" },
         ) {
             Icon(
                 if (main.muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,

@@ -41,6 +41,7 @@ VEDIT Studio is an offline, multi-track video editor for Android, built for one 
 - **TESTED** — automated tests for it ran and passed, and you saw the output.
 - **VERIFIED** — the owner confirmed it works on the GT 50 Pro. Set only from the owner's report, with the date.
 - **BLOCKED** — can't be done as specified; reason in Notes.
+- **DROPPED** — the owner decided not to have it; the date and the owner's words in Notes.
 
 You never set VERIFIED on your own.
 

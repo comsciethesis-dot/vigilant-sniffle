@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.material.icons.outlined.Colorize
@@ -244,7 +245,7 @@ internal fun LiveSlider(label: String, value: Float, range: ClosedFloatingPointR
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(value) { if (!dragging) current = value }
     Row(Modifier.width(320.dp).height(toolbarHeight()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(format(current), Modifier.width(52.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        FitText(format(current), Modifier.width(52.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
         Slider(
             value = current, onValueChange = { dragging = true; current = it; onChange(it) },
             onValueChangeFinished = { dragging = false; onDone(current) },

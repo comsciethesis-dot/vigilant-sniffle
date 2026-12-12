@@ -60,6 +60,13 @@ class SettingsViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    // Declared before init: init starts a job that reads them, and it can run before the rest of the
+    // class is initialised (found by SettingsAccessibilityTest: a NullPointerException on proxyStore).
+    private val proxyStore = ProxyStore(context)
+    private val _proxyBytes = MutableStateFlow<Long?>(null)
+    /** Space used by proxy files (PRV-08), or null while measuring. */
+    val proxyBytes: StateFlow<Long?> = _proxyBytes.asStateFlow()
+
     init {
         refreshUsage()
         refreshProxyBytes()
@@ -85,10 +92,6 @@ class SettingsViewModel @Inject constructor(
     fun setProxyQuality(q: ProxyQuality) { viewModelScope.launch { settingsRepository.setProxyQuality(q) } }
     fun setHardwareAcceleration(on: Boolean) { viewModelScope.launch { settingsRepository.setHardwareAcceleration(on) } }
 
-    private val proxyStore = ProxyStore(context)
-    private val _proxyBytes = MutableStateFlow<Long?>(null)
-    /** Space used by proxy files (PRV-08), or null while measuring. */
-    val proxyBytes: StateFlow<Long?> = _proxyBytes.asStateFlow()
 
     fun refreshProxyBytes() = viewModelScope.launch { _proxyBytes.value = withContext(Dispatchers.IO) { proxyStore.totalBytes() } }
 

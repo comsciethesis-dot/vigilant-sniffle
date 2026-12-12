@@ -33,8 +33,13 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.datastore.preferences)
+    testImplementation(libs.room.runtime)
 }
 
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(10))
+    testLogging {
+        events("started", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }

@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +150,7 @@ internal fun PanelFooter(title: String, doneLabel: String, onReset: () -> Unit, 
         TextButton(onClick = onReset, modifier = Modifier.width(104.dp).height(48.dp)) {
             Icon(Icons.Outlined.RestartAlt, contentDescription = null, Modifier.size(20.dp))
             Spacer(Modifier.width(4.dp))
-            Text(ADVANCED_RESET, fontSize = 13.sp)
+            FitText(ADVANCED_RESET, fontSize = 13.sp)
         }
         Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurface)

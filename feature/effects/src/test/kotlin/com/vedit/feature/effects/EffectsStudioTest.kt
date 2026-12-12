@@ -52,6 +52,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import androidx.compose.ui.test.isRoot
+import com.vedit.core.ui.A11yAudit
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,6 +137,25 @@ class EffectsStudioTest {
     }
 
     private fun group(g: EffectGroup) { compose.onNodeWithTag(studioGroupTag(g)).performScrollTo().performClick(); compose.waitForIdle() }
+
+    /** UI-09: the accessibility audit ([A11yAudit]) over every group, the search and an effect's page. */
+    private fun auditStudio(scale: String) {
+        val problems = linkedSetOf<String>()
+        fun audit(where: String) {
+            compose.waitForIdle()
+            for (r in compose.onAllNodes(isRoot()).fetchSemanticsNodes()) A11yAudit.problems(r, compose.density).forEach { problems += "$where $scale — $it" }
+        }
+        for (g in EffectGroup.entries) { group(g); audit(g.name) }
+        compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); audit("search")
+        compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); compose.waitForIdle()
+        group(EffectGroup.BASIC); row("Blur").performClick(); audit("Blur page")
+        assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
+    }
+
+    @Test fun studioPassesTheAccessibilityAudit() = auditStudio("100%")
+
+    @Test @Config(fontScale = 2f)
+    fun studioPassesTheAccessibilityAuditAtTheLargestFontSize() = auditStudio("200%")
 
     @Test fun everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings() {
         for (g in EffectGroup.entries) {

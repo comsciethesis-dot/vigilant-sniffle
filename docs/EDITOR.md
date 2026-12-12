@@ -1,4 +1,4 @@
-# The editor (Milestone 2 Part B onwards)
+# The editor
 
 The editor is portrait, CapCut-style. It plays the timeline with sound and exports MP4.
 
@@ -12,33 +12,32 @@ The editor is portrait, CapCut-style. It plays the timeline with sound and expor
 
 | Area | What it does |
 |---|---|
-| Top bar | Back, project name, save state, **⋮** project menu |
+| Top bar | Back, project name (tap to rename), save state, **Export**, **⋮** project menu |
 | Preview | The live picture at the playhead, full width at the project's aspect ratio |
-| Control row | **Play/Pause**, time / total, **Undo**, **Redo**, **Full screen**. Drag the row up or down to give the preview or the timeline more room |
-| Timeline | Track icons on the left, clips on the right, the red playhead fixed in the middle |
-| Bottom toolbar | Actions for what is selected (below), always with **More** |
+| Control row | **Play/Pause**, time / total, the keyframe diamond (when a clip is selected), **Undo**, **Redo**, **Full screen**. Drag the row up or down to give the preview or the timeline more room |
+| Timeline | Track headers on the left, clips on the right, the playhead fixed in the middle |
+| Bottom toolbar | One row of icon-and-label buttons that scrolls sideways; what it shows depends on what is selected (below) |
 
 ## Bottom toolbar
 
-| Selected | Actions |
+The bar never opens a pop-up: a group button swaps the same bar to its tools, with a back arrow fixed at the left that returns one level. Selecting a clip or a marker swaps the bar to its tools; there the back arrow deselects.
+
+| Selected | Buttons |
 |---|---|
-| Nothing | **Add media**, **Audio** (opens **Add audio**, **Extract**, **Record**), **Add track** (video or audio), **More** |
-| Clips | **Split**, **Delete**, **Duplicate**, then **Unlink** for a linked video and sound, or **Duration** for a photo, and **More** |
-| A marker (tap it on the ruler) | **Name marker**, **Delete marker**, **More** |
+| Nothing | **Add media**, **Audio** (group: Add audio, Extract, Record), **Overlay**, **Text**, **Effects**, **Filters**, **Adjust**, **Subtitles** (group: Import SRT, Add cue, Export), **Add track** (group: Video track, Audio track), **Aspect ratio** (group: Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9), **Split all**, **Paste** (after Copy), **Playhead** (group: Previous edit, Next edit, Back one frame, Forward one frame), **Markers** (group: Add marker, Previous and Next marker), **In/Out** (group: Set in, Set out, Clear in/out), **Edit options** (group: Snapping, Ripple mode, Loop playback, Safe area) |
+| A video clip | **Split**, **Delete**, **Duplicate**, the look tools (**Transform**, **Stretch**, **Crop**, **Flip**, **Opacity**, **Canvas**), **Speed**, **Freeze**, **Reverse**, **Scenes**, **Stabilize**, **Highlights**, **Auto enhance**, **Layer**, **Blend**, **Mask**, **Replace**, **Effects**, **Filters**, **Adjust**, **Chroma key**, the sound tools (**Volume**, **Fade**, **Channels**, **Voice effects**, **Audio effects**, **Extract audio**, **Beats**), **Unlink**, **Copy**, **Ripple delete**. AI tools appear here only when their model is imported (AI.md) |
+| A photo | As a video, without the speed and sound tools, with **Duration** |
+| A sound clip | **Split**, **Delete**, **Duplicate**, the sound tools, **Line up** (two clips), **Copy**, **Ripple delete** |
+| A text or subtitle | **Edit text**, **Style** (or **Track style**), **Animation** (or **Track animation**), **Presets**, and for titles **Transform**, **Stretch**, **Layer**, **Opacity**, **Blend**; then **Split**, **Delete**, **Duplicate**, **Copy**, **Ripple delete** |
+| Two or more clips | **Link** (or **Unlink** when linked) besides the tools they share |
+| A marker (tap it on the ruler) | **Name marker**, **Delete marker** |
+| A keyframe diamond | Its easing and the curve editor (Keyframes, below) |
 
 **Add media** opens a full-screen grid of the project's media, with durations, type filters (All, Video, Audio, Images) and search. **Tap** an item to add it at the playhead; **long-press** to preview it. **From gallery** opens the system photo picker; the videos and photos you pick go on the timeline at the playhead in the order you picked them. **Audio › Add audio** opens the same grid filtered to audio; **From files** opens the files app in its Audio section.
 
-## More
+## Large font sizes and TalkBack
 
-The top of More says what is selected (for example "1 selected (+1 linked)").
-
-| Section | Items |
-|---|---|
-| Clips | **Split all at the playhead** (nothing selected), **Copy**, **Ripple delete**, **Unlink** / **Link** (two or more clips), **Duration** (a photo), **Paste** (after Copy) |
-| Playhead | **Previous edit**, **Next edit**, **Back one frame**, **Forward one frame** (More stays open for these) |
-| Markers | **Add marker at the playhead**, and **Name marker** / **Delete marker** when one is selected |
-| In and out points | **Set in**, **Set out**, **Clear in/out** |
-| Modes | **Magnetic snapping** (on by default), **Ripple editing** (off), **Loop playback** (off) |
+Everything works with the phone's font size up to the largest (200%): the toolbar grows taller so labels stay whole, short labels in fixed spaces (ruler names, tabs, tiles) are set just small enough that no word breaks, and every button keeps a touch target of at least 48 dp. Every button and control has a name TalkBack reads, and toggles say whether they are on. An automated audit checks this on every screen at 100% and 200% font size (FEATURES.md UI-09).
 
 ## The timeline
 
@@ -51,8 +50,8 @@ The top of More says what is selected (for example "1 selected (+1 linked)").
   - Drop on another track of the same kind to change tracks.
   - A move onto another clip is refused, with the reason.
 - **Trim:** drag the yellow handles at the ends of a selected clip. Clips can't be trimmed past the start or end of their file.
-- **Magnetic snapping** (in More, on by default): clip edges, the playhead, markers and in/out points pull dragged edges within about 12 dp.
-- **Ripple editing** (in More, off by default):
+- **Magnetic snapping** (Edit options › Snapping, on by default): clip edges, the playhead, markers and in/out points pull dragged edges within about 12 dp.
+- **Ripple editing** (Edit options › Ripple mode, off by default):
   - Trimming and **Ripple delete** move the later clips on the same tracks, so gaps stay the same.
   - Clips linked to those later clips move with them.
   - If keeping them together would overlap another clip, the edit is refused and the message says why.

@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -104,7 +105,7 @@ internal fun AnimationsTab(vm: EditorViewModel) {
                         .semantics { contentDescription = "${t.label} animations"; if (on) stateDescription = "selected" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(t.label, fontSize = TAB_LABEL_SIZE, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                    FitText(t.label, fontSize = TAB_LABEL_SIZE, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
                     if (on) Box(Modifier.align(Alignment.BottomCenter).size(20.dp, 2.dp).background(Color.White))
                 }
             }

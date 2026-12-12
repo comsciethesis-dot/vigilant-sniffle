@@ -54,7 +54,7 @@ Export arrives in M2, not after effects, so that every later visual feature is b
 | UI-06 | Editor tab resumes the last project | 2 | SHOULD | TESTED | `EditorScreenTest.editorTabExplainsWhenThereIsNoProjectAndResumesTheLastOne`: resumes the project opened last, not the newest; with none, shows "No project to edit" and "Go to Projects". The bottom-bar tab in `:app` has no test |
 | UI-07 | Effects Studio section | 5 | MUST | VERIFIED | Owner: checklist passed on the GT 50 Pro with 0.5.0-m5b, 2026-12-11. Effects section in the bottom navigation (`:feature:effects`): every effect by group with large moving tiles, description and settings (`EffectDocs`), search, bookmarks shared with the editor; Try on my video (photo picker, in-memory timeline drawn by `PreviewRenderer`, nothing imported) and Add to project (`EffectRequests`, added at the last playhead). `EffectsStudioTest`. CI run 48777153070 (commit 4386991, 0.5.0-m5a): unit tests 611 passed, 0 failed, 1 skipped of 612; emulator 31 passed, 0 failed, 1 skipped of 32. |
 | UI-08 | AI Studio section | 7 | MUST | TESTED | 0.7.0-m7a: bottom navigation "AI": models by task, import, checks, rename, remove, default per task. `AiStudioTest` (3, Robolectric) passed in CI run 48901517958 (commit 981dd63): unit 762 tests, 759 passed, 0 failed, 3 skipped |
-| UI-09 | Accessibility pass: content descriptions, touch targets, font scaling | 9 | MUST | NOT STARTED | |
+| UI-09 | Accessibility pass: content descriptions, touch targets, font scaling | 9 | MUST | IN PROGRESS | Part A (0.9.0-m9a): `A11yAudit` (names for TalkBack, 48 dp targets, no text cut off) run at 100% and 200% font size on the editor, projects, settings, device capabilities, Effects Studio and AI Studio |
 
 ## 3. Projects (PRJ)
 
@@ -324,7 +324,7 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 | SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | IMPLEMENTED | Part A: Settings › Preview: Preview resolution, Proxies (mode), Proxy size, proxy storage with Delete proxy files, Hardware acceleration (`CodecPreference`: off = software video codecs only, refusals name the setting) |
 | SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 2 | MUST | VERIFIED | Owner: Part C and Part D checklists passed on the GT 50 Pro with 0.2.0-m2d, 2026-12-08 (including divider resize, cancel, long export with the screen off, HDR export). Part D (2026-12-08): Settings › Export defaults: resolution (Same as project or a class), frame rate (Same as project or 24–60), quality (Auto) and save location (Gallery or Choose each time). Bitrate is set by quality. Part B (0.6.1-m6b): Codec default (H.264 or HEVC) added; not yet checked on the phone |
 | SET-07 | AI defaults: model, accelerator, quality | 7 | MUST | IMPLEMENTED | 0.7.0-m7a: Settings › AI (CPU threads, small or full-precision files, accelerator note); default model per task in AI Studio |
-| SET-08 | Language | 9 | SHOULD | NOT STARTED | |
+| SET-08 | Language | 9 | SHOULD | DROPPED | Owner decision 2026-12-12: English only. The app stays in English and has no language setting (DECISIONS.md 2026-12-12) |
 
 ## 17. Testing and release (QA)
 
