@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part C, 0.8.3-m8c: scenes, beats, line up, track groups; CI pending)._
+_Last updated: 2026-12-12, on branch `claude/project-thread-vhkfai` (Milestone 8 Part C, 0.8.3-m8c: scenes, beats, line up, track groups; CI fully green, merging)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -18,13 +18,13 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 | Branch | Version | State |
 |---|---|---|
 | `main` | `0.8.2-m8b2` (versionCode 26) | Milestones 1 to 7 and Milestone 8 Parts A, B1 and B2 merged (PR #26 merged 2026-12-12, merge baae90d; CI run 48984937335 fully green: unit 829, 826 passed, 3 skipped; emulator 63, 61 passed, 2 skipped). |
-| `claude/project-thread-vhkfai` | `0.8.3-m8c` (versionCode 27) | Milestone 8 Part C: VID-13 scenes, AUD-15 beats, AUD-16 line up, TL-07 track groups, IMPLEMENTED; manifest schema 17. CI pending. |
+| `claude/project-thread-vhkfai` | `0.8.3-m8c` (versionCode 27) | Milestone 8 Part C: VID-13 scenes, AUD-15 beats, AUD-16 line up, TL-07 track groups, TESTED; manifest schema 17. CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped. |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 8 Part C (analysis tools and track groups), 0.8.3-m8c, CI pending.** First emulator run 48989695982 failed 1 of 65: `SoundJobsTest` matched two unrelated click recordings (score 0.23, margin 1.35); the line-up thresholds were raised to 0.35 and 1.6 (the real match scored 0.97, margin 4.4). Re-running. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)", "Version code 27".
+- **Milestone 8 Part C (analysis tools and track groups), 0.8.3-m8c, TESTED on CI (CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped).** The first emulator run 48989695982 failed 1 of 65: `SoundJobsTest` matched two unrelated click recordings (score 0.23, margin 1.35); the line-up thresholds were raised to 0.35 and 1.6 (the real match scored 0.97, margin 4.4), and the rerun found no match for them. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)", "Version code 27".
   - Pure model (`:core:model`, package `ai`): `Fft`, `OnsetEnvelope`, `BeatTracker`, `SoundAlign`, `SceneDetector`; `timeline/SoundSyncEdits.kt` (beat markers, line up), `timeline/SceneEdits.kt` (split at or mark scene changes); `TrackEdits.group`/`ungroup`, group-wide Lock/Hide/Mute/Solo, `Track.groupId` (schema 17, `Migrations.v16ToV17`, fixture `manifest-v16.json`); new `AiJob`s FindScenes, FindBeats, AlignSound.
   - Engine (`:ai:runtime`): `SceneScan` (decodes every frame, histogram straight from the decoder's picture), `SoundJobs` (streams sound to the onset envelope), routed in `ModelJobs`.
   - Editor: video clip tool **Scenes** with the Scenes level (`SceneActions.kt`, `ClipLevel.SCENES`); sound clip tools **Beats** and **Line up** (`SoundSyncActions.kt`); track header menu **Group with…** and **Leave Group N** (`TrackHeaders.kt`).
@@ -68,7 +68,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Milestone 8 Part C (this branch): CI pending.
+- Milestone 8 Part C (this branch): run 48989695982 (2cf9713): build job green; emulator 65 tests, 62 passed, 1 failed, 2 skipped: `SoundJobsTest` matched two unrelated recordings (score 0.23, margin 1.35); thresholds raised in e8ab347. CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped; on the emulator `SceneScanTest` found the cuts at 1.0 s and 2.333 s (frames 30 and 70), `SoundJobsTest` found 124.2 bpm, lined up the two recorders at 5.348 s (expected 5.35 s, 97% alike) and refused the unrelated pair.
 - Milestone 8 Part B2 (this branch): run 48977307903 (98c5729): build job green; emulator 63 tests, 60 passed, 1 failed, 2 skipped. `ReverseVideoTest.aPartIsReversedWithItsSound` passed (frames 49 down to 10 exactly, sound head rms 0.29 vs tail 0.12); `aSilentVideoIsReversedWithoutSound` failed: "the video decoder stopped producing frames" after the group that reached the file's end (a flush after end of stream left the decoder silent). Next commit restarted the decoder after end of stream; run 48981325939 (36b22dd): same failure. Next commit: the decoder is never flushed straight after start() (that drops the codec-specific data), and a stall now reports the group, frames, samples in and out. CI run 48984937335 (commit ab5be72, 0.8.2-m8b2): unit 829 tests, 826 passed, 0 failed, 3 skipped; emulator 63 tests, 61 passed, 0 failed, 2 skipped; APK 54,805,434 bytes on `debug-latest`.
 - Milestone 8 Part B1 (this branch): run 48964815372 (f1d82ee): `:feature:effects` Robolectric `EffectsStudioTest.everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings` failed with CalledFromWrongThreadException: `CyclingFrames` (`:core:ui`) wrote its frame index after resuming from a background delay, and the test's frame clock ran a recomposition on that background thread. Fixed in 1468bc6: the background clock posts each step to the main thread. Run 48965785538 (1468bc6): build job green; emulator 60 tests, 57 passed, 1 failed, 2 skipped: `RampRenderTest` saw preview and export agree at every sampled frame, but in the ramp's 200% parts both showed one source frame earlier than the integral says (frame 10 for source 0.467 s). The test now also renders each source time on its own (a 100% clip starting there) and a constant 200% clip, to tell a ramp error from the renderer's own frame choice. Run 48968999386 (4f88cb1): the ramp matched the source time rendered on its own at all 10 sampled times, in preview and export; a constant 200% clip showed the same one-frame-early reading at the same source times (0.467 s and 0.933 s showed fixture frames 10 and 22, not 11 and 23, while 1.4 s and 1.867 s were exact). So it is not the ramp; the test now asserts ramp = renderer exactly and the integral coarsely (2 frames), and the early frames are listed under open problems. CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 54,771,242 bytes on `debug-latest`.
 - Milestone 8 Part A (merged in PR #24): push run 48959493027 (2acbbb2) failed to compile `:ai:runtime` (`VideoCapabilities` is nullable); fixed in f8725b9. Run 48959840453 (f8725b9): everything compiled; Robolectric `EditorVisualTest.maskLevelAddsInvertsAndRemovesAMask` failed (the Mask level did not redraw after an edit: Compose skipped it); fixed in 2a53062 by drawing it from the toolbar's timeline. CI run 48961017560 (commit 2a53062, 0.8.0-m8a): unit 800 tests, 797 passed, 0 failed, 3 skipped; emulator 59 tests, 57 passed, 0 failed, 2 skipped; APK 54,740,686 bytes on `debug-latest`. On the emulator `VisionJobsTest` cut out a 30-frame 360×448 video in 1.69 s (55% kept, matte corners 0, centre 255).
@@ -101,6 +101,6 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get CI fully green on Part C (push build plus dispatched emulator job), open its PR, merge.
+1. Open Part C's PR and merge it (CI fully green).
 2. Part D: VID-16 stabilization, VID-18 tracking (overlay follows a point, as position keyframes), AI-12 smart reframe.
 3. Part E: AI-11, AI-13 to AI-16, VID-17 where possible; EXP-15 (MOV) is locked out of scope, so BLOCKED. Then the Milestone 8 report.

@@ -4,12 +4,12 @@ _Last updated: 2026-12-12, Milestone 8 Part C (scenes, beats, line up, track gro
 
 ## Where milestone work stopped
 
-## Milestone 8 Part C (scenes, beats, line up, track groups; CI pending)
+## Milestone 8 Part C (scenes, beats, line up, track groups; CI fully green)
 
-VID-13, AUD-15, AUD-16, TL-07: IMPLEMENTED (FEATURES.md), manifest schema 17. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)".
+VID-13, AUD-15, AUD-16, TL-07: TESTED (CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped), manifest schema 17. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)".
 
 - **Local JVM runs:** `OnsetEnvelopeTest`, `BeatTrackerTest`, `SoundAlignTest`, `SceneDetectorTest`, `SoundSyncEditsTest`, `SceneEditsTest`, `TrackGroupTest`, `ManifestV17Test`, and all `:core:model` and `:core:project` tests pass.
-- **Exact next step:** green CI, PR, merge; then Part D.
+- **Exact next step:** PR, merge; then Part D.
 
 ### Phone checks for the owner (GT 50 Pro, Part C)
 
