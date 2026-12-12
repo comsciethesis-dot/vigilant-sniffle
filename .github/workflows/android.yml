@@ -116,6 +116,7 @@ jobs:
 
       - name: Licences of every library in the APK (QA-07)
         run: |
+          set -o pipefail
           ./gradlew --max-workers=2 -q :app:dependencies --configuration debugRuntimeClasspath > runtime-deps.txt
           python3 .github/scripts/check_licences.py runtime-deps.txt | tee licences.md
           cat licences.md >> "$GITHUB_STEP_SUMMARY"
