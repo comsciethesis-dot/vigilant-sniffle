@@ -41,6 +41,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     TIMING, POSITION,
     /** Channels (AUD-06): Stereo, Mono mix, Left only, Right only. */
     CHANNELS,
+    /** Cut pauses (AI-04): the pauses found in a clip, by length, and Cut. */
+    PAUSES,
 }
 
 /** Crop shapes offered in the Crop level (VID-03); null sides mean Free. */

@@ -1,5 +1,7 @@
 package com.vedit.engine.render.text
 
+import com.vedit.core.model.text.anim.EstimatedWordTiming
+import com.vedit.core.model.text.anim.WordTimingSource
 import android.opengl.GLES30
 import com.vedit.core.model.text.anim.AnimFrame
 import com.vedit.core.model.text.anim.Box
@@ -34,12 +36,15 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
      * [anim] for [spec] at [localUs] of [durationUs], or null when it looks exactly as without animation at
      * this moment (the caller then draws the plain text); with [always], the frame even then (tiles).
      */
-    fun evaluate(spec: TextSpec, anim: TextAnimation?, localUs: Long, durationUs: Long, seed: Int, canvasW: Int, canvasH: Int, always: Boolean = false): AnimatedText? {
+    fun evaluate(
+        spec: TextSpec, anim: TextAnimation?, localUs: Long, durationUs: Long, seed: Int, canvasW: Int, canvasH: Int, always: Boolean = false,
+        timing: WordTimingSource = EstimatedWordTiming,
+    ): AnimatedText? {
         val unit = TextAnimator.unitFor(anim) ?: if (always) PieceUnit.WHOLE else return null
         val a = anim ?: TextAnimation()
         val (cw, ch) = TextRenderer.canvasInReference(canvasW, canvasH)
         val pieces = renderer.pieces(spec, unit, cw, ch)
-        val frame = TextAnimator.evaluate(a, pieces, localUs, durationUs, seed)
+        val frame = TextAnimator.evaluate(a, pieces, localUs, durationUs, seed, timing)
         return if (frame.normal && !always) null else AnimatedText(spec, pieces, frame, a)
     }
 

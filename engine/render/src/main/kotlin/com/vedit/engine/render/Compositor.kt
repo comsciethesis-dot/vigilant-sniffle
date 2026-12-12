@@ -41,6 +41,7 @@ import com.vedit.engine.render.plan.VisualLayer
 import com.vedit.engine.render.plan.TransitionSide
 import com.vedit.engine.render.transitions.TransitionRenderer
 import com.vedit.engine.render.text.AnimatedTextDrawer
+import com.vedit.core.model.text.anim.MeasuredWordTiming
 import com.vedit.engine.render.text.AnimatedTextGeometry
 import com.vedit.engine.render.text.FontUnavailable
 import com.vedit.engine.render.text.TextRenderer
@@ -304,7 +305,7 @@ class Compositor(
         val shown = (k * scale * v.scale * maxOf(v.scaleX, v.scaleY)).toFloat()
         // Text animations (TXT-07): drawn piece by piece on top of the keyframed look, unless this moment
         // looks exactly like the plain text.
-        val anim = animated.evaluate(spec, layer.animation, layer.localUs, layer.durationUs, layer.seed, canvas.width, canvas.height)
+        val anim = animated.evaluate(spec, layer.animation, layer.localUs, layer.durationUs, layer.seed, canvas.width, canvas.height, timing = MeasuredWordTiming.of(layer.wordTimes))
         if (anim != null) {
             val target = buffers.layer
             target.bind()

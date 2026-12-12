@@ -1,10 +1,24 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 7 Part A (AI engine and model manager), 0.7.0-m7a, on `claude/project-thread-o6tq6h`, branched from `main` after PR #19 (Milestone 6 Part B) merged._
+_Last updated: 2026-12-12, Milestone 7 Part B (speech tools in the editor), 0.7.1-m7b, on `claude/project-thread-o6tq6h`, restarted from `main` after PR #21 (Milestone 7 Part A) merged._
 
 ## Where milestone work stopped
 
-## Milestone 7 Part A (AI engine and model manager, CI fully green)
+## Milestone 7 Part B (speech tools in the editor, IMPLEMENTED, CI pending)
+
+AI-03 Auto captions, AI-04 Cut pauses, AI-08 Read aloud, AI-10 Reduce noise, all IMPLEMENTED (FEATURES.md). Schema 13 (`Clip.wordTimes`). Local JVM: all `:core:model` and `:core:project` tests pass (458), including `SpeechPartBTest` 4/4, `CaptionEditsTest` 3/3, `CleanedSoundEditsTest` 1/1, `SpeechAudioTest` 2/2, `ManifestV13Test`. Pending CI: Robolectric `EditorAiTest` (2), emulator `SpeechJobsTest` (FindSpeech, Transcribe and Denoise through the engine on a real recording).
+
+### Phone checks pending for the owner (GT 50 Pro, Milestone 7 Part B)
+
+1. Import `silero_vad.onnx` and a speech-to-text model (Whisper tiny.en or Moonshine). Select a video where someone talks: **Auto captions** and **Cut pauses** appear in its tools. Without the models they don't.
+2. Auto captions: a strip with progress and Cancel over the preview; then a "Captions" subtitle track whose lines match the speech. Apply a word-by-word caption animation: the words light up with the voice. Export and check the captions look the same.
+3. Cut pauses: the bar offers Over 0.4/0.7/1.0/2.0 s and Cut N (seconds); Cut removes them from picture and sound together; Undo brings them back in one step.
+4. Import `gtcrn_simple.onnx`; **Reduce noise** on a noisy clip: a cleaned clip appears under it, the original is muted; play both.
+5. Import a Piper (VITS) or Kokoro model; select a text clip › **Read aloud**: speech lands on an audio track at the text's start.
+6. Cancel each tool halfway: nothing is added, and the editor keeps working.
+7. Long clip (10 minutes) captions: note how long it takes and whether the phone gets warm.
+
+## Milestone 7 Part A (AI engine and model manager, merged in PR #21, CI fully green)
 
 CI run 48901517958 (workflow_dispatch, commit 981dd63): build job success, unit 762 tests, 759 passed, 0 failed, 3 skipped; manifest check OK (no INTERNET); APK 0.7.0-m7a (versionCode 21) 45,284,703 bytes on `debug-latest`; emulator 54 tests, 52 passed, 0 failed, 2 skipped (4K export, not supported by the emulator's encoder; and the existing skip). `AiEngineTest` 2/2 with real models.
 
@@ -145,6 +159,6 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part A: CI fully green (run 48901517958); `main` (PR #20, docs) merged in, so CI runs again; then the PR and the merge. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
+0. Milestone 7 Part B: CI (push build, then emulator by workflow_dispatch), PR, merge on fully green CI. Then Part C (picture tools); see HANDOFF.md "Next steps".
 
 1. Owner's phone checks still open: Milestone 6 Parts A and B (lists above), colour (Part C), the transition follow-ups, and QA-03/QA-05 (docs/BENCHMARK.md).

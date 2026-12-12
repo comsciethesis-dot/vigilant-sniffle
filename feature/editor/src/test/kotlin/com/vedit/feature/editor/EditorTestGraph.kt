@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
+import com.vedit.ai.runtime.AiClient
 import androidx.room.Room
 import com.vedit.core.data.ProjectRepository
 import com.vedit.core.data.EffectRequests
@@ -66,7 +67,7 @@ class EditorTestGraph(private val context: Context) {
 
     fun viewModel(projectId: String?): EditorViewModel = EditorViewModel(
         SavedStateHandle(if (projectId == null) emptyMap() else mapOf(EditorViewModel.ARG_PROJECT_ID to projectId)),
-        context, manager, repo, library, assets, appScope, settings, effectRequests,
+        context, manager, repo, library, assets, appScope, settings, effectRequests, AiClient(context),
     )
 
     /**

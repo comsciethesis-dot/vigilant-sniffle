@@ -95,7 +95,10 @@ object TextEdits {
         val s = fm.nearestFrame(startUs).coerceAtLeast(0)
         val e = fm.nearestFrame(endUs)
         if (e <= s) return rejected("The end must be at least one frame after the start.")
-        val moved = clip.copy(startUs = fm.timeOf(s), endUs = fm.timeOf(e))
+        val moved = clip.copy(startUs = fm.timeOf(s), endUs = fm.timeOf(e)).let {
+            // Retimed: the measured word times (AI-03) no longer match the speech.
+            if (it.startUs != clip.startUs || it.endUs != clip.endUs) it.copy(wordTimes = null) else it
+        }
         track.overlapping(moved.startUs, moved.endUs, setOf(clipId))?.let {
             return rejected("That overlaps \"${it.text?.lineSequence()?.firstOrNull()?.take(30) ?: "another clip"}\" on \"${track.name}\". Overlapping cues go on another subtitle track.")
         }

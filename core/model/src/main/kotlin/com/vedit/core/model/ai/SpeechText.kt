@@ -1,0 +1,120 @@
+package com.vedit.core.model.ai
+
+import com.vedit.core.model.text.anim.EstimatedWordTiming
+import kotlinx.serialization.Serializable
+
+/** A recognised word and when it is spoken, in microseconds of the clip's source media. */
+@Serializable
+data class SpokenWord(val text: String, val startUs: Long, val endUs: Long)
+
+/** One stretch of speech the recogniser heard (between two pauses), in microseconds of the source media. */
+@Serializable
+data class RecognizedSegment(
+    val startUs: Long,
+    val endUs: Long,
+    val text: String,
+    /** Word times measured by the model; empty when the model gives none (they are then estimated). */
+    val words: List<SpokenWord> = emptyList(),
+)
+
+/** One caption to put on the timeline: source-media times, its text and its words. */
+data class CaptionCue(val startUs: Long, val endUs: Long, val text: String, val words: List<SpokenWord>)
+
+/**
+ * From a speech recogniser's output to captions (AI-03). sherpa-onnx returns tokens with start times; tokens are
+ * joined into words (a token starting with a space or "▁" starts a word, punctuation joins the word before, each
+ * CJK character is a word), and segments are cut into captions short enough to read: at most [MAX_CHARS]
+ * characters and [MAX_CUE_US] long, preferably after punctuation. Pure.
+ */
+object SpeechText {
+    const val MAX_CHARS = 42
+    const val MAX_CUE_US = 5_000_000L
+    /** A word is never shown for less than this. */
+    const val MIN_WORD_US = 80_000L
+
+    /**
+     * Words from [tokens] starting at [startsSec] (seconds from the segment's start, as sherpa-onnx gives them), for
+     * a segment from [segStartUs] to [segEndUs]. Each word ends where the next begins (or at the segment's end).
+     * Empty when the model gave no times.
+     */
+    fun words(tokens: List<String>, startsSec: List<Float>, segStartUs: Long, segEndUs: Long): List<SpokenWord> {
+        if (tokens.isEmpty() || startsSec.size != tokens.size) return emptyList()
+        data class Acc(val text: StringBuilder, val startUs: Long)
+        val acc = ArrayList<Acc>()
+        for (i in tokens.indices) {
+            val raw = tokens[i]
+            if (raw.startsWith("<|") || raw.startsWith("<") && raw.endsWith(">")) continue
+            val t = (segStartUs + (startsSec[i] * 1_000_000.0).toLong()).coerceIn(segStartUs, segEndUs)
+            val startsWord = raw.startsWith(" ") || raw.startsWith("▁") || isCjk(raw.trim().firstOrNull())
+            val clean = raw.replace("▁", " ").trim()
+            if (clean.isEmpty()) continue
+            if (acc.isEmpty() || (startsWord && !isPunctuation(clean)) || isCjk(acc.last().text.lastOrNull())) {
+                if (acc.isNotEmpty() && isPunctuation(clean)) acc.last().text.append(clean) else acc += Acc(StringBuilder(clean), t)
+            } else {
+                acc.last().text.append(clean)
+            }
+        }
+        return acc.mapIndexed { i, a ->
+            val end = if (i < acc.lastIndex) acc[i + 1].startUs else segEndUs
+            SpokenWord(a.text.toString(), a.startUs, maxOf(end, a.startUs + MIN_WORD_US).coerceAtMost(maxOf(segEndUs, a.startUs + MIN_WORD_US)))
+        }
+    }
+
+    /** Captions from [segments], in source time. A segment without measured words gets estimated ones. */
+    fun cues(segments: List<RecognizedSegment>): List<CaptionCue> = segments.flatMap { seg ->
+        val text = seg.text.trim()
+        if (text.isEmpty()) return@flatMap emptyList()
+        val words = seg.words.ifEmpty { estimate(text, seg.startUs, seg.endUs) }
+        split(words, seg.endUs)
+    }
+
+    /** Words of [text] spread over [startUs]..[endUs] by their letters ([EstimatedWordTiming]). */
+    fun estimate(text: String, startUs: Long, endUs: Long): List<SpokenWord> {
+        val parts = if (text.any { isCjk(it) } && ' ' !in text.trim()) text.trim().map { it.toString() } else text.trim().split(Regex("\\s+"))
+        val times = EstimatedWordTiming.timings(parts.map { w -> w.count { it.isLetterOrDigit() }.coerceAtLeast(1) }, endUs - startUs)
+        return parts.zip(times) { w, t -> SpokenWord(w, startUs + t.startUs, startUs + t.endUs) }
+    }
+
+    private fun split(words: List<SpokenWord>, segEndUs: Long): List<CaptionCue> {
+        val out = ArrayList<CaptionCue>()
+        var cur = ArrayList<SpokenWord>()
+        fun textOf(ws: List<SpokenWord>) = joinWords(ws.map { it.text })
+        fun flush() {
+            if (cur.isEmpty()) return
+            out += CaptionCue(cur.first().startUs, cur.last().endUs, textOf(cur), cur.toList())
+            cur = ArrayList()
+        }
+        for (w in words) {
+            if (cur.isNotEmpty()) {
+                val longer = textOf(cur + w).length > MAX_CHARS || w.endUs - cur.first().startUs > MAX_CUE_US
+                // After punctuation, start a new caption once this one is half full.
+                val pause = cur.last().text.last() in ".?!。？！" && textOf(cur).length >= MAX_CHARS / 2
+                if (longer || pause) flush()
+            }
+            cur += w
+        }
+        flush()
+        // The last caption of a segment stays up until the segment ends.
+        if (out.isNotEmpty()) out[out.lastIndex] = out.last().copy(endUs = maxOf(out.last().endUs, segEndUs))
+        return out
+    }
+
+    /** Words joined with spaces, except around CJK characters. */
+    fun joinWords(words: List<String>): String {
+        val sb = StringBuilder()
+        for (w in words) {
+            if (sb.isNotEmpty() && !(isCjk(sb.last()) || isCjk(w.firstOrNull()))) sb.append(' ')
+            sb.append(w)
+        }
+        return sb.toString()
+    }
+
+    private fun isPunctuation(s: String) = s.all { !it.isLetterOrDigit() }
+
+    fun isCjk(c: Char?): Boolean {
+        if (c == null) return false
+        val b = Character.UnicodeBlock.of(c)
+        return b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS || b == Character.UnicodeBlock.HIRAGANA || b == Character.UnicodeBlock.KATAKANA ||
+            b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A
+    }
+}

@@ -374,6 +374,8 @@ val MIN_TIMELINE_HEIGHT = 24.dp + 48.dp * 3
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Banners(vm: EditorViewModel, busy: String?, message: EditorMessage?) {
     busy?.let { BusyBanner(it, Modifier.align(Alignment.TopCenter).padding(8.dp)) }
+    val aiJob by vm.ai.running.collectAsStateWithLifecycle()
+    aiJob?.let { AiJobBanner(it, vm.ai::cancel, Modifier.align(Alignment.TopCenter).padding(top = if (busy != null) 52.dp else 8.dp)) }
     message?.let { m ->
         LaunchedEffect(m) { delay(MESSAGE_MS); vm.dismissMessage() }
         val placement = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth(0.94f)

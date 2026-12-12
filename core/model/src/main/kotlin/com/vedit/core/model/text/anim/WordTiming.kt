@@ -1,11 +1,14 @@
 package com.vedit.core.model.text.anim
 
+import kotlinx.serialization.Serializable
+
 /** When a word is spoken, in microseconds from the start of the text clip or subtitle cue. */
+@Serializable
 data class WordTime(val startUs: Long, val endUs: Long)
 
 /**
- * Where caption presets get word timings from (TXT-07). Today every text uses [EstimatedWordTiming]; offline
- * speech recognition (AI-03, Milestone 7) will supply measured timings through this same interface.
+ * Where caption presets get word timings from (TXT-07): [EstimatedWordTiming], or the times speech recognition
+ * measured for a cue (AI-03, [MeasuredWordTiming]).
  */
 fun interface WordTimingSource {
     /** One [WordTime] per word, from each word's visible-character count, for a text [durationUs] long. */
@@ -32,5 +35,21 @@ object EstimatedWordTiming : WordTimingSource {
             start = end
         }
         return out
+    }
+}
+
+/**
+ * Word times measured by speech recognition (AI-03), stored on the cue ([com.vedit.core.model.timeline.Clip.wordTimes]).
+ * Used only while they still fit the text: one time per word, inside the cue. After the words or the cue's length
+ * change, the estimate takes over.
+ */
+class MeasuredWordTiming(private val times: List<WordTime>) : WordTimingSource {
+    override fun timings(weights: List<Int>, durationUs: Long): List<WordTime> =
+        if (times.size == weights.size && times.all { it.startUs >= 0 && it.endUs <= durationUs && it.endUs >= it.startUs }) times
+        else EstimatedWordTiming.timings(weights, durationUs)
+
+    companion object {
+        /** The timing for a clip with [times] (or none). */
+        fun of(times: List<WordTime>?): WordTimingSource = if (times.isNullOrEmpty()) EstimatedWordTiming else MeasuredWordTiming(times)
     }
 }

@@ -180,7 +180,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
             ToolbarMode.Level(ToolLevel.MAIN) -> null
             is ToolbarMode.Level -> ({ open(ToolLevel.MAIN) })
             // In a clip sub-level the arrow returns to the clip tools; from the clip tools it deselects.
-            ToolbarMode.Clips -> if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            ToolbarMode.Clips -> if (view.clipLevel == ClipLevel.PAUSES) ({ vm.ai.closePauses() }) else if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
             ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
             // From a keyframe the arrow returns to its clip's tools.
             ToolbarMode.Keyframe -> ({ vm.keyframes.deselect() })
@@ -253,20 +253,21 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Toggle(Icons.Outlined.GridOn, "Safe area", view.safeArea) { vm.updateView { it.copy(safeArea = !it.safeArea) } }
                 }
                 ToolbarMode.Clips -> if (view.clipLevel != null) {
-                    if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                    if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
                     ColorClipTools(vm)
                 } else if (vm.effects.selectedEffect() != null) {
                     EffectClipTools(vm)
                 } else {
                     val text = vm.text.selected() != null
-                    if (text) TextClipTools(vm, h)
+                    if (text) { TextClipTools(vm, h); AiTextTools(vm) }
                     Tool(Icons.Outlined.ContentCut, "Split", onClick = a::split)
                     Tool(Icons.Outlined.Delete, "Delete", onClick = a::delete)
                     Tool(Icons.Outlined.LibraryAdd, "Duplicate", onClick = a::duplicate)
                     KeyframeClipTools(vm)
                     if (!text) VisualClipTools(vm, view, timeline, h)
                     AudioClipTools(vm, view, timeline)
+                    AiSoundTools(vm, view, timeline)
                     val photo = a.selectedPhoto()
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {

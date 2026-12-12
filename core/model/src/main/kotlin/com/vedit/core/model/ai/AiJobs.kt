@@ -42,7 +42,49 @@ sealed interface AiJob {
     data class Remove(override val id: String, val modelId: String) : AiJob {
         override val label: String get() = "Removing the model"
     }
+    /** Find where people speak in [input] (AI-04) with voice activity model [vadModelId]; writes a [SpeechFound] to [resultPath]. */
+    @Serializable @SerialName("find_speech")
+    data class FindSpeech(override val id: String, val input: AiAudioInput, val vadModelId: String, val resultPath: String) : AiJob {
+        override val label: String get() = "Finding speech in ${input.name}"
+    }
+
+    /**
+     * Turn the speech in [input] into text with word times (AI-03): [vadModelId] splits it into stretches of speech,
+     * [asrModelId] recognises each. Writes a [Transcript] to [resultPath].
+     */
+    @Serializable @SerialName("transcribe")
+    data class Transcribe(
+        override val id: String, val input: AiAudioInput, val asrModelId: String, val vadModelId: String, val threads: Int, val resultPath: String,
+    ) : AiJob {
+        override val label: String get() = "Making captions for ${input.name}"
+    }
+
+    /** Speak [text] with text-to-speech model [modelId] (AI-08) into the WAV file [outPath]. */
+    @Serializable @SerialName("speak")
+    data class Speak(
+        override val id: String, val text: String, val modelId: String, val speaker: Int, val speed: Float, val threads: Int, val outPath: String,
+    ) : AiJob {
+        override val label: String get() = "Reading the text aloud"
+    }
+
+    /** Write a copy of [input]'s sound with the noise taken out (AI-10) by model [modelId] to the WAV file [outPath]. */
+    @Serializable @SerialName("denoise")
+    data class Denoise(override val id: String, val input: AiAudioInput, val modelId: String, val threads: Int, val outPath: String) : AiJob {
+        override val label: String get() = "Reducing noise in ${input.name}"
+    }
 }
+
+/** A stretch of a file's sound to work on: content URI, name, and the range in microseconds of the source media. */
+@Serializable
+data class AiAudioInput(val uri: String, val name: String, val startUs: Long, val endUs: Long)
+
+/** What [AiJob.FindSpeech] found: the stretches with speech, in source microseconds. */
+@Serializable
+data class SpeechFound(val speech: List<SourceSpan>, val fromUs: Long, val toUs: Long)
+
+/** What [AiJob.Transcribe] heard, in source microseconds, and the model that heard it. */
+@Serializable
+data class Transcript(val segments: List<RecognizedSegment>, val modelName: String)
 
 /** A file the owner picked, as a content URI the app may read. */
 @Serializable
