@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-12 09:00 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part C written: MediaPipe picture tools, 0.7.2-m7c; CI pending)._
+_Last updated: 2026-12-12 08:20 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part C, 0.7.2-m7c; CI fix: first build failed on an import in `DetectionTrialCard`)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -47,7 +47,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Part C: not run yet. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
+- Part C: run 48949128684 (437faa5) failed to compile `:feature:ai` (`matchParentSize` imported as a top-level function; it is a `BoxScope` member). Fixed in the next commit. The emulator job now also downloads three MediaPipe models and two photos for `VisionJobsTest`.
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
 - Part B: CI run 48918161270 (commit 724d9a6, 0.7.1-m7b): unit 777 tests, 774 passed, 0 failed, 3 skipped; emulator 55 tests, 53 passed, 0 failed, 2 skipped. Run 48914749788 (856ac25) had failed to compile `:feature:editor` (a helper name clash, fixed in 724d9a6).
 - `main` (0.6.1-m6b): green, run 48885547256 on the PR #19 branch: unit 735 tests, 732 passed, 3 skipped; emulator 52 tests, 50 passed, 2 skipped (details in DEVELOPMENT_STATUS.md).
