@@ -38,6 +38,8 @@ class VideoReverse(
     private val scratch = File(out.parentFile, ".${out.name}.frames")
     /** The decoder was given end of stream; it is restarted, not flushed, for the next group. */
     private var decoderEnded = false
+    /** The decoder was just started and has had no input yet. */
+    private var decoderFresh = true
 
     fun run(): ReversedVideo {
         out.parentFile?.mkdirs()
@@ -146,12 +148,14 @@ class VideoReverse(
     /** Decodes [group]'s frames in display order into [file] (one slot each); returns them in that order. */
     private fun decodeGroup(ex: MediaExtractor, decoder: MediaCodec, format: MediaFormat, coder: YuvFrames, group: SampleTable.Group, file: RandomAccessFile, frameBytes: Int): List<SampleTable.Frame> {
         if (decoderEnded) {
-            // A flush after end of stream left the emulator's decoder silent (CI run 48977307903): start it afresh.
+            // After end of stream the decoder is started afresh rather than flushed.
             decoder.stop()
             decoder.configure(format, null, null, 0)
             decoder.start()
             decoderEnded = false
-        } else {
+            decoderFresh = true
+        } else if (!decoderFresh) {
+            // Never flushed straight after start(): that drops the codec-specific data from configure().
             decoder.flush()
         }
         ex.seekTo(group.syncUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
@@ -161,6 +165,8 @@ class VideoReverse(
         val bytes = ByteArray(frameBytes)
         var inputDone = false
         var stall = 0
+        var queued = 0
+        var outputs = 0
         while (stored.size < group.frames.size) {
             if (cancelled()) throw ModelJobCancelled()
             if (!inputDone) {
@@ -173,6 +179,8 @@ class VideoReverse(
                         decoderEnded = true
                     } else {
                         decoder.queueInputBuffer(inIndex, 0, n, ex.sampleTime, 0)
+                        decoderFresh = false
+                        queued++
                         ex.advance()
                     }
                 }
@@ -180,6 +188,7 @@ class VideoReverse(
             val outIndex = decoder.dequeueOutputBuffer(info, TIMEOUT_US)
             if (outIndex >= 0) {
                 stall = 0
+                outputs++
                 val f = wanted[info.presentationTimeUs]
                 if (f != null && info.size > 0 && stored.none { it.ptsUs == f.ptsUs }) {
                     val image = decoder.getOutputImage(outIndex) ?: fail("the decoder gave no picture at ${info.presentationTimeUs / 1000} ms.")
@@ -192,8 +201,8 @@ class VideoReverse(
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 // Display order passed the group's last frame: the rest of the group never comes.
                 if (info.presentationTimeUs > group.frames.last().ptsUs && stored.isNotEmpty()) break
-            } else if (++stall > MAX_STALLS) {
-                fail("the video decoder stopped producing frames.")
+            } else if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER && ++stall > MAX_STALLS) {
+                fail("the video decoder stopped producing frames (group at ${group.syncUs / 1000} ms: ${stored.size} of ${group.frames.size} frames, $queued samples in, $outputs out, end of input ${if (inputDone) "sent" else "not sent"}).")
             }
         }
         if (stored.isEmpty()) fail("no frames could be decoded at ${group.syncUs / 1000} ms.")
