@@ -4,13 +4,14 @@ _Last updated: 2026-12-12, Milestone 8 Part B1 (speed ramps), 0.8.1-m8b, on `cla
 
 ## Where milestone work stopped
 
-## Milestone 8 Part B1 (speed ramps, CI pending)
+## Milestone 8 Part B1 (speed ramps, CI fully green)
+
+CI run 48972317619 (commit c481d8b, 0.8.1-m8b): unit 822 tests, 819 passed, 0 failed, 3 skipped; emulator 60 tests, 58 passed, 0 failed, 2 skipped; APK 0.8.1-m8b (versionCode 25) 54,771,242 bytes on `debug-latest`. `RampRenderTest`: a Montage ramp showed the same frame as each source time rendered on its own, at all 10 sampled times, in preview and export.
 
 VID-14 speed ramps: IMPLEMENTED (FEATURES.md), manifest schema 15. Design: DECISIONS.md 2026-12-12 "Speed ramps (VID-14)".
 
 - **Local JVM runs:** `SpeedCurveTest` 7/7, `RampEditsTest` 7/7, `ManifestV15Test` 3/3, all `:core:model` and `:core:project` tests; the audio mix package compiled and tested on the JVM: `SpeedRampSoundTest` 4/4, `SpeedStageTest` 5/5.
-- **Pending CI:** compile of every module; Robolectric `EditorVisualTest.curveLevelAppliesEditsAndRemovesASpeedRamp`; emulator `RampRenderTest` (numbered frames through a Montage ramp, preview and export).
-- **Exact next step:** push, run the build and emulator jobs, fix failures, PR, merge on green; then Part B2 (reverse, VID-15).
+- **Exact next step:** merge PR #25, then Part B2 (reverse, VID-15).
 
 ### Phone checks for the owner (GT 50 Pro)
 
@@ -21,6 +22,7 @@ VID-14 speed ramps: IMPLEMENTED (FEATURES.md), manifest schema 15. Design: DECIS
 5. Export a project with a ramped clip: the export plays the same as the preview, sound in sync.
 6. Play a ramped 4K clip in the preview: playback stays smooth at the fast parts (report if it stutters).
 7. **None** returns the clip to 1x showing the same footage.
+8. Play a clip at 2x frame by frame (or a ramp's fast part): report if it ever seems to show the previous frame (the emulator showed this at some times, HANDOFF.md open problems).
 
 ## Milestone 8 Part A (masks and video background removal, CI fully green)
 
