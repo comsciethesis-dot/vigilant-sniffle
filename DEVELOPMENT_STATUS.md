@@ -1,15 +1,33 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12, Milestone 8 Part C (scenes, beats, line up, track groups), 0.8.3-m8c, on `claude/project-thread-vhkfai`, from `main` after PR #26 (Milestone 8 Part B2) merged._
+_Last updated: 2026-12-12, Milestone 8 Part D (stabilize, track, smart reframe), 0.8.4-m8d, on `claude/project-thread-vhkfai`, from `main` after PR #27 (Milestone 8 Part C) merged._
 
 ## Where milestone work stopped
 
-## Milestone 8 Part C (scenes, beats, line up, track groups; CI fully green)
+## Milestone 8 Part D (stabilize, track, smart reframe; CI pending)
+
+VID-16, VID-18, AI-12: IMPLEMENTED (FEATURES.md), manifest schema 18. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part D: stabilization and tracking without models".
+
+- **Local JVM runs:** `MotionEstimatorTest`, `StabilizationTest`, `StabilizeEditsTest`, `PointTrackerTest`, `FollowEditsTest`, `ManifestV18Test`, and all `:core:model` and `:core:project` tests pass.
+- **Not tested automatically:** Smart reframe's detector step (CI has detection models only for photos in `VisionJobsTest`; the subject path → keyframes step is covered by `FollowEditsTest`).
+- **Exact next step:** green CI, PR, merge; then Part E.
+
+### Phone checks for the owner (GT 50 Pro, Part D)
+
+1. Film a few seconds walking with the phone held loosely. Select the clip › **Stabilize** › **Medium**: progress shows, then the clip plays visibly steadier and slightly zoomed in. Export it: the export is just as steady.
+2. Try **Low** and **High** (no new measuring; instant), then **Off**: the original returns.
+3. Stabilize a clip where a person walks across a still shot: the background should stay still (the person must not drag the picture).
+4. Put a sticker or text over a video, centre it on something that moves (a face, a car), select it › **Track**: the sticker follows it; Undo removes all of it in one step.
+5. **Track** on something that leaves the picture: the message says when it was lost and the sticker stops there.
+6. With a face detection model imported, set the project to 9:16, select a 16:9 clip of a person › **Smart reframe**: the clip fills the frame and pans to keep the face in view.
+7. Stabilize a 4K clip: note how long the measuring takes and whether preview playback stays smooth.
+
+## Milestone 8 Part C (scenes, beats, line up, track groups; merged in PR #27, CI fully green)
 
 VID-13, AUD-15, AUD-16, TL-07: TESTED (CI run 48993451592 (commit e8ab347, 0.8.3-m8c): unit 853 tests, 850 passed, 0 failed, 3 skipped; emulator 65 tests, 63 passed, 0 failed, 2 skipped), manifest schema 17. Design: DECISIONS.md 2026-12-12 "Milestone 8 Part C: sound and picture analysis without models", "Track groups (TL-07)".
 
 - **Local JVM runs:** `OnsetEnvelopeTest`, `BeatTrackerTest`, `SoundAlignTest`, `SceneDetectorTest`, `SoundSyncEditsTest`, `SceneEditsTest`, `TrackGroupTest`, `ManifestV17Test`, and all `:core:model` and `:core:project` tests pass.
-- **Exact next step:** PR, merge; then Part D.
+- **Exact next step:** done (PR #27 merged, merge f8d56d2).
 
 ### Phone checks for the owner (GT 50 Pro, Part C)
 

@@ -97,7 +97,7 @@ object SpeedEdits {
         // A still has no animation: it holds the look the clip had at that frame.
         val still = clip.copy(
             id = gen.clip(), startUs = at, endUs = fm.timeOf(startFrame + frames), sourceInUs = stillSource,
-            linkId = null, frozen = true, speedPercent = Speed.NORMAL, speedCurve = null, visual = clip.visualAt(at), keyframes = emptyList(),
+            linkId = null, frozen = true, speedPercent = Speed.NORMAL, speedCurve = null, visual = clip.shownAt(at), keyframes = emptyList(), stabilization = null,
         )
         val target = current.track(track.id)!!
         if (target.overlapping(still.startUs, still.endUs) != null) return rejected("There is no room for the freeze frame on \"${track.name}\".")

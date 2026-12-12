@@ -22,6 +22,7 @@ object ReplaceEdits {
             sourceDurationUs = if (kind == ClipKind.IMAGE) null else source.durationUs,
             speedPercent = if (kind == ClipKind.IMAGE) Speed.NORMAL else clip.speedPercent,
             speedCurve = if (kind == ClipKind.IMAGE) null else clip.speedCurve,
+            stabilization = null,
             frozen = false,
         )
         fm.maxFramesFrom(replaced)?.let { max ->

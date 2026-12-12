@@ -572,3 +572,11 @@ A track group is a shared `Track.groupId` (schema 17): grouped tracks lock, hide
 ### 2026-12-12 — Version code 27
 
 Milestone 8 Part C ships as 0.8.3-m8c, versionCode 27, same debug keystore, installs over 0.8.2-m8b2. Projects saved by it use manifest schema 17 (`groupId`); 0.8.2-m8b2 refuses them with its "newer version" message.
+
+### 2026-12-12 — Milestone 8 Part D: stabilization and tracking without models
+
+Stabilization (VID-16) and tracking (VID-18) measure motion with classic methods in the engine's media-job service: block matching with a similarity fit (outliers dropped so a moving subject does not count as camera shake) and normalized cross-correlation on a small luma picture. No model is needed and the answer is the same every time. The result is stored, not re-measured: stabilization as a per-source-frame window shift and turn (`Clip.stabilization`, schema 18), applied as crop, rotation and cover zoom in `Clip.shownAt`, the one place the compositor reads a clip's look, so preview and export cannot differ. Tracking and smart reframe (AI-12) write ordinary position keyframes, so the existing keyframe engine draws them and the owner can adjust them by hand. Smart reframe uses the face or object detection model the owner already imports for AI-07 (MediaPipe), no new runtime. Optical-flow interpolation (VID-17) needs a flow model or a dense flow solver that is too slow on the CPU at video size; it stays NOT STARTED for now.
+
+### 2026-12-12 — Version code 28
+
+Milestone 8 Part D ships as 0.8.4-m8d, versionCode 28, same debug keystore, installs over 0.8.3-m8c. Projects saved by it use manifest schema 18 (`stabilization`); 0.8.3-m8c refuses them with its "newer version" message.

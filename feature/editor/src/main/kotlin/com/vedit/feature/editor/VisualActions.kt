@@ -47,6 +47,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     MASK,
     /** Scene detection (VID-13): the scene changes found in a clip, with Split and Mark. */
     SCENES,
+    /** Stabilization (VID-16): Off, Low, Medium, High. */
+    STABILIZE,
     /** Speed ramps (VID-14): the curve, its points, None and the ramp shapes; opened from Speed. */
     CURVE(SPEED),
 }

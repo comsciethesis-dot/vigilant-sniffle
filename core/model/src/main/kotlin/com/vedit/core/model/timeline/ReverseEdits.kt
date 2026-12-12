@@ -47,6 +47,7 @@ object ReverseEdits {
             val swapped = c.copy(
                 mediaId = toMediaId, sourceInUs = newIn, sourceDurationUs = toDurationUs,
                 speedCurve = c.speedCurve?.let { mirrored(it, c.durationUs) },
+                stabilization = null,
             )
             fm.maxFramesFrom(swapped)?.let { max ->
                 if (fm.frames(swapped) > max) return rejected("The other file is too short: the clip needs ${seconds(newIn + swapped.sourceNeedFor(c.durationUs))} of it, it has ${seconds(toDurationUs ?: 0)}.")

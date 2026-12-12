@@ -28,7 +28,26 @@ object Migrations {
         Migration(14, ::v14ToV15),
         Migration(15, ::v15ToV16),
         Migration(16, ::v16ToV17),
+        Migration(17, ::v17ToV18),
     )
+
+    /**
+     * M8 Part D: v17 → v18 adds stabilization (VID-16): every clip gets `stabilization` null. A v17 project has none, so
+     * it opens exactly as it was. A v17 file whose clips already have the field is refused.
+     */
+    fun v17ToV18(v17: JsonObject): JsonObject {
+        val tl = v17["timeline"] as? JsonObject ?: error("a format 17 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("stabilization" !in c) { "a format 17 clip is already stabilized" }
+                JsonObject(c + ("stabilization" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v17 + ("schemaVersion" to JsonPrimitive(18)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * M8 Part C: v16 → v17 adds track groups (TL-07): every track gets `groupId` null. A v16 project has none, so it

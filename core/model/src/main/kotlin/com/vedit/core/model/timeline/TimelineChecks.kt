@@ -43,6 +43,10 @@ object TimelineValidator {
                 if (c.keyframes.any { !fm.isBoundary(c.startUs + it.offsetUs) }) add("${c.id} has a keyframe off the frame grid")
                 if (c.keyframes.isNotEmpty() && c.kind == ClipKind.SUBTITLE) add("${c.id} is a subtitle cue with keyframes")
                 if (c.isEffect != (c.videoEffect != null)) add("${c.id} is an effect clip without an effect, or the other way round")
+                c.stabilization?.let { st ->
+                    if (c.kind != ClipKind.VIDEO || c.frozen) add("${c.id} is stabilized but is not a playing video clip")
+                    if (!st.isValid) add("${c.id} has unusable stabilization data")
+                }
                 val limit = fm.maxFramesFrom(c)
                 if (limit != null && fm.frames(c) > limit) add("${c.id} reads past the end of its source")
             }

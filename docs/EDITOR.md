@@ -342,3 +342,17 @@ described in [COLOR.md](COLOR.md).
 - **Beats** (sound clip tools, one clip with sound selected): finds the beat of the clip's sound and puts a "Beat" marker on each beat it plays, one Undo step. With no steady beat, it says so and adds nothing.
 - **Line up** (sound clip tools, two clips with sound selected, such as a video and a separate microphone recording): compares when sounds start in both and moves the audio-only clip (or the later one) with its linked clips so they play in step. Both must play at 1x. Without a clear match nothing moves.
 - **Track groups** (track header menu): **Group with…** › a track puts them in one group, shown by a coloured edge on their headers. Lock, Hide, Mute and Solo on any track of a group act on all of them (Hide only on layers, Solo only on audio tracks). **Leave Group N** takes a track out.
+
+## Stabilize, Track and Smart reframe (Milestone 8 Part D)
+
+### Stabilize
+
+Select a video clip, then **Stabilize** in its tools. Pick **Low**, **Medium** or **High**. The first time, the app measures the camera's shake in the part of the clip you use (a progress bar shows it; you can cancel). Stronger settings smooth more and zoom in more (11%, 19%, 32%) to hide the moving edges. **Off** removes it. The setting is kept with the clip; splitting keeps it, replacing or reversing the clip removes it.
+
+### Track
+
+Put an overlay (a text, sticker, photo or video on a track above) with its centre over the thing it should follow, at the moment it should start. Select the overlay and tap **Track**. The app follows that spot in the video below to the end of the overlay and adds position keyframes so the overlay moves with it. If the spot is covered or leaves the picture, the overlay stops there and the message says when. Undo removes the whole track in one step.
+
+### Smart reframe
+
+Import a face or object detection model in AI Studio first. Change the project's aspect ratio (for example to 9:16), select a video clip and tap **Smart reframe**. The clip fills the canvas and pans to keep the face (or main object) in view, as position keyframes you can still adjust.

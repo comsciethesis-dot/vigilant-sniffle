@@ -113,6 +113,8 @@ data class Clip(
      * clip's mapping from timeline to source ([sourceOffsetAt]). Schema v15.
      */
     val speedCurve: SpeedCurve? = null,
+    /** Stabilization (VID-16): the measured shake of the source cancelled by a moving crop, turn and zoom. Schema v18. */
+    val stabilization: com.vedit.core.model.visual.Stabilization? = null,
     /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
@@ -156,6 +158,16 @@ data class Clip(
      */
     fun visualAt(timeUs: Long): ClipVisual =
         if (keyframes.isEmpty()) visual else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.applyTo(visual)
+
+    /**
+     * What the renderer draws at [timeUs]: [visualAt] plus stabilization (VID-16), which moves the crop window, turns and
+     * zooms for the source frame shown then. Edits work on [visualAt], so the correction is never baked into the look.
+     */
+    fun shownAt(timeUs: Long): ClipVisual {
+        val look = visualAt(timeUs)
+        val s = stabilization ?: return look
+        return if (isMoving && kind == ClipKind.VIDEO) s.applyTo(look, sourceTimeAt(timeUs)) else look
+    }
 
     /** The animated values at [timeUs]: the look's ([visualAt] without the rest of the look) and the volume. */
     fun valuesAt(timeUs: Long): KeyValues =

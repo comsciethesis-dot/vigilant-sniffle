@@ -27,7 +27,7 @@ object CutoutEdits {
         t.lockedReason(t.trackIdsOf(listOf(clipId)))?.let { return rejected(it) }
         val inUs = clip.sourceInUs - firstFrameUs
         if (inUs < 0) return rejected("The cut-out starts after the clip does (at ${seconds(firstFrameUs)} of the source).")
-        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs)
+        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null)
         fm.maxFramesFrom(shown)?.let { max ->
             if (fm.frames(shown) > max) {
                 return rejected("The cut-out is too short: the clip needs ${seconds(inUs + clip.sourceNeedFor(clip.durationUs))} of it, it has ${seconds(durationUs)}.")
