@@ -34,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Duration
 import java.util.UUID
@@ -43,8 +44,14 @@ import java.util.UUID
  * capabilities screen at the GT 50 Pro's size, at 100% and at 200% font size.
  */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w403dp-h881dp-port-xxhdpi")
 class SettingsAccessibilityTest {
+    init {
+        // Robolectric's native graphics threads look these up through JNI; load them first.
+        listOf("Buffer", "ByteBuffer", "ShortBuffer", "CharBuffer", "IntBuffer", "LongBuffer", "FloatBuffer", "DoubleBuffer").forEach { Class.forName("java.nio.$it") }
+    }
+
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val root = File(context.filesDir, "settings-a11y-${UUID.randomUUID()}").apply { mkdirs() }

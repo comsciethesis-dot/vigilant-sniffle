@@ -54,7 +54,7 @@ object A11yAudit {
                     out += Problem("touch target ${"%.0f".format(w)}×${"%.0f".format(h)} dp", describe(node, density))
                 }
             }
-            if (c.contains(SemanticsProperties.Text)) cutOff(node)?.let { out += Problem("text cut off without an ellipsis", "\"$it\" in ${describe(node, density)}") }
+            if (c.contains(SemanticsProperties.Text)) cutOff(node, density)?.let { out += Problem("text cut off without an ellipsis", "$it in ${describe(node, density)}") }
         }
         node.children.forEach { walk(it, density, exempt, out) }
     }
@@ -67,17 +67,22 @@ object A11yAudit {
         return text || description || editable
     }
 
-    /** The text of a line that overflows its box with plain clipping, or null. */
-    private fun cutOff(node: SemanticsNode): String? {
+    /** The text that overflows its box with plain clipping, with by how much, or null. */
+    private fun cutOff(node: SemanticsNode, density: Density): String? {
         val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult) ?: return null
         val results = mutableListOf<TextLayoutResult>()
         runCatching { action.action?.invoke(results) }
-        // Only width and line count: a word wider than its box, or more lines than allowed. Overflowing the
-        // height alone is not used, because line heights round differently from the box on some renderers
-        // and it reported every label on Robolectric.
-        return results.firstOrNull { r ->
-            r.layoutInput.overflow == TextOverflow.Clip && (r.didOverflowWidth || r.multiParagraph.didExceedMaxLines)
-        }?.layoutInput?.text?.text
+        // Only width and line count: a word wider than its box (by more than rounding), or more lines than
+        // allowed. Overflowing the height alone is not used: line heights round differently from the box
+        // on some renderers, and it reported every label on Robolectric.
+        val d = density.density
+        fun needs(r: TextLayoutResult): Float =
+            if (r.layoutInput.softWrap) r.multiParagraph.intrinsics.minIntrinsicWidth else r.multiParagraph.intrinsics.maxIntrinsicWidth
+        val r = results.firstOrNull { r ->
+            r.layoutInput.overflow == TextOverflow.Clip && (needs(r) - r.size.width > d * 0.5f || r.multiParagraph.didExceedMaxLines)
+        } ?: return null
+        return "\"${r.layoutInput.text.text}\" (needs ${"%.1f".format(needs(r) / d)} dp, has ${"%.1f".format(r.size.width / d)} dp, " +
+            "${r.lineCount} lines, at most ${r.layoutInput.maxLines})"
     }
 
     private fun describe(node: SemanticsNode, density: Density): String {

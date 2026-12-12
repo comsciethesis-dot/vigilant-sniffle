@@ -30,6 +30,7 @@ import com.vedit.core.ui.A11yAudit
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** UI-08, AI-01: AI Studio lists models by task with their checks, and every button reaches its action. */
 @RunWith(AndroidJUnit4::class)
@@ -154,8 +155,13 @@ class AiStudioTest {
         assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
     }
 
-    @Test fun studioPassesTheAccessibilityAudit() = auditStudio("100%")
+    // Native graphics, so text is measured with real fonts (the audit checks text fits).
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun studioPassesTheAccessibilityAudit() { preloadNio(); auditStudio("100%") }
 
-    @Test @Config(fontScale = 2f)
-    fun studioPassesTheAccessibilityAuditAtTheLargestFontSize() = auditStudio("200%")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(fontScale = 2f)
+    fun studioPassesTheAccessibilityAuditAtTheLargestFontSize() { preloadNio(); auditStudio("200%") }
+
+    private fun preloadNio() =
+        listOf("Buffer", "ByteBuffer", "ShortBuffer", "CharBuffer", "IntBuffer", "LongBuffer", "FloatBuffer", "DoubleBuffer").forEach { Class.forName("java.nio.$it") }
 }

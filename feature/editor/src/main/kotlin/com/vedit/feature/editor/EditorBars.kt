@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -80,8 +84,9 @@ fun EditorTopBar(
         Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Rename project", onClick = onRename), contentAlignment = Alignment.CenterStart) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
         }
+        // The save state gives way first when space is short (a large font size): Export keeps its width (UI-09).
         Text(
-            saveLabel(saveState), Modifier.padding(horizontal = 4.dp).width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            saveLabel(saveState), Modifier.padding(horizontal = 4.dp).weight(0.6f, fill = false).widthIn(max = 96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
             color = if (saveState is AutosaveState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -139,10 +144,13 @@ fun ControlRow(
             IconButton(onClick = onPlay) {
                 Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = if (playing) "Pause" else "Play")
             }
-            Text(
+            // At a large font size the time shrinks to fit its space rather than being cut off (UI-09).
+            val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, color = LocalContentColor.current)
+            BasicText(
                 TimeFormat.playheadAndTotal(playheadUs, durationUs, fm, showFrames),
                 Modifier.weight(1f).semantics { contentDescription = "Time ${fm.timecode(playheadUs)} of ${fm.timecode(durationUs)}" },
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), maxLines = 1,
+                style = timeStyle, maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = timeStyle.fontSize),
             )
             // The keyframe diamond (KF-06), shown while a video, photo or text clip is selected.
             if (keyframe != null) IconButton(onClick = onKeyframe) {

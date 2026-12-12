@@ -54,7 +54,13 @@ open class EditorAccessibilityTest {
         compose.waitForIdle()
     }
 
-    @After fun tearDown() = graph.close()
+    @After fun tearDown() {
+        // Diagnostic: worker threads still busy in app code after a test (a later test once found every
+        // background thread taken). Printed, not asserted.
+        Thread.getAllStackTraces().filter { (t, st) -> t.name.contains("DefaultDispatcher") && st.any { it.className.startsWith("com.vedit") } }
+            .forEach { (t, st) -> println("busy after test: ${t.name} ${t.state}\n  " + st.take(25).joinToString("\n  ")) }
+        graph.close()
+    }
 
     /** Audits the screen (and any dialog or menu over it) and keeps what it finds under [where]. */
     private fun audit(where: String) {
@@ -88,21 +94,36 @@ open class EditorAccessibilityTest {
         }
     }
 
-    @Test fun editorPassesTheAccessibilityAudit() {
+    private fun assertNoProblems() =
+        assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
+
+    @Test fun mainLevelAndGroups() {
         audit("main level")
         for (group in GROUPS) { tool(group); audit(group); described(TOOLBAR_BACK) }
         tool(EFFECTS_TOOL); audit("Effects (browse)"); reset()
+        assertNoProblems()
+    }
 
+    @Test fun videoClipTools() {
         clipTools("video", clip(ClipKind.VIDEO).id, LOOK + listOf("Speed", "Layer", "Blend", "Mask", "Volume", "Fade", "Channels", "Voice effects", "Audio effects"))
+        reset(); assertNoProblems()
+    }
+
+    @Test fun photoSongAndMarkerTools() {
         clipTools("photo", clip(ClipKind.IMAGE).id, LOOK + listOf("Effects", "Filters", "Adjust", "Chroma key"))
         val song = session.manifest.value.timeline.tracks.single { it.kind == TrackKind.AUDIO && it.name == "Audio 2" }.clips.single()
         clipTools("song", song.id, emptyList())
         reset(); vm.actions.selectMarker(session.manifest.value.timeline.markers.single().id); audit("marker tools")
+        reset(); assertNoProblems()
+    }
 
-        reset(); vm.text.addText(); compose.waitForIdle()
+    @Test fun textSheetTabs() {
+        vm.text.addText(); compose.waitForIdle()
         for (tab in TextTab.entries) { vm.text.openTab(tab); audit("text sheet › ${tab.label}") }
-        reset()
+        reset(); assertNoProblems()
+    }
 
+    @Test fun menusAndSheets() {
         described("Project menu"); audit("project menu"); press("Project media, settings and backups")
         described("Video 1 options"); audit("track menu"); press("Rename"); audit("rename dialog"); press("Cancel")
         tool("Add media"); audit("media sheet"); described("Close media")
@@ -111,8 +132,7 @@ open class EditorAccessibilityTest {
         waitFor { vm.export.setup.value != null && vm.export.choices.value != null }
         audit("export sheet")
         described("Close export")
-
-        assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
+        assertNoProblems()
     }
 
     private companion object {

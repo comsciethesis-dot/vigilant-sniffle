@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.vedit.core.model.timeline.TrackEdits
 import androidx.compose.material.icons.Icons
@@ -261,7 +262,7 @@ private fun HeaderRow(
                 // TL-05: a soloed audio track shows an S; only soloed tracks are heard.
                 if (track.solo) {
                     Text(
-                        "S", Modifier.align(Alignment.TopEnd).offset(10.dp, (-4).dp)
+                        "S", Modifier.align(Alignment.TopEnd).wrapContentSize(unbounded = true).offset(10.dp, (-4).dp)
                             .background(SOLO, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
                         fontSize = 9.sp, lineHeight = 10.sp, color = Color.Black,
                     )
@@ -270,7 +271,7 @@ private fun HeaderRow(
                     Modifier.size(11.dp).align(Alignment.TopEnd).offset(6.dp, (-2).dp), tint = MaterialTheme.colorScheme.tertiary)
                 if (layer != null) {
                     Text(
-                        "$layer", Modifier.align(Alignment.TopStart).offset((-12).dp, (-4).dp)
+                        "$layer", Modifier.align(Alignment.TopStart).wrapContentSize(unbounded = true).offset((-12).dp, (-4).dp)
                             .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
                         fontSize = 9.sp, lineHeight = 10.sp, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
