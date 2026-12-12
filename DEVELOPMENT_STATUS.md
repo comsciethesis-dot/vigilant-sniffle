@@ -1,10 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-11, Milestone 7 Part A (AI engine and model manager), 0.7.0-m7a, on `claude/project-thread-o6tq6h`, branched from `main` after PR #19 (Milestone 6 Part B) merged._
+_Last updated: 2026-12-12, Milestone 7 Part A (AI engine and model manager), 0.7.0-m7a, on `claude/project-thread-o6tq6h`, branched from `main` after PR #19 (Milestone 6 Part B) merged._
 
 ## Where milestone work stopped
 
-## Milestone 7 Part A (AI engine and model manager, IMPLEMENTED, CI pending)
+## Milestone 7 Part A (AI engine and model manager, CI fully green)
+
+CI run 48901517958 (workflow_dispatch, commit 981dd63): build job success, unit 762 tests, 759 passed, 0 failed, 3 skipped; manifest check OK (no INTERNET); APK 0.7.0-m7a (versionCode 21) 45,284,703 bytes on `debug-latest`; emulator 54 tests, 52 passed, 0 failed, 2 skipped (4K export, not supported by the emulator's encoder; and the existing skip). `AiEngineTest` 2/2 with real models.
 
 AI-01, AI-02, UI-08, SET-07 IMPLEMENTED; AI-09 IN PROGRESS (CPU only for speech models, with the reason; GPU choice with Part C). User doc: docs/AI.md. Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts".
 
@@ -143,7 +145,7 @@ Built at the owner's request after the phone check: transitions on split clips (
 
 ## Exact next step
 
-0. Milestone 7 Part A: CI (push build, then emulator by workflow_dispatch), PR, merge on fully green CI. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
+0. Milestone 7 Part A: CI fully green (run 48901517958); open the PR and merge. Then Part B (speech tools) and Part C (picture tools); see HANDOFF.md "Next steps".
 
 1. CI for Milestone 6 Part B: push build, then the emulator job (workflow_dispatch); fix, then merge into `main` on fully green CI.
 2. Tell the coordinator Milestone 6 is merged so Milestone 7 (offline AI) can start.

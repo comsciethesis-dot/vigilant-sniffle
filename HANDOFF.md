@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-11 23:59 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part A, AI engine and model manager, 0.7.0-m7a: first CI build pending)._
+_Last updated: 2026-12-12 00:52 UTC, on branch `claude/project-thread-o6tq6h` (Milestone 7 Part A, AI engine and model manager, 0.7.0-m7a: CI fully green, PR next)._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -18,13 +18,13 @@ This is the short entry point for any AI (or person) picking up VEDIT Studio. It
 | Branch | Version | State |
 |---|---|---|
 | `main` | `0.6.1-m6b` (versionCode 20) | Milestones 1 to 6 merged (Milestone 6 Part B in PR #19, 2026-12-11; PR #20 records its CI results). |
-| `claude/project-thread-o6tq6h` | `0.7.0-m7a` (versionCode 21) | Milestone 7 Part A: AI engine, model manager, AI Studio, Settings › AI (AI-01, AI-02, AI-09 speech, UI-08, SET-07). Branched from `main` 873405e. CI pending. |
+| `claude/project-thread-o6tq6h` | `0.7.0-m7a` (versionCode 21) | Milestone 7 Part A: AI engine, model manager, AI Studio, Settings › AI (AI-01, AI-02, AI-09 speech, UI-08, SET-07). Branched from `main` 873405e. CI fully green (run 48901517958). |
 
 The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same debug keystore for every build.
 
 ## Latest work
 
-- **Milestone 7 Part A (AI engine and model manager), IMPLEMENTED, CI pending.** User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts" (engine process, sherpa-onnx from its GitHub release, how models are recognised and stored, CPU only for speech).
+- **Milestone 7 Part A (AI engine and model manager), TESTED on CI (CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped).** User doc: [docs/AI.md](docs/AI.md). Design: DECISIONS.md 2026-12-11 from "Milestone 7 in three parts" (engine process, sherpa-onnx from its GitHub release, how models are recognised and stored, CPU only for speech).
   - Pure model (`:core:model`, package `ai`): `AiModels.kt` (manifest, tasks, roles), `ModelDetector`, `ModelChecks`, `AiJobs.kt` (jobs and events sent as JSON).
   - Storage (`:core:project`, package `ai`): `ModelStore` (`files/models/<id>/model.json`, atomic commit and removal), `ModelImport` (archives via Commons Compress, SHA-256 on the way, zip-slip safe, free-space checks, Cancel).
   - New modules: `:ai:speech` (sherpa-onnx 2.0.4 AAR from GitHub releases, SHA-256 checked; `SherpaModels` builds configs per family), `:ai:runtime` (`AiService` in process `:ai`, `ModelHost`, `ModelJobs`, `AiClient`), `:feature:ai` (`AiStudioScreen`, `AiStudioViewModel`).
@@ -36,11 +36,11 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 - Workflow: `.github/workflows/android.yml` (build job on every push; emulator job on workflow_dispatch). The emulator job now also runs `:ai:runtime:connectedDebugAndroidTest` with downloaded test models; log filter adds `AiEngineTest`, `AiService`, `ModelHost`, `ModelJobs`.
 - `main` (0.6.1-m6b): green on the PR #19 branch (see DEVELOPMENT_STATUS.md).
-- This branch: run 48896512573 stopped at configuration: `:ai:speech/build.gradle.kts` used `java.security` where `java` means the Java extension (fixed with an import). Run 48897732423: everything up to `:feature:ai` compiled; `AiClient`'s methods returned `Handler.post`'s Boolean where AI Studio's actions expect Unit (fixed). Run 48899058953: APK built; `AiStudioTest.modelsAreListedByTaskWithTheirChecksAndActions` expected the cards in the wrong order (the screen lists tasks in their own order, speech to text first); the expectation is fixed. Re-run pending. Local JVM runs (no Android SDK here): `ModelDetectorTest` 9/9, `ModelChecksTest` 6/6, `AiWireTest` 1/1, `ModelImportTest` 8/8; a real Moonshine archive (107 MB) imported locally in 10 s; `SherpaModels` compiled against the real sherpa-onnx 2.0.4 classes.
+- This branch: CI run 48901517958 (commit 981dd63, 0.7.0-m7a): build job green, unit 762 tests, 759 passed, 0 failed, 3 skipped; emulator 54 tests, 52 passed, 0 failed, 2 skipped. On the emulator Moonshine tiny heard "After early nightfall, the yellow lamps would light up here and there…" (archive imported in 23.4 s, loads in 0.7 s, 146.2 MB measured), Silero VAD found the speech after a second of silence (sample 22112), GTCRN cleaned the recording; through the engine process: import, duplicate refusal, verify, rename and remove pass, and a fake model ends the engine process (an ONNX Runtime abort) while the app gets a readable failure. Earlier red runs (48896512573, 48897732423, 48899058953) were a build-script import, a return type and a test expectation, all fixed.
 
 ## Open problems
 
-- Part A has not been built with the Android SDK yet; CI is the first build.
+- A model whose files make the native library abort ends the AI process during import; the app reports it and the model's entry keeps the "last load didn't finish" note for the owner to remove.
 - Imported models can't be used by any tool until Part B (speech tools in the editor).
 - Earlier phone checks still open: colour, transition follow-ups, Milestone 6 Parts A and B, QA-03/QA-05 (DEVELOPMENT_STATUS.md).
 - A 4K export with effects, transitions or colour has never run (the emulator can't encode 4K).
@@ -58,6 +58,6 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## Next steps
 
-1. Get Part A green on CI (push build, then the emulator job by workflow_dispatch), fix, open the PR and merge on fully green CI.
+1. Open the Part A PR and merge it (CI fully green, run 48901517958).
 2. Part B: captions (AI-03, replacing the letter-share `WordTimingSource` estimate with recognised word times), silence detection with cut suggestions (AI-04), text to speech into an audio clip (AI-08), noise reduction (AI-10), all as `AiJob`s in the engine.
 3. Part C: MediaPipe picture tools (AI-05, AI-06, AI-07) and the GPU choice (AI-09).
