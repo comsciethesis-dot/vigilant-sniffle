@@ -53,7 +53,13 @@ open class EditorAccessibilityTest {
             val dump = Thread.getAllStackTraces().filter { (t, st) ->
                 (t.name.contains("DefaultDispatcher") || t.name.contains("arch_disk_io")) && st.none { it.methodName == "park" && it.className.contains("CoroutineScheduler") }
             }.entries.joinToString("\n") { (t, st) -> "${t.name} ${t.state}\n  " + st.take(40).joinToString("\n  ") }
-            throw IllegalStateException("sampleProject stalled; busy threads:\n$dump", e)
+            // And whoever holds the locks those threads wait for, with its stack.
+            val mx = java.lang.management.ManagementFactory.getThreadMXBean()
+            val owners = mx.dumpAllThreads(true, true).filter { it.lockOwnerId >= 0 }.map { it.lockOwnerId }.toSet()
+            val ownerDump = mx.dumpAllThreads(true, true).filter { it.threadId in owners }.joinToString("\n") { i ->
+                "LOCK OWNER ${i.threadName} ${i.threadState}\n  " + i.stackTrace.take(60).joinToString("\n  ")
+            }
+            throw IllegalStateException("sampleProject stalled; lock owners:\n$ownerDump\nbusy threads:\n$dump", e)
         }
         vm = graph.viewModel(project)
         compose.setContent { VeditTheme { EditorScreen({}, {}, {}, vm) } }
