@@ -593,9 +593,9 @@ Milestone 8 Part E ships as 0.8.5-m8e, versionCode 29, same debug keystore, inst
 
 Milestone 9 (release) is split like Milestone 8, each part its own PR merged on fully green CI (build job and emulator job). Part A (0.9.0-m9a): the accessibility pass (UI-09), made checkable: one audit (`core/ui/A11yAudit.kt`) walks a screen's semantics tree and reports anything tappable without a name TalkBack can read, any tap target under 48 dp (the node's whole layout, so Material's minimum interactive size counts), and any text cut off without an ellipsis. Robolectric tests run it at the phone's size at 100% and 200% font size (the largest Android offers) on every screen that can be built in a unit test: editor (main level, every group, clip tools and the panels they open, text sheet tabs, media and export sheets, menus), projects, settings, device capabilities, Effects Studio and AI Studio. Part B (0.9.1-m9b): documentation (QA-06), licensing review of every dependency (QA-07), the feature completion report (QA-08) and a full test pass. Version 1.0.0 is left for after the owner's phone checks, since VERIFIED can only come from the owner.
 
-### 2026-12-12 — Language setting (SET-08) not built
+### 2026-12-12 — Language setting (SET-08): English only
 
-SET-08 (a language choice, SHOULD) is BLOCKED. Every label in the app is English and written in Kotlin, not in string resources, and there is no second language to offer, so a language setting would have one choice: fake UI (hard rule 1). Building it means moving several thousand strings into resources and translating them, which needs the owner to name the language(s) and to accept machine-written translations or supply their own. Android's per-app language screen (Settings › Apps › VEDIT Studio › Language) will then work without an in-app control once `locales_config` lists the languages.
+The owner decided (2026-12-12, "English only") that the app stays in English, so SET-08 (a language choice, SHOULD) is not built; a setting with one choice would be fake UI (hard rule 1). It is marked with a new status, DROPPED (added to CLAUDE.md "Statuses"), for features the owner decided not to have, so it is neither counted as open work nor as BLOCKED.
 
 ### 2026-12-12 — Version code 30
 

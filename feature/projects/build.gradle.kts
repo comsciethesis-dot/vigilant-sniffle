@@ -41,4 +41,8 @@ dependencies {
 // The Robolectric UI tests drive real coroutines and threads; a hang must fail the build, not stall CI.
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(15))
+    testLogging {
+        events("started", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }

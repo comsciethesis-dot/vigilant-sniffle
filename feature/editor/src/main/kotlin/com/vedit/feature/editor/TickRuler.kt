@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -83,7 +84,10 @@ internal fun TickRuler(
     val onReleaseNow by rememberUpdatedState(onRelease)
     val outline = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth().height(RULER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-        FitText(label, Modifier.width(64.dp).padding(start = 12.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
+        // The name's column widens with the phone's font size (up to 96 dp at 200%), and the name shrinks
+        // only as far as it must to keep its words whole (UI-09).
+        val nameWidth = 64.dp + 32.dp * (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f)
+        FitText(label, Modifier.width(nameWidth).padding(start = 12.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, minFontSize = 6.sp)
         Box(
             Modifier.weight(1f).fillMaxHeight()
                 .testTag(rulerTag(label))

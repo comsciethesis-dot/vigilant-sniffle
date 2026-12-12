@@ -324,7 +324,7 @@ Vignette, sharpen and grain are FX-04; before/after is PRV-09.
 | SET-05 | Preview resolution, proxy quality, hardware acceleration | 6 | MUST | IMPLEMENTED | Part A: Settings › Preview: Preview resolution, Proxies (mode), Proxy size, proxy storage with Delete proxy files, Hardware acceleration (`CodecPreference`: off = software video codecs only, refusals name the setting) |
 | SET-06 | Export defaults: resolution, fps, bitrate, codec, folder | 2 | MUST | VERIFIED | Owner: Part C and Part D checklists passed on the GT 50 Pro with 0.2.0-m2d, 2026-12-08 (including divider resize, cancel, long export with the screen off, HDR export). Part D (2026-12-08): Settings › Export defaults: resolution (Same as project or a class), frame rate (Same as project or 24–60), quality (Auto) and save location (Gallery or Choose each time). Bitrate is set by quality. Part B (0.6.1-m6b): Codec default (H.264 or HEVC) added; not yet checked on the phone |
 | SET-07 | AI defaults: model, accelerator, quality | 7 | MUST | IMPLEMENTED | 0.7.0-m7a: Settings › AI (CPU threads, small or full-precision files, accelerator note); default model per task in AI Studio |
-| SET-08 | Language | 9 | SHOULD | BLOCKED | All text is English and in Kotlin code, with no second language; a one-choice setting would be fake UI. Needs the owner to name the language(s) and accept or supply translations (DECISIONS.md 2026-12-12) |
+| SET-08 | Language | 9 | SHOULD | DROPPED | Owner decision 2026-12-12: English only. The app stays in English and has no language setting (DECISIONS.md 2026-12-12) |
 
 ## 17. Testing and release (QA)
 
