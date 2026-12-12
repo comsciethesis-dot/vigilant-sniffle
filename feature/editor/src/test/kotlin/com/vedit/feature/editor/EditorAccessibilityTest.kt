@@ -106,7 +106,11 @@ open class EditorAccessibilityTest {
         described("Project menu"); audit("project menu"); press("Project media, settings and backups")
         described("Video 1 options"); audit("track menu"); press("Rename"); audit("rename dialog"); press("Cancel")
         tool("Add media"); audit("media sheet"); described("Close media")
-        compose.onNode(hasText("Export") and hasClickAction()).performClick(); audit("export sheet")
+        compose.onNode(hasText("Export") and hasClickAction()).performClick(); compose.waitForIdle()
+        // As EditorExportPartBTest: the sheet's setup must finish before the project is closed.
+        waitFor { vm.export.setup.value != null && vm.export.choices.value != null }
+        audit("export sheet")
+        described("Close export")
 
         assertEquals("accessibility problems:\n" + problems.joinToString("\n"), emptyList<String>(), problems.toList())
     }

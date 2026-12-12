@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.Density
  *   content description, or one merged in from its children.
  * - Everything that can be tapped is at least [MIN_TOUCH_DP] in both directions. The size is the
  *   node's whole layout, so Material's minimum interactive size counts, as it does for touches.
- * - No text is cut off without an ellipsis: a label that doesn't fit must at least show that it was
- *   shortened. Text that wraps onto more lines is fine.
+ * - No text is cut off without an ellipsis: a word wider than its box, or text with more lines than
+ *   it may show, must at least show that it was shortened. Text that wraps onto more lines is fine.
  */
 object A11yAudit {
     const val MIN_TOUCH_DP = 48f
@@ -72,8 +72,11 @@ object A11yAudit {
         val action = node.config.getOrNull(SemanticsActions.GetTextLayoutResult) ?: return null
         val results = mutableListOf<TextLayoutResult>()
         runCatching { action.action?.invoke(results) }
+        // Only width and line count: a word wider than its box, or more lines than allowed. Overflowing the
+        // height alone is not used, because line heights round differently from the box on some renderers
+        // and it reported every label on Robolectric.
         return results.firstOrNull { r ->
-            r.hasVisualOverflow && r.layoutInput.overflow == TextOverflow.Clip
+            r.layoutInput.overflow == TextOverflow.Clip && (r.didOverflowWidth || r.multiParagraph.didExceedMaxLines)
         }?.layoutInput?.text?.text
     }
 

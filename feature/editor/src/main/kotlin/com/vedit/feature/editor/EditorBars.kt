@@ -85,7 +85,8 @@ fun EditorTopBar(
             style = MaterialTheme.typography.labelSmall,
             color = if (saveState is AutosaveState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = onExport, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.height(36.dp)) { Text("Export") }
+        // No fixed height: Material keeps a 48 dp touch target around the 40 dp button (UI-09).
+        Button(onClick = onExport, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Export", maxLines = 1) }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Project menu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
