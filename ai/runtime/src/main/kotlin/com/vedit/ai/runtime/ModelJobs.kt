@@ -33,6 +33,7 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
     private val vision = VisionJobs(resolver, store, host)
     private val sound = SoundJobs(resolver)
     private val motion = MotionJobs(resolver)
+    private val analysis = AnalysisJobs(resolver)
 
     fun run(job: AiJob, ctx: JobContext): AiEvent.Finished = when (job) {
         is AiJob.ImportModel -> import(job, ctx)
@@ -69,6 +70,8 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
         is AiJob.FindScenes -> scenes(job, ctx)
         is AiJob.AnalyseShake -> motion.analyseShake(job, ctx)
         is AiJob.TrackSpot -> motion.trackSpot(job, ctx)
+        is AiJob.FindHighlights -> analysis.findHighlights(job, ctx)
+        is AiJob.SampleColors -> analysis.sampleColors(job, ctx)
         is AiJob.FindBeats -> sound.findBeats(job, ctx)
         is AiJob.AlignSound -> sound.align(job, ctx)
         is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator, is AiJob.FindSubject -> {

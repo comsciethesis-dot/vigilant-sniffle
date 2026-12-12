@@ -145,6 +145,21 @@ sealed interface AiJob {
         override val label: String get() = "Finding the subject in ${input.name}"
     }
 
+    /** Sound level and motion in half-second windows of [fromUs]..[untilUs] of video [input] (AI-13, [Highlights]); writes [HighlightMeasures] to [resultPath]. Uses no model. */
+    @Serializable @SerialName("find_highlights")
+    data class FindHighlights(override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val resultPath: String) : AiJob {
+        override val label: String get() = "Finding the highlights in ${input.name}"
+    }
+
+    /**
+     * Sample pixels of [input] for auto enhance (AI-14, `AutoEnhance`): of a photo, or of eight frames spread over
+     * [fromUs]..[untilUs] of a video; writes [ColorSamples] to [resultPath]. Uses no model.
+     */
+    @Serializable @SerialName("sample_colors")
+    data class SampleColors(override val id: String, val input: AiImageInput, val photo: Boolean, val fromUs: Long, val untilUs: Long, val resultPath: String) : AiJob {
+        override val label: String get() = "Looking at the colours of ${input.name}"
+    }
+
     /** Beats in [input] (AUD-15, [BeatTracker]); writes [BeatsFound] to [resultPath]. Uses no model. */
     @Serializable @SerialName("find_beats")
     data class FindBeats(override val id: String, val input: AiAudioInput, val resultPath: String) : AiJob {
@@ -271,3 +286,7 @@ data class CameraMotion(val width: Int, val height: Int, val timesUs: List<Long>
  */
 @Serializable
 data class SpotPath(val timesUs: List<Long>, val xs: List<Int>, val ys: List<Int>, val lostAtUs: Long? = null, val found: Int = 0, val looked: Int = 0)
+
+/** Pixels sampled for auto enhance (AI-14), as packed 0xRRGGBB, from [frames] pictures. */
+@Serializable
+data class ColorSamples(val rgb: List<Int>, val frames: Int)

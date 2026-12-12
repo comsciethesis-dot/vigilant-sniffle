@@ -180,7 +180,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
             ToolbarMode.Level(ToolLevel.MAIN) -> null
             is ToolbarMode.Level -> ({ open(ToolLevel.MAIN) })
             // In a clip sub-level the arrow returns to the clip tools; from the clip tools it deselects.
-            ToolbarMode.Clips -> if (view.clipLevel == ClipLevel.PAUSES) ({ vm.ai.closePauses() }) else if (view.clipLevel == ClipLevel.SCENES) ({ vm.ai.closeScenes() }) else if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
+            ToolbarMode.Clips -> if (view.clipLevel == ClipLevel.PAUSES) ({ vm.ai.closePauses() }) else if (view.clipLevel == ClipLevel.SCENES) ({ vm.ai.closeScenes() }) else if (view.clipLevel == ClipLevel.HIGHLIGHTS) ({ vm.ai.closeHighlights() }) else if (view.clipLevel != null) ({ vm.visual.open(view.clipLevel.parent) }) else ({ a.clearSelection(); open(ToolLevel.MAIN) })
             ToolbarMode.Marker -> ({ a.clearSelection(); open(ToolLevel.MAIN) })
             // From a keyframe the arrow returns to its clip's tools.
             ToolbarMode.Keyframe -> ({ vm.keyframes.deselect() })
@@ -257,7 +257,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     // The Curve level does the same with the selected moving clip (VID-14).
                     if (view.clipLevel == ClipLevel.CURVE) vm.visual.selectedMoving()?.id?.let { timeline.clip(it) }?.let { RampLevelTools(vm, it, view.playheadUs) }
                     else if (view.clipLevel == ClipLevel.MASK) vm.visual.selectedVisual()?.id?.let { timeline.clip(it) }?.takeIf(::maskable)?.let { MaskLevelTools(vm, it) }
-                    else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel) && !SceneLevelTools(vm, view.clipLevel) && !StabilizeLevelTools(vm, timeline, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
+                    else if (!TextLevelTools(vm, view, view.clipLevel) && !AudioClipLevelTools(vm, view.clipLevel) && !AiLevelTools(vm, view.clipLevel) && !SceneLevelTools(vm, view.clipLevel) && !StabilizeLevelTools(vm, timeline, view.clipLevel) && !HighlightLevelTools(vm, view.clipLevel)) ClipLevelTools(vm, view, view.clipLevel)
                 } else if (vm.color.selectedAdjust() != null || vm.color.selectedChroma() != null) {
                     ColorClipTools(vm)
                 } else if (vm.effects.selectedEffect() != null) {

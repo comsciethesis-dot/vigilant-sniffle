@@ -24,6 +24,19 @@ object ColorEdits {
         return EffectEdits.addOnClip(t, clipId, toolId, aboveTrackId = key)
     }
 
+    /**
+     * Auto enhance (AI-14): the Adjust clip of picture clip [clipId] (found or added, as [openOnClip]) gets [values] at its
+     * start, the way the sliders set them. One edit, so one undo step; the Adjust clip is selected.
+     */
+    fun autoEnhance(t: Timeline, fm: FrameMath, clipId: String, values: Map<String, Double>): EditResult {
+        val opened = openOnClip(t, clipId, ColorDefs.ADJUST_ID) as? EditResult.Applied ?: return openOnClip(t, clipId, ColorDefs.ADJUST_ID)
+        val adjust = opened.selection?.singleOrNull()?.let { opened.timeline.clip(it) } ?: return rejected("The Adjust clip could not be made.")
+        return when (val r = EffectEdits.setValuesAt(opened.timeline, fm, adjust.id, adjust.startUs, values)) {
+            is EditResult.Applied -> applied(r.timeline, setOf(adjust.id))
+            is EditResult.Rejected -> r
+        }
+    }
+
     /** The clip of colour tool [toolId] that spans exactly [under] and applies to its layer only, or null. */
     fun existingOn(t: Timeline, under: Clip, toolId: String): Clip? {
         val track = t.trackOf(under.id) ?: return null
