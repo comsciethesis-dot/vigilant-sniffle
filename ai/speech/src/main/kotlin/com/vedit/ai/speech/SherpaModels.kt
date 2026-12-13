@@ -29,6 +29,7 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiRuntime
 import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.CaptionLanguages
 import com.vedit.core.model.ai.ModelRoles
 import java.io.File
 
@@ -102,8 +103,7 @@ object SherpaModels {
     }
 
     /** True for English-only Whisper models, named "*.en" by their makers. */
-    fun englishOnly(m: AiModelManifest): Boolean =
-        m.source.lowercase().contains(".en") || m.files.any { it.path.lowercase().contains(".en-") }
+    fun englishOnly(m: AiModelManifest): Boolean = CaptionLanguages.whisperEnglishOnly(m)
 
     private fun vadConfig(m: AiModelManifest, p: Paths): VadModelConfig = when (m.architecture) {
         "silero" -> VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = p.of(ModelRoles.MODEL), threshold = 0.5f, minSilenceDuration = 0.25f, minSpeechDuration = 0.25f, windowSize = 512, maxSpeechDuration = 20f),

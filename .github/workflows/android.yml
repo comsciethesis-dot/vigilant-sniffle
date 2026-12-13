@@ -236,10 +236,13 @@ jobs:
           curl -fsSL --retry 4 -o silero_vad.onnx "$base/asr-models/silero_vad.onnx"
           curl -fsSL --retry 4 -o gtcrn_simple.onnx "$base/speech-enhancement-models/gtcrn_simple.onnx"
           curl -fsSL --retry 4 -o sherpa-onnx-moonshine-tiny-en-int8.tar.bz2 "$base/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2"
+          # The multilingual Whisper the owner captions with (AI-03 language lock).
+          curl -fsSL --retry 4 -o sherpa-onnx-whisper-tiny.tar.bz2 "$base/asr-models/sherpa-onnx-whisper-tiny.tar.bz2"
           sha256sum -c - <<'SUMS'
           9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  silero_vad.onnx
           e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534  gtcrn_simple.onnx
           d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2  sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+          c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1  sherpa-onnx-whisper-tiny.tar.bz2
           SUMS
           # MediaPipe picture models and two test photos (AI-05, AI-07, AI-09).
           mp=https://storage.googleapis.com/mediapipe-models

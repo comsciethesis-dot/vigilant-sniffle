@@ -25,7 +25,7 @@ object ModelChecks {
      * after the first load.
      */
     fun ramEstimate(files: List<AiModelFile>): Long {
-        val weights = files.filter { it.path.lowercase().let { p -> p.endsWith(".onnx") || p.endsWith(".tflite") || p.endsWith(".bin") || p.endsWith(".task") } }.sumOf { it.bytes }
+        val weights = files.filter { it.path.lowercase().let { p -> p.endsWith(".onnx") || p.endsWith(".weights") || p.endsWith(".tflite") || p.endsWith(".bin") || p.endsWith(".task") } }.sumOf { it.bytes }
         return weights + weights / 2 + RUNTIME_OVERHEAD
     }
 
