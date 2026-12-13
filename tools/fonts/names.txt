@@ -1,0 +1,10 @@
+Modern and Clean|Montserrat,Poppins,Inter,Roboto,Open Sans,Lato,Nunito,Raleway,Work Sans,Manrope,DM Sans,Outfit,Plus Jakarta Sans,Urbanist,Rubik
+Bold and Strong|Anton,Bebas Neue,Oswald,Archivo Black,Barlow Condensed,League Spartan,Teko,Impact,Black Ops One,Staatliches,Alfa Slab One,Bungee,Russo One,Saira Condensed,Big Shoulders Display
+Cinematic and Elegant|Cinzel,Playfair Display,Cormorant Garamond,Bodoni Moda,Libre Baskerville,DM Serif Display,Prata,Marcellus,Forum,Abril Fatface,GFS Didot,Lora,Spectral,Cardo,Old Standard TT
+Aesthetic and Minimalist|Josefin Sans,Quicksand,Comfortaa,Jost,Tenor Sans,Questrial,Mulish,Assistant,Albert Sans,Lexend,Figtree,Epilogue,Sora,Exo 2,Cabin
+Handwritten and Signature|Dancing Script,Pacifico,Great Vibes,Allura,Sacramento,Caveat,Kaushan Script,Satisfy,Yellowtail,Cookie,Lobster,Permanent Marker,Kalam,Patrick Hand,Indie Flower
+Gaming and Futuristic|Orbitron,Audiowide,Michroma,Rajdhani,Chakra Petch,Oxanium,Share Tech Mono,Space Grotesk,Space Mono,Quantico,Electrolize,Aldrich,Titillium Web,Bruno Ace,Exo
+Retro and Vintage|Righteous,Fredoka,Lilita One,Bowlby One SC,Bungee Shade,Monoton,Special Elite,Rye,Graduate,Unica One,Changa One,Passion One,Fascinate,Grenze Gotisch,Barlow
+Subtitle and Readability|Noto Sans,Noto Sans Display,Roboto Condensed,Arial,Helvetica,Source Sans 3,IBM Plex Sans,IBM Plex Mono,Atkinson Hyperlegible,PT Sans,Fira Sans,Public Sans,Hind,Karla,Archivo
+Serif and Editorial|Merriweather,Bitter,Crimson Text,Newsreader,Fraunces,EB Garamond,Alegreya,Vollkorn,Zilla Slab,Arvo,Roboto Slab,Slabo 27px,Inknut Antiqua,Literata,Crimson Pro
+Decorative and Creative|Bangers,Ranchers,Creepster,Nosifer,Press Start 2P,Silkscreen,Faster One,Londrina Solid,Bungee Inline,Chonburi,Grenze,Fascinate Inline,Bowlby One,Rampart One,Changa

@@ -57,7 +57,7 @@ enum class TextTab(val label: String) { FONTS("Fonts"), STYLES("Styles"), ANIMAT
 
 /** The Styles tab's sub-tabs, each with its controls stacked vertically. */
 enum class StyleTab(val label: String) {
-    TEXT("Text"), STROKE("Stroke"), GLOW("Glow"), BACKGROUND("Background"), SHADOW("Shadow"),
+    TEXT("Text"), GRADIENT("Gradient"), STROKE("Stroke"), GLOW("Glow"), BACKGROUND("Background"), SHADOW("Shadow"),
     SPACING("Spacing"), BOLD_ITALIC("Bold italic"), CASE("Case"),
 }
 

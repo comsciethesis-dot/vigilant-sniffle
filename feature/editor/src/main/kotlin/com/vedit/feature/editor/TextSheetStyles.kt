@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.FormatAlignRight
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.FormatItalic
+import androidx.compose.material.icons.outlined.FormatStrikethrough
 import androidx.compose.material.icons.outlined.FormatUnderlined
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilterChip
@@ -111,7 +112,9 @@ private fun StyleControls(vm: EditorViewModel, tab: StyleTab, style: TextStyle) 
             Palette(vm, style, "Colour", { it.strokeColor }) { s, c -> s.copy(strokeColor = c, strokeWidth = if (s.strokeWidth > 0) s.strokeWidth else DEFAULT_STROKE) }
             SheetSlider("Width", "Stroke width", style.strokeWidth.toFloat(), 0f..TextStyle.MAX_STROKE.toFloat(), ::percent,
                 onChange = { v -> preview { it.copy(strokeWidth = v.toDouble()) } }, onDone = done)
+            StrokeLevels(vm, style)
         }
+        StyleTab.GRADIENT -> GradientControls(vm, style)
         StyleTab.GLOW -> {
             SwitchRow("Glow", style.glow) { t.changeStyle { it.copy(glow = !it.glow) } }
             Palette(vm, style, "Colour", { it.glowColor }) { s, c -> s.copy(glow = true, glowColor = c) }
@@ -154,11 +157,16 @@ private fun StyleControls(vm: EditorViewModel, tab: StyleTab, style: TextStyle) 
                     ToggleIcon(icon, "Align ${a.label}", style.align == a) { t.changeStyle { it.copy(align = a) } }
                 }
             }
+            DirectionChoices(vm, style)
         }
-        StyleTab.BOLD_ITALIC -> Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToggleIcon(Icons.Outlined.FormatBold, "Bold", style.bold) { t.changeStyle { it.copy(bold = !it.bold) } }
-            ToggleIcon(Icons.Outlined.FormatItalic, "Italic", style.italic) { t.changeStyle { it.copy(italic = !it.italic) } }
-            ToggleIcon(Icons.Outlined.FormatUnderlined, "Underline", style.underline) { t.changeStyle { it.copy(underline = !it.underline) } }
+        StyleTab.BOLD_ITALIC -> {
+            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleIcon(Icons.Outlined.FormatBold, "Bold", style.bold) { t.changeStyle { it.copy(bold = !it.bold) } }
+                ToggleIcon(Icons.Outlined.FormatItalic, "Italic", style.italic) { t.changeStyle { it.copy(italic = !it.italic) } }
+                ToggleIcon(Icons.Outlined.FormatUnderlined, "Underline", style.underline) { t.changeStyle { it.copy(underline = !it.underline) } }
+                ToggleIcon(Icons.Outlined.FormatStrikethrough, "Strikethrough", style.strikethrough) { t.changeStyle { it.copy(strikethrough = !it.strikethrough) } }
+            }
+            WeightControls(vm, style)
         }
         StyleTab.CASE -> CaseChoices(style.textCase) { c -> t.changeStyle { it.copy(textCase = c) } }
     }

@@ -276,7 +276,7 @@ class EditorTextTest {
         assertNotNull(vm.text.renderer.fonts.fileOf(font.id))
         tool("Style")
         compose.onAllNodes(hasText("Fonts") and hasClickAction() and !hasSetTextAction())[0].performClick(); compose.waitForIdle()
-        compose.onNodeWithContentDescription("Fonts Imported").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Fonts My Fonts").performClick(); compose.waitForIdle()
         compose.onNodeWithContentDescription("Font MyFont").assertExistsCompat()
         compose.onAllNodesWithContentDescription("Font Lato").assertCountEquals(0)
     }

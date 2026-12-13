@@ -24,7 +24,7 @@ class ManifestV22Test {
         assertTrue(clips.none { it.lasting })
         val v22Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v22 field is added", v21Json, stripV22(v22Json))
-        assertEquals("the migration writes exactly what the v22 code writes", v22Json, Migrations.v21ToV22(v21Json))
+        assertEquals("the migration writes exactly what the v22 code writes", stripV23(v22Json), Migrations.v21ToV22(v21Json))
     }
 
     @Test fun aV21FileWithLastingTextIsRefused() {

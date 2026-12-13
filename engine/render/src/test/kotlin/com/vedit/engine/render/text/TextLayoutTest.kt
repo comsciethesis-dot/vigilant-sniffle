@@ -93,7 +93,7 @@ class TextLayoutTest {
 
     @Test fun importCopiesAValidFontAndRefusesOtherFiles() {
         val reg = FontRegistry(context.assets, dir)
-        val font = context.assets.open("fonts/Anton-Regular.ttf").use { reg.import(it, "Anton-Regular.ttf") }
+        val font = context.assets.open("fonts/Anton-Regular.ttf").use { reg.import(it, "Anton-Regular.ttf") }.font
         assertTrue(font.id.startsWith(BundledFonts.IMPORTED_PREFIX))
         assertEquals("Anton-Regular", font.name)
         assertEquals(font.name, reg.imported().single().name)

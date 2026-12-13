@@ -182,15 +182,16 @@ The sheet replaces the timeline and toolbar; the preview stays above it with the
 
 - **Text field** at the top. The ⤢ button opens it full screen for long text; ✓ (or Back) finishes. Typing shows on the preview at once and is one undo step.
 - **Handle**: drag it up for nearly the full height, down to just the field. It opens at half height.
-- **Fonts**: search, chips **All**, **Imported**, **Sans**, **Serif**, **Handwriting**, **Display**, and a grid where each font's name is written in that font. **Import font** (first tile) picks a TTF or OTF file; it is copied into the app, so the project keeps working if the file is moved.
+- **Fonts**: 150 built-in fonts (list and licences: [FONTS.md](FONTS.md)). Search, **A–Z** (alphabetical instead of the list's order), **My text** (each tile shows your text instead of the font's name), chips **All**, **Favourites**, **Recent**, **My Fonts** (imported), then the ten groups (Modern & Clean, Bold & Strong, Cinematic & Elegant, Aesthetic & Minimalist, Handwritten & Signature, Gaming & Futuristic, Retro & Vintage, Subtitle & Readability, Serif & Editorial, Decorative & Creative). A two-column grid where each font is drawn in its own typeface; tap to apply (one undo step; everything else in the style is kept), ☆ to add it to Favourites. **Import font** (first tile) picks a TTF or OTF file; it is checked and copied into the app, so the project keeps working if the file is moved; the same file imported again is recognised and not copied twice. An imported font's ⋮ menu has **Rename** (only the name shown changes) and **Delete** (projects that use it then report it missing). Impact, Arial and Helvetica can't be shipped; Antonio, Arimo and Hanken Grotesk stand in for them and say so in their names.
 - **Styles**: a row of quick "Aa" looks (**None** resets), then sub-tabs, each with its controls one under another:
   - **Text**: colour (palette, or **Custom** with hue, saturation, brightness), size, opacity
-  - **Stroke**: colour, width
+  - **Gradient**: on/off, ready-made gradients, two to five colours (pick a colour's number to change it, **Add**, **Remove**), angle; opacity still applies
+  - **Stroke**: colour, width, thickness levels (Off, Thin, Medium, Thick, Extra thick)
   - **Glow**: on/off, colour, intensity, size
   - **Background**: on/off, colour, opacity, corner radius, padding
   - **Shadow**: on/off, colour, opacity, blur, distance, angle
-  - **Spacing**: letter spacing, line spacing, alignment left / centre / right
-  - **Bold italic**: **B**, **I**, **U** (underline)
+  - **Spacing**: letter spacing, line spacing, alignment left / centre / right, direction (Auto, Left to right, Right to left)
+  - **Bold italic**: **B**, **I**, **U** (underline), **S** (strikethrough), and **Weight** from Thin 100 to Black 1000 (fonts with every weight change smoothly; Regular-and-Bold fonts switch to Bold from 600; others get a drawn bold). Bold adds 300 to the weight.
   - **Case**: As typed, UPPER, lower, Title (the text you typed is kept)
   Sliders preview live; letting go is one undo step.
 - **Presets**: built-in looks (they keep the size and alignment), **Save current style** (kept in the app for all projects), and your saved styles with a ✕ to delete.

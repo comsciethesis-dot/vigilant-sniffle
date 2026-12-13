@@ -9,6 +9,10 @@ import kotlin.math.sin
 @Serializable
 enum class TextAlign(val label: String) { LEFT("Left"), CENTER("Centre"), RIGHT("Right") }
 
+/** Which way lines run (TXT-15): from the text itself (first strong letter), left to right, or right to left. */
+@Serializable
+enum class TextDirection(val label: String) { AUTO("Auto"), LTR("Left to right"), RTL("Right to left") }
+
 /**
  * Letter case applied when the text is laid out (M3 Part B2); the words the owner typed are kept as typed.
  * Locale-independent ([Locale.ROOT]), so a layout never depends on the phone's language.
@@ -93,6 +97,18 @@ data class TextStyle(
     val glowIntensity: Double = 0.7,
     /** Glow radius as a fraction of the size. */
     val glowSize: Double = 0.2,
+    /** Font weight, 100 (thin) to 1000 (black); 400 is regular (TXT-15, schema 23). [bold] adds 300 on top. */
+    val weight: Int = 400,
+    /** A line through the letters (TXT-15, schema 23). */
+    val strikethrough: Boolean = false,
+    /** Which way lines run (TXT-15, schema 23). */
+    val direction: TextDirection = TextDirection.AUTO,
+    /** Fill the letters with [gradientColors] instead of [color] (TXT-15, schema 23); [textOpacity] still applies. */
+    val gradient: Boolean = false,
+    /** Two to [MAX_GRADIENT_COLORS] colours, evenly spaced along [gradientAngle]. */
+    val gradientColors: List<Long> = DEFAULT_GRADIENT,
+    /** Direction of the gradient, in degrees clockwise from "left to right" (90 = top to bottom). */
+    val gradientAngle: Double = 0.0,
 ) {
     /** The shadow's offset in reference units (x right, y down). */
     fun shadowDx(): Double = shadowOffset * size * cos(Math.toRadians(shadowAngle))
@@ -114,6 +130,12 @@ data class TextStyle(
         boxPadding = boxPadding.coerceIn(0.0, MAX_BOX_PADDING),
         glowIntensity = glowIntensity.coerceIn(0.0, 1.0),
         glowSize = glowSize.coerceIn(0.0, MAX_GLOW_SIZE),
+        weight = weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT),
+        gradientColors = when {
+            gradientColors.size < 2 -> (gradientColors + DEFAULT_GRADIENT).take(2)
+            else -> gradientColors.take(MAX_GRADIENT_COLORS)
+        },
+        gradientAngle = ((gradientAngle % 360.0) + 360.0) % 360.0,
     )
 
     companion object {
@@ -127,34 +149,12 @@ data class TextStyle(
         /** Longest shadow distance (v4's longest diagonal offset, 0.5 × √2, fits). */
         const val MAX_SHADOW_DISTANCE = 0.75
         const val MAX_GLOW_SIZE = 0.6
+        const val MIN_WEIGHT = 100
+        const val MAX_WEIGHT = 1000
+        const val MAX_GRADIENT_COLORS = 5
+        val DEFAULT_GRADIENT: List<Long> = listOf(0xFFFFEB3B, 0xFFFF4081)
         val SUBTITLE_DEFAULT = TextStyle(size = 52.0, box = true, boxOpacity = 0.55, boxRadius = 0.15)
     }
-}
-
-/** The fonts that ship with the app (TXT-02). All SIL Open Font License 1.1; see DEPENDENCIES.md. */
-object BundledFonts {
-    const val DEFAULT = "lato"
-
-    /** Groups shown as chips in the Fonts tab (M3 Part B2). */
-    enum class Category(val label: String) { SANS("Sans"), SERIF("Serif"), HANDWRITING("Handwriting"), DISPLAY("Display"), MONO("Mono") }
-
-    /** Id, name shown to the owner, asset file of the regular face, asset file of the bold face (or null: synthetic bold), group. */
-    data class Font(val id: String, val name: String, val regular: String, val bold: String?, val category: Category)
-
-    val ALL: List<Font> = listOf(
-        Font("lato", "Lato", "Lato-Regular.ttf", "Lato-Bold.ttf", Category.SANS),
-        Font("anton", "Anton", "Anton-Regular.ttf", null, Category.DISPLAY),
-        Font("bebas", "Bebas Neue", "BebasNeue-Regular.ttf", null, Category.DISPLAY),
-        Font("abril", "Abril Fatface", "AbrilFatface-Regular.ttf", null, Category.SERIF),
-        Font("pacifico", "Pacifico", "Pacifico-Regular.ttf", null, Category.HANDWRITING),
-        Font("spacemono", "Space Mono", "SpaceMono-Regular.ttf", "SpaceMono-Bold.ttf", Category.MONO),
-    )
-
-    fun byId(id: String): Font? = ALL.firstOrNull { it.id == id }
-
-    fun isImported(id: String): Boolean = id.startsWith(IMPORTED_PREFIX)
-
-    const val IMPORTED_PREFIX = "u-"
 }
 
 /** Ready-made looks (TXT-06): applied as a whole, keeping the font size and alignment. */
