@@ -1,8 +1,18 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, backlog item 2 Part B (KF-11), 0.11.1-b2b, on `claude/project-thread-9zbnvv`._
+_Last updated: 2026-12-13, cleaner background removal edges (AI-05, AI-06), 0.11.2-edges, on `claude/project-thread-8qylie`._
 
 ## Where milestone work stopped
+
+## Cleaner background removal edges (AI-05, AI-06), 0.11.2-edges
+
+Design: DECISIONS.md 2026-12-13 "Cleaner background removal edges". Local JVM (side settings file, no Android SDK here): `MatteRefinerTest` 8/8 and all `:core:model` tests. Android modules (`VideoMatte`, `VisionJobs`) build only on CI. CI: pending.
+
+Phone checks (GT 50 Pro), pending for the owner:
+1. Run Remove background again on the same talking-head clip: the shirt edge should be smooth, with no blue patches by the hair or the hand.
+2. Edges should not shimmer during playback, and a fast hand movement should not leave a trail.
+3. Note how long the cut-out job takes compared with before (it does a little more work per frame); playback and export speed should be the same.
+4. Remove background on a photo: same clean edge.
 
 ## Backlog item 2 (Alight Motion-style keyframes with easing curves)
 
