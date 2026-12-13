@@ -9,7 +9,7 @@ _Last updated: 2026-12-13, backlog item 2 Part B (KF-11), 0.11.1-b2b, on `claude
 Plan and design: DECISIONS.md 2026-12-13 "Backlog item 2 Part A".
 
 - **Part A (KF-09 engine, KF-10 curve editor), 0.11.0-b2a.** `:core:model` and `:core:project` compile and all their tests pass locally (566, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49079855160 (commit c4fdf8e, 0.11.0-b2a): unit 923 tests, 919 passed, 0 failed, 4 skipped; emulator 75 tests, 73 passed, 0 failed, 2 skipped.
-- **Part B (KF-11, per-property keyframes), 0.11.1-b2b.** `:core:model` and `:core:project` tests pass locally (579). CI: pending. Part A merged in PR #35.
+- **Part B (KF-11, per-property keyframes), 0.11.1-b2b.** `:core:model` and `:core:project` tests pass locally (579). CI run 49084997985 (commit 9d177f6, 0.11.1-b2b): unit 934 tests, 930 passed, 0 failed, 4 skipped; emulator 76 tests, 74 passed, 0 failed, 2 skipped; PR #36. Part A merged in PR #35.
 - **Phone checks for Part B (owner, GT 50 Pro), pending:**
   6. Select a photo › Transform › Advanced › Position: tap the diamond at the right of the tabs, move the playhead 2 s and drag the photo: only position moves between the two keys.
   7. On the Rotate tab, tap its diamond at a third time and turn the photo at a fourth: rotation moves on its own beat; position keeps its own.
