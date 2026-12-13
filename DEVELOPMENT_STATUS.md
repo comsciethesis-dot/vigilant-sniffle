@@ -8,8 +8,8 @@ _Last updated: 2026-12-13, backlog item 2 Part A (KF-09, KF-10), 0.11.0-b2a, on 
 
 Plan and design: DECISIONS.md 2026-12-13 "Backlog item 2 Part A".
 
-- **Part A (KF-09 engine, KF-10 curve editor), 0.11.0-b2a.** `:core:model` and `:core:project` compile and all their tests pass locally (566, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI: pending.
-- **Part B (per-property keyframe times):** not started; needs the owner's go-ahead (HANDOFF.md Next steps).
+- **Part A (KF-09 engine, KF-10 curve editor), 0.11.0-b2a.** `:core:model` and `:core:project` compile and all their tests pass locally (566, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49079855160 (commit c4fdf8e, 0.11.0-b2a): unit 923 tests, 919 passed, 0 failed, 4 skipped; emulator 75 tests, 73 passed, 0 failed, 2 skipped.
+- **Part B (per-property keyframe times):** owner said yes (2026-12-13); next PR.
 - **Phone checks (owner, GT 50 Pro), pending:**
   1. Open a project saved by the previous version: every keyframed clip moves exactly as before.
   2. Keyframe a photo's position from left to centre, select the first diamond, tap **Overshoot**: in the preview it slides past the centre and settles back; export a 3 s clip and compare.
