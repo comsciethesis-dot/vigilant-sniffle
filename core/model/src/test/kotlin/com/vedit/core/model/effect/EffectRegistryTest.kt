@@ -20,14 +20,18 @@ class EffectRegistryTest {
             "Teal & Orange", "Noir", "Infrared", "Cross Process", "Hue Cycle", "Comic", "Oil Paint", "Watercolor", "Pixel Drip", "Hex Mosaic",
             "Prism", "CRT TV", "LED Screen", "Shockwave", "Spin Blur", "Heat Haze", "Underwater", "Film Burn", "Bokeh", "Light Rays",
         ),
+        EffectGroup.BODY to listOf(
+            "Neon Outline", "Glow Aura", "Shadow Clone", "Color Pop", "Background Blur", "Spotlight", "Fire Edge", "Sparkle Edge",
+            "Electric Edge", "Hologram", "Rainbow Body", "Background Colour",
+        ),
     )
 
-    @Test fun holdsAll83EffectsWithExactNamesGroupsAndOrder() {
-        assertEquals(83, EffectRegistry.ALL.size)
+    @Test fun holdsAll95EffectsWithExactNamesGroupsAndOrder() {
+        assertEquals(95, EffectRegistry.ALL.size)
         assertEquals(expected.keys.toList(), EffectGroup.entries.toList())
         assertEquals(expected.values.flatten(), EffectRegistry.ALL.map { it.name })
         for ((group, names) in expected) assertEquals(group.label, names, EffectRegistry.inGroup(group).map { it.name })
-        assertEquals("ids are unique", 83, EffectRegistry.ALL.map { it.id }.toSet().size)
+        assertEquals("ids are unique", 95, EffectRegistry.ALL.map { it.id }.toSet().size)
         EffectRegistry.ALL.forEach { assertTrue("${it.name} has a description", it.description.length in 20..140) }
     }
 
@@ -78,6 +82,18 @@ class EffectRegistryTest {
             assertTrue("${d.name} is new", older.none { it.name.equals(d.name, ignoreCase = true) || it.id == d.id })
             assertTrue("${d.name} has no flashing", !d.flashing)
         }
+    }
+
+    /** FX-15: twelve body effects, only in a video clip's Style tab: not in the library, its groups or its search. */
+    @Test fun bodyEffectsAreOnlyInTheStyleTab() {
+        val body = EffectRegistry.inGroup(EffectGroup.BODY)
+        assertEquals(12, body.size)
+        assertTrue(body.all { it.needsBody } && EffectRegistry.ALL.filter { it.needsBody } == body)
+        assertEquals(EffectGroup.entries - EffectGroup.BODY, EffectGroup.LIBRARY)
+        assertEquals(83, EffectRegistry.LIBRARY.size)
+        assertTrue(EffectRegistry.LIBRARY.none { it.needsBody })
+        assertTrue(EffectRegistry.search("glow").none { it.needsBody })
+        assertTrue(EffectRegistry.search("neon outline").isEmpty())
     }
 
     @Test fun searchMatchesNamesIgnoringCaseAndSpaces() {

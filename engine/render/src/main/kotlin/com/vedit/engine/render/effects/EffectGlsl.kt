@@ -6,7 +6,7 @@ package com.vedit.engine.render.effects
  * same as the model's points). Lengths the model hands over are in canvas heights; [H] and [toH] convert.
  *
  * Inputs: `uSrc` is the previous pass's result (the effect's input for the first pass), `uOrig` the effect's
- * input; both are premultiplied RGBA. `uP[0..15]` are the effect's drive slots ([com.vedit.core.model.effect.EffectDrive]),
+ * input; both are premultiplied RGBA. `uMask` is the clip's person matte for body effects (FX-15; [M]). `uP[0..15]` are the effect's drive slots ([com.vedit.core.model.effect.EffectDrive]),
  * `uStep` its noise step and `uSeed` the clip's seed, so every random pattern depends only on seed and time.
  * `uEdge` is what shows where a moved picture leaves the frame: opaque (the whole canvas: its mirror image is
  * shown, and split gaps are black) or transparent (one layer, so the layers below show). Output is premultiplied.
@@ -26,6 +26,7 @@ precision highp float;
 precision highp int;
 uniform sampler2D uSrc;
 uniform sampler2D uOrig;
+uniform sampler2D uMask;
 uniform vec2 uRes;
 uniform float uAspect;
 uniform float uP[16];
@@ -53,6 +54,8 @@ vec4 SE(vec2 c) {
 }
 // The effect's input.
 vec4 O(vec2 c) { return texture(uOrig, T(clamp(c, 0.0, 1.0))); }
+// Where the person is (FX-15 body effects only): the clip's person matte, 0..1; 0 outside the canvas.
+float M(vec2 c) { return outside(c) ? 0.0 : texture(uMask, T(c)).a; }
 // Lengths in canvas heights <-> canvas coordinates.
 vec2 H(vec2 h) { return vec2(h.x / uAspect, h.y); }
 vec2 toH(vec2 c) { return vec2(c.x * uAspect, c.y); }

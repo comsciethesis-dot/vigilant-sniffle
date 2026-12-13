@@ -64,7 +64,7 @@ data class VideoEffect(
 /**
  * The registry of every video effect (FX-01..FX-07, FX-12, FX-14), group by group: the owner's 52 effects in 9 groups,
  * each group followed by its new effects of the second set ([EffectCatalogD]), then the 20 Style effects
- * ([EffectCatalogE]): 83 in all.
+ * ([EffectCatalogE]) and the 12 body effects ([EffectCatalogF]): 95 in all. The library lists [LIBRARY] (83).
  */
 object EffectRegistry {
     private val FIRST: List<List<EffectDef>> = listOf(
@@ -73,7 +73,7 @@ object EffectRegistry {
         EffectCatalogC.SPLIT, EffectCatalogC.LIGHT, EffectCatalogC.PARTY,
     )
 
-    val ALL: List<EffectDef> = FIRST.flatMap { list -> list + EffectCatalogD.of(list.first().group) } + EffectCatalogE.ALL
+    val ALL: List<EffectDef> = FIRST.flatMap { list -> list + EffectCatalogD.of(list.first().group) } + EffectCatalogE.ALL + EffectCatalogF.ALL
 
     private val byId: Map<String, EffectDef> = (ALL + ColorDefs.ALL).associateBy { it.id }
 
@@ -86,11 +86,14 @@ object EffectRegistry {
 
     fun inGroup(group: EffectGroup): List<EffectDef> = ALL.filter { it.group == group }
 
+    /** The Effects library's effects: all but the body effects, which only a video clip's Style tab offers. */
+    val LIBRARY: List<EffectDef> = ALL.filter { !it.needsBody }
+
     /** Effects whose name contains [query] (case and spaces ignored), in registry order; all for a blank query. */
     fun search(query: String): List<EffectDef> {
         val q = query.lowercase().filter { !it.isWhitespace() }
-        if (q.isEmpty()) return ALL
-        return ALL.filter { it.name.lowercase().filter { c -> !c.isWhitespace() }.contains(q) }
+        if (q.isEmpty()) return LIBRARY
+        return LIBRARY.filter { it.name.lowercase().filter { c -> !c.isWhitespace() }.contains(q) }
     }
 
     /**

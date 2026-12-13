@@ -340,6 +340,12 @@ The full list of the 52 effects, their settings and the rules they keep is in [E
 - **Selected video or photo clip › Style** (FX-14): the Style panel replaces the timeline, with the **Video effects**
   tab: None and 20 moving tiles. A tile puts that effect on the clip (an effect clip spanning it, on its layer only),
   another replaces it, None removes it; sliders above the tiles set its strength and other numbers.
+- **Selected video clip › Style › Body effects** (FX-15): 12 effects around the person (Neon Outline, Glow Aura,
+  Shadow Clone, Colour Pop, Background Blur, Spotlight, Fire Edge, Sparkle Edge, Electric Edge, Hologram, Rainbow
+  Body, Background Colour). The first one finds the person in the clip with the image segmentation model imported in
+  AI Studio (a progress card while it runs); the clip keeps its whole picture, and the original file is not changed.
+  A clip has at most one body effect and one video effect; None on each tab removes that one. Undo takes the effect
+  and the person matte off together. Photos and freeze frames have no Body tab.
 - **Effects** in the bottom navigation: Effects Studio, with Try on my video and Add to project.
 - **Settings › Preview › Show preview speed:** frames per second in the preview's top-right corner.
 

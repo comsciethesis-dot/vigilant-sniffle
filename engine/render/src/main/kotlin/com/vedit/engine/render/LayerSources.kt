@@ -34,6 +34,11 @@ internal class LayerSource(
     val proxy: Boolean = false,
     /** A packed-alpha video (AI-06): upright picture coordinates to its alpha's texture coordinates; null otherwise. */
     val uprightToMatte: FloatArray? = null,
+    /**
+     * Body effects (FX-15): a clip whose packed alpha is only its person matte draws its whole picture with [program];
+     * this program draws the matte (the person, premultiplied) for the effects. Null otherwise.
+     */
+    val matteProgram: LayerProgram? = null,
 )
 
 /**
@@ -92,8 +97,11 @@ internal class LayerSources(
             if (packed != null) {
                 // AI-06: the picture and its alpha share one coded frame; the program reads both halves.
                 val along = 2 * (if (packed == PackedAlpha.BELOW) m.height ?: h else m.width ?: w)
-                return LayerSource(videoPrograms.packedAlpha(), d.texture, d.texMatrix(rotation, TexCoords.packed(packed, false, along)), w, h,
-                    Transfer.SDR, d.fullRange, proxy != null, d.texMatrix(rotation, TexCoords.packed(packed, true, along)))
+                val picture = d.texMatrix(rotation, TexCoords.packed(packed, false, along))
+                val matte = d.texMatrix(rotation, TexCoords.packed(packed, true, along))
+                // FX-15: the whole picture shows; the matte is drawn only for body effects.
+                if (layer.bodyMatte) return LayerSource(videoPrograms.forTransfer(Transfer.SDR), d.texture, picture, w, h, Transfer.SDR, d.fullRange, proxy != null, matte, videoPrograms.packedAlpha())
+                return LayerSource(videoPrograms.packedAlpha(), d.texture, picture, w, h, Transfer.SDR, d.fullRange, proxy != null, matte)
             }
             return LayerSource(videoPrograms.forTransfer(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange, proxy != null)
         }

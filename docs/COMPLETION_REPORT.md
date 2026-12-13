@@ -25,12 +25,12 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 |---|---|
 | VERIFIED | 86 |
 | TESTED | 97 |
-| IMPLEMENTED | 34 |
+| IMPLEMENTED | 35 |
 | IN PROGRESS | 3 |
 | NOT STARTED | 4 |
 | BLOCKED | 5 |
 | DROPPED | 1 |
-| **Total** | **230** |
+| **Total** | **231** |
 
 | Milestone | VERIFIED | TESTED | IMPLEMENTED | IN PROGRESS | NOT STARTED | BLOCKED | DROPPED |
 |---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 | 2 | 21 | 19 | 4 | 1 | 0 | 0 | 0 |
 | 3 | 21 | 17 | 1 | 0 | 3 | 0 | 0 |
 | 4 | 10 | 4 | 0 | 0 | 0 | 0 | 0 |
-| 5 | 12 | 13 | 1 | 0 | 0 | 0 | 0 |
+| 5 | 12 | 13 | 2 | 0 | 0 | 0 | 0 |
 | 6 | 0 | 13 | 3 | 2 | 0 | 0 | 0 |
 | 7 | 0 | 9 | 2 | 0 | 0 | 0 | 0 |
 | 8 | 0 | 11 | 1 | 0 | 0 | 5 | 0 |

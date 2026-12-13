@@ -20,6 +20,7 @@ private class FxProgram(fragment: String) {
     val aPos = GLES30.glGetAttribLocation(program, "aPos")
     val uSrc = loc("uSrc")
     val uOrig = loc("uOrig")
+    val uMask = loc("uMask")
     val uRes = loc("uRes")
     val uAspect = loc("uAspect")
     val uP = loc("uP")
@@ -50,17 +51,19 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
     /**
      * Draws [fx] applied to [input] into [output]. [aspect] is the canvas width / height; [opaqueEdge] is true for
      * the whole canvas (a moved picture leaves black behind) and false for one layer (transparent, so the layers
-     * below show).
+     * below show). [mask] is the person matte of the layer a body effect (FX-15) is on, drawn like the layer; a body
+     * effect without one is refused with the reason, and the caller reports it.
      */
-    fun apply(fx: ActiveEffect, input: RenderTexture, output: RenderTexture, aspect: Float, opaqueEdge: Boolean) {
+    fun apply(fx: ActiveEffect, input: RenderTexture, output: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture? = null) {
         if (ColorDefs.isColorTool(fx.def.id)) return color.apply(fx, input, output, lutOf)
+        if (fx.def.needsBody && mask == null) throw IllegalStateException(NO_MATTE)
         val passes = EffectPasses.of(fx.def.id)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (passes.isEmpty()) copy(input, output)
         var src = input
         for ((i, pass) in passes.withIndex()) {
             val dst = if (i == passes.lastIndex) output else pool.acquire(input.width, input.height)
-            draw(pass, fx, src, input, dst, aspect, opaqueEdge)
+            draw(pass, fx, src, input, dst, aspect, opaqueEdge, mask)
             if (src !== input) pool.release(src)
             src = dst
         }
@@ -71,7 +74,7 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         particles.draw(particleData, n, aspect)
     }
 
-    private fun draw(pass: FxPass, fx: ActiveEffect, src: RenderTexture, orig: RenderTexture, dst: RenderTexture, aspect: Float, opaqueEdge: Boolean) {
+    private fun draw(pass: FxPass, fx: ActiveEffect, src: RenderTexture, orig: RenderTexture, dst: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture?) {
         val prog = when (pass) {
             is FxPass.Frag -> program(EffectGlsl.fragment(pass.body))
             is FxPass.Blur -> program(EffectGlsl.BLUR)
@@ -84,6 +87,11 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, orig.texture)
         GLES30.glUniform1i(prog.uOrig, 1)
+        if (mask != null && prog.uMask >= 0) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mask.texture)
+            GLES30.glUniform1i(prog.uMask, 2)
+        }
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glUniform2f(prog.uRes, dst.width.toFloat(), dst.height.toFloat())
         GLES30.glUniform1f(prog.uAspect, aspect)
@@ -101,6 +109,10 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         GLES30.glVertexAttribPointer(prog.aPos, 2, GLES30.GL_FLOAT, false, 0, QUAD)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisableVertexAttribArray(prog.aPos)
+        if (mask != null && prog.uMask >= 0) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        }
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -123,8 +135,11 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         particles.release()
     }
 
-    private companion object {
-        val QUAD: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    companion object {
+        /** Why a body effect drew nothing: its layer has no person matte. */
+        const val NO_MATTE = "Body effects need the person found first: apply them from the video clip's Style › Body effects."
+
+        private val QUAD: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }
     }
 }

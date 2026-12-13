@@ -18,7 +18,7 @@ object ReplaceEdits {
         t.lockedReason(t.trackIdsOf(group))?.let { return rejected(it) }
         val kind = if (source.type == MediaType.IMAGE) ClipKind.IMAGE else ClipKind.VIDEO
         val replaced = clip.copy(
-            mediaId = source.mediaId, kind = kind, sourceInUs = 0,
+            mediaId = source.mediaId, kind = kind, sourceInUs = 0, bodyMatte = false,
             sourceDurationUs = if (kind == ClipKind.IMAGE) null else source.durationUs,
             speedPercent = if (kind == ClipKind.IMAGE) Speed.NORMAL else clip.speedPercent,
             speedCurve = if (kind == ClipKind.IMAGE) null else clip.speedCurve,

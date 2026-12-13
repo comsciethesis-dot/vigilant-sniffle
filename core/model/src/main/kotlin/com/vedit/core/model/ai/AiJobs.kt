@@ -202,7 +202,10 @@ data class VideoCutout(
     val durationUs: Long,
     val frames: Int,
     val subjectShare: Double,
-)
+) {
+    /** One frame's length, on average (what [com.vedit.core.model.timeline.CutoutEdits.show] allows as a late start). */
+    val frameUs: Long get() = durationUs / frames.coerceAtLeast(1)
+}
 
 /** What a reversal (VID-15) wrote: its length, its picture frames, and whether it has the sound too. */
 @Serializable

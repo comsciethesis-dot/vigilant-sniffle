@@ -139,7 +139,7 @@ class EditorEffectsTest {
             val b = node(d).fetchSemanticsNode().boundsInRoot
             assertTrue("$d is 48 dp", b.height / compose.density.density >= 47.5f && b.width / compose.density.density >= 47.5f)
         }
-        for (g in EffectGroup.entries) compose.onNodeWithTag(effectGroupTag(g)).assertExists()
+        for (g in EffectGroup.LIBRARY) compose.onNodeWithTag(effectGroupTag(g)).assertExists()
         // Basic first: its effects in the owner's order, four per row, with full names.
         val basic = EffectRegistry.inGroup(EffectGroup.BASIC)
         val shown = basic.map { tile(it.name).fetchSemanticsNode().boundsInRoot }
@@ -149,7 +149,7 @@ class EditorEffectsTest {
         assertEquals(shown[0].left, shown[4].left, 1f)
         compose.onNodeWithText("Soft Glow").assertExists()
         // Every group lists exactly its effects; the ten groups hold all 83.
-        assertEquals(83, EffectGroup.entries.sumOf { EffectRegistry.inGroup(it).size })
+        assertEquals(83, EffectGroup.LIBRARY.sumOf { EffectRegistry.inGroup(it).size })
         group(EffectGroup.PARTY)
         for (d in EffectRegistry.inGroup(EffectGroup.PARTY)) tile(d.name).assertExists()
         // Tiles move, and only tiles on screen ask for frames.

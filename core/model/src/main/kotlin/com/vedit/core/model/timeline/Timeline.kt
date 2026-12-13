@@ -128,6 +128,11 @@ data class Clip(
     /** A colour clip's colour (PRJ-23), opaque ARGB; null for every other clip. Schema v24. */
     val color: Int? = null,
     /**
+     * Body effects (FX-15): the clip shows a packed-alpha copy of its video (AI-06) whose alpha is the person found by the
+     * segmenter, but draws its whole picture; the alpha only tells body effects where the person is. Schema v24.
+     */
+    val bodyMatte: Boolean = false,
+    /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
      */
