@@ -1,6 +1,6 @@
 # Video effects (Milestone 5 Part A)
 
-VEDIT Studio has 52 video effects in 9 groups. Every effect is drawn inside `Compositor.renderFrame`, the one function
+VEDIT Studio has 63 video effects in 9 groups (the owner's 52, then 11 more in the second set, listed last in their groups). Every effect is drawn inside `Compositor.renderFrame`, the one function
 that draws both the preview and the export, so an effect always looks the same in both.
 
 ## Using effects in the editor
@@ -63,6 +63,10 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Grain | Adds moving film grain, in grey or in colour. | Strength: 0 to 100% (default 40%) · Size: 0 to 100% (default 30%) · Type: Mono, Colour (default Mono) |
 | Soft Glow | A dreamy haze: a blurred copy screened over the picture. | Strength: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) |
 | Bloom | Bright areas bleed light into their surroundings. | Strength: 0 to 100% (default 60%) · Threshold: 0 to 100% (default 60%) · Tint: any colour (default #FFFFFF) |
+| Duotone | The picture in two colours: one for the shadows, one for the highlights. | Shadows: any colour (default #1B1464) · Highlights: any colour (default #FFB347) · Strength: 0 to 100% (default 100%) |
+| Sketch | The picture as a pencil drawing: dark outlines on white paper. | Strength: 0 to 100% (default 85%) · Detail: 0 to 100% (default 50%) |
+| Emboss | The picture pressed into grey metal, lit from one side. | Strength: 0 to 100% (default 80%) · Light angle: 0 to 360° (default 135°) |
+| Letterbox | Bars across the top and bottom, for a wide cinema look. | Bar height: 0 to 100% (default 40%) · Colour: any colour (default #000000) |
 
 ### Lens
 
@@ -75,6 +79,7 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Fisheye | A wide-angle barrel lens that bends straight lines round a circle. | Strength: 0 to 100% (default 60%) |
 | Lens Flare | A sun-like light with a streak, halo and ghosts across the frame. | Brightness: 0 to 100% (default 60%) · Light position: a place on the picture (default 25% across, 22% down) · Colour: any colour (default #FFB65C) |
 | Chromatic Aberration | Red and blue fringes split apart towards the edges, like a cheap lens. | Strength: 0 to 100% (default 40%) · Mode: Radial, Horizontal (default Radial) |
+| Double Vision | Two faint copies of the picture drift apart and back, as if seeing double. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 30%) |
 
 ### Retro
 
@@ -87,6 +92,9 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Dust | Specks of dust and lint flicker over the film. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) |
 | Scan Lines | Dark horizontal lines and a phosphor mask, like an old CRT screen. | Strength: 0 to 100% (default 50%) · Line size: 0 to 100% (default 30%) |
 | 8-bit | Big pixels and a few dithered colours, like an old game console. | Pixel size: 0 to 100% (default 40%) · Colours: 0 to 100% (default 30%) |
+| Posterize | Fewer colours, in flat bands like a screen print. | Levels: 2 to 12 (default 4) |
+| Halftone | The picture printed in round dots, like an old newspaper or comic. | Dot size: 0 to 100% (default 35%) · Ink: Colour, Black (default Colour) |
+| Night Vision | Bright green night-vision scope with grain and dark edges. | Strength: 0 to 100% (default 100%) · Grain: 0 to 100% (default 40%) |
 
 ### Glitch
 
@@ -121,6 +129,7 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Pinch | Squeezes the picture inwards towards a point. | Strength: 0 to 100% (default 60%) · Size: 0 to 100% (default 50%) · Centre: a place on the picture (default the centre) |
 | Kaleidoscope | Mirrored wedges repeat round the centre, slowly turning. | Segments: 2 to 12 (default 6) · Angle: 0 to 360° (default 0°) · Spin: 0 to 100% (default 20%) |
 | Mirror | One half of the picture is reflected onto the other. | Direction: Left to right, Right to left, Top to bottom, Bottom to top (default Left to right) · Position: 0 to 100% (default 50%) |
+| Glass Tiles | The picture seen through a wall of square glass blocks. | Tile size: 0 to 100% (default 40%) · Strength: 0 to 100% (default 50%) |
 
 ### Split
 
@@ -140,6 +149,8 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Strobe | Hard light-and-dark pulses, like a strobe light (kept slow for comfort). (flashes at most 3 times a second) | Speed: 0 to 100% (default 50%) · Strength: 0 to 100% (default 60%) |
 | Sparkle | Little star-shaped glints twinkle all over the picture. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) · Colour: any colour (default #FFF4C2) |
 | Rainbow Light | Soft rainbow-coloured light drifts across the picture. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 40%) · Angle: 0 to 360° (default 45°) |
+| Thermal | False colours like a heat camera: dark blue cold, through red, to white hot. | Strength: 0 to 100% (default 100%) |
+| Fog | Soft banks of fog drift slowly across the picture. | Amount: 0 to 100% (default 55%) · Speed: 0 to 100% (default 30%) · Colour: any colour (default #DDE3EA) |
 
 ### Party
 
@@ -149,7 +160,6 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Disco Lights | Coloured spotlights sweep over a dimmed picture, with a soft beat. (flashes at most 3 times a second) | Strength: 0 to 100% (default 60%) · Speed: 0 to 100% (default 40%) |
 | Snow | Soft snowflakes drift down, blown by the wind. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) · Wind: -100 to 100 (default 0) |
 | Rain | Streaks of rain fall at a slant over a darker, stormy picture. (particles) | Amount: 0 to 100% (default 60%) · Slant: -40 to 40° (default 10°) · Speed: 0 to 100% (default 50%) |
-
 
 ## Memory and speed
 

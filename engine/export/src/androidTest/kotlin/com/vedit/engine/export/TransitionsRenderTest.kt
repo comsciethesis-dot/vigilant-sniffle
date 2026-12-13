@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * M5 Part B acceptance on a device or emulator: all 16 transitions draw through Compositor.renderFrame (the shader
+ * M5 Part B acceptance on a device or emulator: all 30 transitions draw through Compositor.renderFrame (the shader
  * compiles on a real GL ES driver), show the outgoing picture before the transition, the incoming one after it, and
  * something visibly different from both halfway through; and 6 transitions export what renderFrame draws (YUV 4:2:0
  * PSNR ≥ 30 dB at 3 moments each).
@@ -64,7 +64,7 @@ class TransitionsRenderTest {
         return Timeline(listOf(Track("v", TrackKind.VIDEO, "Video 1", clips, transitions = trs)), nextId = 100)
     }
 
-    @Test fun all16TransitionsGoFromTheFirstPictureToTheSecond() {
+    @Test fun allTransitionsGoFromTheFirstPictureToTheSecond() {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 360, FrameRate.FPS_30)
         val media = pictures(640, 360)
         val plain = ParityHarness.render(context, media, settings.resolution, timeline("crossfade"), listOf(500_000L, 3_500_000L))
@@ -84,14 +84,19 @@ class TransitionsRenderTest {
         }
     }
 
-    @Test fun sixTransitionsExportWhatRenderFrameDraws() {
+    @Test fun sixTransitionsExportWhatRenderFrameDraws() = exportMatches(PARITY, "transitions.mp4")
+
+    /** FX-13: five of the second set (a wipe pattern, a slide, block, warp and blur passes) export what renderFrame draws. */
+    @Test fun secondSetTransitionsExportWhatRenderFrameDraws() = exportMatches(listOf("checkerboard", "squeeze", "pixelate", "swirl", "zoom_blur"), "transitions-2.mp4")
+
+    private fun exportMatches(ids: List<String>, fileName: String) {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 720, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
         val media = pictures(960, 540)
-        val t = timeline(PARITY.first(), count = PARITY.size + 1, kinds = PARITY)
-        val out = File(dir, "transitions.mp4")
+        val t = timeline(ids.first(), count = ids.size + 1, kinds = ids)
+        val out = File(dir, fileName)
         export(settings, t, media, out)
-        val times = PARITY.indices.flatMap { i ->
+        val times = ids.indices.flatMap { i ->
             val cut = 2_000_000L * (i + 1)
             listOf(cut - 300_000, cut, cut + 300_000).map { fm.timeOf(fm.frameOf(it)) }
         }
@@ -101,8 +106,8 @@ class TransitionsRenderTest {
                 val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
                 val psnr = ParityHarness.psnrYuv420(expected[i], got)
                 val rgb = ParityHarness.psnr(expected[i], got)
-                Log.i(TAG, "${PARITY[i / 3]} PSNR at $time µs: %.2f dB (YUV 4:2:0), %.2f dB (RGB)".format(psnr, rgb))
-                assertTrue("${PARITY[i / 3]} at $time µs: PSNR $psnr dB (YUV 4:2:0), $rgb dB (RGB)", psnr >= 30.0)
+                Log.i(TAG, "${ids[i / 3]} PSNR at $time µs: %.2f dB (YUV 4:2:0), %.2f dB (RGB)".format(psnr, rgb))
+                assertTrue("${ids[i / 3]} at $time µs: PSNR $psnr dB (YUV 4:2:0), $rgb dB (RGB)", psnr >= 30.0)
             }
         }
     }

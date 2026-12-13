@@ -4,26 +4,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** FX-01: the registry holds the owner's 52 effects with their exact names, groups and order, and valid settings. */
+/** FX-01, FX-12: the registry holds the owner's 52 effects and the 11 of the second set with their exact names, groups and order, and valid settings. */
 class EffectRegistryTest {
     private val expected = linkedMapOf(
-        EffectGroup.BASIC to listOf("Blur", "Sharpen", "Vignette", "Grain", "Soft Glow", "Bloom"),
-        EffectGroup.LENS to listOf("Lens Blur", "Zoom Blur", "Motion Blur", "Tilt Shift", "Fisheye", "Lens Flare", "Chromatic Aberration"),
-        EffectGroup.RETRO to listOf("VHS", "Old Film", "Film Scratches", "Light Leaks", "Dust", "Scan Lines", "8-bit"),
+        EffectGroup.BASIC to listOf("Blur", "Sharpen", "Vignette", "Grain", "Soft Glow", "Bloom", "Duotone", "Sketch", "Emboss", "Letterbox"),
+        EffectGroup.LENS to listOf("Lens Blur", "Zoom Blur", "Motion Blur", "Tilt Shift", "Fisheye", "Lens Flare", "Chromatic Aberration", "Double Vision"),
+        EffectGroup.RETRO to listOf("VHS", "Old Film", "Film Scratches", "Light Leaks", "Dust", "Scan Lines", "8-bit", "Posterize", "Halftone", "Night Vision"),
         EffectGroup.GLITCH to listOf("Glitch", "RGB Split", "Pixelate", "Block Glitch", "Digital Noise", "Signal Lost"),
         EffectGroup.MOTION to listOf("Camera Shake", "Zoom Pulse", "Swing", "Wobble", "Heartbeat", "Slow Zoom"),
-        EffectGroup.DISTORT to listOf("Wave", "Ripple", "Swirl", "Bulge", "Pinch", "Kaleidoscope", "Mirror"),
+        EffectGroup.DISTORT to listOf("Wave", "Ripple", "Swirl", "Bulge", "Pinch", "Kaleidoscope", "Mirror", "Glass Tiles"),
         EffectGroup.SPLIT to listOf("Split 2", "Split 4", "Split 9"),
-        EffectGroup.LIGHT to listOf("Neon Edges", "Light Sweep", "Flash", "Strobe", "Sparkle", "Rainbow Light"),
+        EffectGroup.LIGHT to listOf("Neon Edges", "Light Sweep", "Flash", "Strobe", "Sparkle", "Rainbow Light", "Thermal", "Fog"),
         EffectGroup.PARTY to listOf("Confetti", "Disco Lights", "Snow", "Rain"),
     )
 
-    @Test fun holdsAll52EffectsWithExactNamesGroupsAndOrder() {
-        assertEquals(52, EffectRegistry.ALL.size)
+    @Test fun holdsAll63EffectsWithExactNamesGroupsAndOrder() {
+        assertEquals(63, EffectRegistry.ALL.size)
         assertEquals(expected.keys.toList(), EffectGroup.entries.toList())
         assertEquals(expected.values.flatten(), EffectRegistry.ALL.map { it.name })
         for ((group, names) in expected) assertEquals(group.label, names, EffectRegistry.inGroup(group).map { it.name })
-        assertEquals("ids are unique", 52, EffectRegistry.ALL.map { it.id }.toSet().size)
+        assertEquals("ids are unique", 63, EffectRegistry.ALL.map { it.id }.toSet().size)
         EffectRegistry.ALL.forEach { assertTrue("${it.name} has a description", it.description.length in 20..140) }
     }
 
@@ -69,7 +69,7 @@ class EffectRegistryTest {
         assertEquals(listOf("Blur", "Lens Blur", "Zoom Blur", "Motion Blur"), EffectRegistry.search("blur").map { it.name })
         assertEquals(listOf("Light Leaks", "Light Sweep", "Rainbow Light", "Disco Lights"), EffectRegistry.search("LIGHT").map { it.name })
         assertEquals(listOf("RGB Split"), EffectRegistry.search("rgbsp").map { it.name })
-        assertEquals(52, EffectRegistry.search("  ").size)
+        assertEquals(63, EffectRegistry.search("  ").size)
         assertTrue(EffectRegistry.search("xyz").isEmpty())
     }
 }

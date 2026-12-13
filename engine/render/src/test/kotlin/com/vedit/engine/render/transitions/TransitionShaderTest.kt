@@ -8,14 +8,14 @@ import org.junit.Test
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** FX-08..FX-10: the transition shader covers every kind, and compiles as GLSL ES 3.00. */
+/** FX-08..FX-10, FX-13: the transition shader covers every kind, and compiles as GLSL ES 3.00. */
 class TransitionShaderTest {
     @Test fun everyKindHasABranchInTheShader() {
         val last = TransitionRegistry.ALL.maxOf { it.shader }
         for (k in 0 until last) assertTrue("kind $k", TransitionGlsl.FRAGMENT.contains("uKind == $k"))
         // The last kind is the shader's final else.
         assertTrue(!TransitionGlsl.FRAGMENT.contains("uKind == $last"))
-        assertEquals(16, TransitionRegistry.ALL.size)
+        assertEquals(30, TransitionRegistry.ALL.size)
     }
 
     @Test fun directionsMoveTheWayTheirNamesSay() {

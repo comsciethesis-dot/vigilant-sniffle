@@ -44,7 +44,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * M5 Part A acceptance on a device or emulator: every one of the 52 effects renders through Compositor.renderFrame,
+ * M5 Part A acceptance on a device or emulator: every one of the 63 effects renders through Compositor.renderFrame,
  * visibly changes a detailed test frame and differs from every other effect; 15 effects (one with Strength keyframed
  * 0 → 100) export what renderFrame draws (YUV 4:2:0 PSNR ≥ 30 dB at 3 times each); and a 4K export with 3 stacked effects
  * completes within the measured graphics memory budget.
@@ -66,7 +66,7 @@ class EffectsRenderTest {
         nextId = 100,
     )
 
-    @Test fun all52EffectsRenderChangeTheTestFrameAndDifferFromEachOther() {
+    @Test fun allEffectsRenderChangeTheTestFrameAndDifferFromEachOther() {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 360, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
         val media = testFrame(960, 540)
@@ -139,6 +139,35 @@ class EffectsRenderTest {
         val grow = ParityHarness.psnr(expected[v], expected[v + 2])
         Log.i(TAG, "Vignette strength 0 → 100: %.2f dB between start and end".format(grow))
         assertTrue("keyframed strength changes the picture ($grow dB)", grow < VISIBLE_DB)
+    }
+
+    /** FX-12: eight effects of the second set export what renderFrame draws (YUV 4:2:0 PSNR ≥ 30 dB at 3 times each). */
+    @Test fun secondSetEffectsExportWhatRenderFrameDraws() {
+        val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 720, FrameRate.FPS_30)
+        val fm = FrameMath(settings.frameRate)
+        val media = testFrame(960, 540)
+        val clipUs = fm.timeOf(18)
+        val ids = listOf("duotone", "emboss", "letterbox", "double_vision", "posterize", "glass_tiles", "thermal", "fog")
+        var t = backgroundOf(ids.size, clipUs)
+        val clips = ArrayList<Clip>()
+        for ((i, id) in ids.withIndex()) {
+            val r = EffectEdits.add(t, fm, clipUs * i, id) as EditResult.Applied
+            t = r.timeline
+            clips += t.clip(r.selection!!.single())!!
+        }
+        val out = File(dir, "effects-2.mp4")
+        export(settings, t, media, out)
+        val times = clips.flatMap { c -> listOf(c.startUs + fm.timeOf(2), c.startUs + fm.timeOf(9), c.endUs - fm.timeOf(2)) }
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnrYuv420(expected[i], got)
+                val rgb = ParityHarness.psnr(expected[i], got)
+                Log.i(TAG, "${ids[i / 3]} PSNR at $time µs: %.2f dB (YUV 4:2:0), %.2f dB (RGB)".format(psnr, rgb))
+                assertTrue("${ids[i / 3]} at $time µs: PSNR $psnr dB (YUV 4:2:0), $rgb dB (RGB)", psnr >= 30.0)
+            }
+        }
     }
 
     @Test fun a4kExportWithThreeStackedEffectsCompletes() {
