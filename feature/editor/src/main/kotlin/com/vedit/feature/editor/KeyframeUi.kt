@@ -105,6 +105,9 @@ internal fun KeyframeClipTools(vm: EditorViewModel) {
 @Composable
 internal fun CurveEditorPanel(vm: EditorViewModel) {
     val k = vm.keyframes
+    // Observed here, so a preset or a drag redraws the panel (it takes only the view model, so its caller skips it).
+    val session = vm.session ?: return
+    session.manifest.collectAsState().value
     val kf = k.selected() ?: return
     val next = k.nextAfterSelected()
     val stored = kf.timing
