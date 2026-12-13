@@ -16,6 +16,8 @@ import com.vedit.core.model.ai.AiRuntime
 import com.vedit.core.model.ai.AiTask
 import com.vedit.core.model.ai.AiWire
 import com.vedit.core.model.ai.Detections
+import com.vedit.core.model.ai.MatteRefiner
+import com.vedit.core.model.ai.PackedAlphaMath
 import com.vedit.core.model.ai.VideoCutout
 import com.vedit.core.project.ai.ModelJobCancelled
 import com.vedit.core.project.ai.ModelStore
@@ -73,6 +75,10 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
             val kept = alpha.count { it >= 0.5f }.toDouble() / alpha.size
             if (kept < MIN_SUBJECT) throw JobFailure("${m.name} found no subject in \"${job.input.name}\" (${"%.1f".format(kept * 100)}% of the picture). It is made for ${subjectOf(seg)}.")
             if (ctx.cancelled) throw ModelJobCancelled()
+            ctx.progress(0.6f, "Cleaning up the edges")
+            val (gw, gh) = PackedAlphaMath.analysisSize(pic.width, pic.height, MatteRefiner.WORK_SIDE)
+            val refined = MatteRefiner(overTime = false).refine(alpha, pic.width, pic.height, lumaOf(pic, gw, gh), gw, gh)
+            if (ctx.cancelled) throw ModelJobCancelled()
             ctx.progress(0.7f, "Writing the cut-out")
             val w = pic.width
             val row = IntArray(w)
@@ -81,7 +87,8 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
                 for (y in 0 until pic.height) {
                     pic.getPixels(row, 0, w, 0, y, w, 1)
                     for (x in 0 until w) {
-                        val a = ((row[x] ushr 24) * alpha[y * w + x] + 0.5f).toInt().coerceIn(0, 255)
+                        val m = if (gw == w && gh == pic.height) refined[y * w + x] else PackedAlphaMath.sample(refined, gw, gh, (x + 0.5) / w, (y + 0.5) / pic.height)
+                        val a = ((row[x] ushr 24) * m + 0.5f).toInt().coerceIn(0, 255)
                         row[x] = (a shl 24) or (row[x] and 0xFFFFFF)
                     }
                     out.setPixels(row, 0, w, 0, y, w, 1)
@@ -103,6 +110,21 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
             return AiEvent.Finished(job.id, "Cut out the subject (${"%.0f".format(kept * 100)}% of the picture) with ${m.name}.", m.id, job.outPath)
         } finally {
             pic.recycle()
+        }
+    }
+
+    /** [pic]'s luma (BT.709, 0..1) scaled to [w] × [h], the guide for [MatteRefiner]. */
+    private fun lumaOf(pic: Bitmap, w: Int, h: Int): FloatArray {
+        val small = if (w == pic.width && h == pic.height) pic else Bitmap.createScaledBitmap(pic, w, h, true)
+        try {
+            val px = IntArray(w * h)
+            small.getPixels(px, 0, w, 0, 0, w, h)
+            return FloatArray(w * h) { k ->
+                val c = px[k]
+                (0.2126f * ((c shr 16) and 0xFF) + 0.7152f * ((c shr 8) and 0xFF) + 0.0722f * (c and 0xFF)) / 255f
+            }
+        } finally {
+            if (small !== pic) small.recycle()
         }
     }
 
