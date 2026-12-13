@@ -10,6 +10,19 @@ Cause and fix: HANDOFF.md "Latest work", DECISIONS.md 2026-12-13 "A cut-out may 
 
 Phone check (GT 50 Pro), pending for the owner: run Remove background on the same 3 s clip (593802.mp4); the cut-out should now replace the picture, with no red error, and the sound should stay in sync.
 
+## Colour clips (PRJ-23), 0.12.4-colourclip
+
+Owner report 2026-12-13: the colour picked for a new project had no item on the timeline and showed behind photos and videos that were moved or made smaller. Now the colour is a colour clip (CapCut-style) and the canvas is black. Design: DECISIONS.md 2026-12-13 "Colour clips replace the canvas colour (PRJ-23)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (495 and 129, JVM, through a side settings file; no Android SDK here), including `ColorClipsTest` 6/6 and `ManifestV24Test` 6/6. Android modules build only on CI: CI run 49147370427 (commit 3da5caf, 0.12.4-colourclip): unit 993 tests, 989 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (including `ColourClipRenderTest`). After merging `main` (PR #42): CI run 49151097222 (commit 9e3d15b, `main` with PR #42 merged in): unit 1002 tests, 998 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped. Merged in PR #44. Exact next step: the phone checks below.
+
+Phone checks for the owner (GT 50 Pro):
+1. New project › 9:16 portrait › under **Or start with a colour** pick a colour (or type a hex) › **Start with this colour**: the editor opens with a 5-second block of that colour on the main track, and the preview shows the colour.
+2. Tap the colour block: it is selected; drag its ends to make it longer or shorter; **Duration** sets an exact length; **Colour** changes it (try a few swatches); **Delete** removes it and the preview goes black.
+3. With the playhead on the colour clip, **Add media** › pick a photo or video: it goes on the main track right after the colour, not on top of it. Move or shrink that photo or video: black shows around it, not the colour.
+4. **Overlay** a photo while the playhead is on the colour clip: the photo sits on a track above the colour clip; shrink it: the colour shows around it. Export: the video matches the preview.
+5. **Colour clip** on the main bar adds a new colour block at the playhead in the last colour you chose.
+6. New project › **Add videos and photos**: no colour clip is made and the canvas is black.
+7. Open a project you made on a coloured canvas (0.11.3 to 0.12.3): it looks the same as before; its colour is now a block on a new bottom track under everything; delete it if you don't want the colour.
+
 ## Caption languages and bigger Whisper models (AI-03, AI-01), 0.12.3-langs
 
 The owner's answer 2026-12-13. Design: DECISIONS.md 2026-12-13 "Caption languages and every Whisper size". What builds: nothing locally (Google's Maven is blocked in this session); CI run 49143654268 (commit 58ce500, 0.12.3-langs, with main's app icon merged in): unit 988 tests, 984 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped (`SpeechJobsTest.whisperCaptionsKeepOneLanguage`: Whisper tiny in 1.87 s, both pieces English, the chosen-English run too). Exact next step: merge PR #42.

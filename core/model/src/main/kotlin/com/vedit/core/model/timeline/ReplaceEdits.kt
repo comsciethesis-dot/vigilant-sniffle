@@ -12,7 +12,7 @@ import com.vedit.core.model.MediaType
 object ReplaceEdits {
     fun replace(t: Timeline, fm: FrameMath, clipId: String, source: MediaSource): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        if (clip.kind == ClipKind.AUDIO) return rejected("Replace works on video and photo clips.")
+        if (clip.kind == ClipKind.AUDIO) return rejected("Replace works on video, photo and colour clips.")
         if (source.type == MediaType.AUDIO) return rejected("Pick a video or photo to replace this clip.")
         val group = t.withLinked(listOf(clipId))
         t.lockedReason(t.trackIdsOf(group))?.let { return rejected(it) }
@@ -24,6 +24,8 @@ object ReplaceEdits {
             speedCurve = if (kind == ClipKind.IMAGE) null else clip.speedCurve,
             stabilization = null,
             frozen = false,
+            // A colour clip (PRJ-23) replaced by a file becomes that file's clip.
+            color = null,
         )
         fm.maxFramesFrom(replaced)?.let { max ->
             if (fm.frames(replaced) > max) {

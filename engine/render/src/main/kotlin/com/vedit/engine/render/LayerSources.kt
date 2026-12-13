@@ -97,6 +97,12 @@ internal class LayerSources(
             }
             return LayerSource(videoPrograms.forTransfer(d.transfer), d.texture, d.texMatrix(rotation), w, h, d.transfer, d.fullRange, proxy != null)
         }
+        if (layer.kind == ClipKind.COLOR) {
+            // A colour clip (PRJ-23): one pixel of its colour, stretched over its canvas-sized picture.
+            val m = layer.media.metadata
+            val tex = photos.solid(layer.media.id, layer.color ?: com.vedit.core.model.CanvasColor.BLACK)
+            return LayerSource(photo, tex.texture, TexCoords.photo(), m.width ?: p.canvas.width, m.height ?: p.canvas.height, Transfer.SDR, false)
+        }
         // Photos are decoded upright, at most at the size they can be shown on this canvas.
         val zoom = maxOf(1.0, layer.visual.scale * maxOf(layer.visual.scaleX, layer.visual.scaleY))
         val maxW = maxOf(1, (p.canvas.width * scale * zoom).toInt()).coerceAtMost(p.canvas.width * 2)

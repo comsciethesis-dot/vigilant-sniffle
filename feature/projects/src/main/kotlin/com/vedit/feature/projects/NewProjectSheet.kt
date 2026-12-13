@@ -49,9 +49,9 @@ import com.vedit.core.model.Resolution
 const val NEW_PROJECT_SHEET_TAG = "new-project-sheet"
 
 /**
- * New project (PRJ-01, PRJ-22), full screen: the canvas shape and its colour, shown on a preview of the canvas, then
- * either the photo picker ([onPickMedia]: the project is made from the picks, as before) or [onColourOnly]: an empty
- * project on that colour, for overlays and text. Starts from the last choice; closing it creates nothing.
+ * New project (PRJ-01, PRJ-22, PRJ-23), full screen: the canvas shape, then either the photo picker ([onPickMedia]: the
+ * project is made from the picks, on a black canvas) or a colour and [onColourOnly]: a project whose timeline starts with
+ * a 5 s colour clip of that colour, for overlays and text. Starts from the last choice; closing it creates nothing.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -86,23 +86,23 @@ fun NewProjectSheet(initial: NewProjectChoice, onPickMedia: (NewProjectChoice) -
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Label("Background colour")
+                Button(onClick = { onPickMedia(choice) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp)) {
+                    Text("Add videos and photos")
+                }
+                Label("Or start with a colour")
                 Text(
-                    "Shows wherever the canvas is empty, in the preview and the export. You can change it later in Project settings.",
+                    "A 5-second colour clip on the timeline. You can trim, stretch or delete it, and videos and photos you add go after it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CanvasColourPicker(choice.background, { choice = choice.copy(background = it) }, Modifier.padding(top = 4.dp))
-                Button(onClick = { onPickMedia(choice) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp)) {
-                    Text("Add videos and photos")
-                }
                 OutlinedButton(
                     onClick = { onColourOnly(choice) }, enabled = !choice.original,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp),
-                ) { Text("Start with just the colour") }
+                ) { Text("Start with this colour") }
                 if (choice.original) {
                     Text(
-                        "To start with just the colour, pick a shape such as 9:16 portrait.",
+                        "To start with a colour, pick a shape such as 9:16 portrait.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

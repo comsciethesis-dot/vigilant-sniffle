@@ -157,10 +157,12 @@ fun DrawScope.drawTimeline(s: TimelineScene) {
 
 private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Float, r: Float, top: Float, h: Float) {
     val item = s.media[clip.mediaId]
-    val missing = !clip.isText && !clip.isEffect && (clip.mediaId in s.missing || item == null)
+    val missing = !clip.isText && !clip.isEffect && !clip.isColor && (clip.mediaId in s.missing || item == null)
     val base = when {
         missing -> s.colors.missing
         clip.isEffect -> EFFECT_CLIP
+        // A colour clip (PRJ-23) is a bar of its own colour.
+        clip.isColor -> Color(clip.color ?: 0xFF000000.toInt())
         clip.kind == ClipKind.TEXT -> TEXT_CLIP
         clip.kind == ClipKind.SUBTITLE -> SUBTITLE_CLIP
         clip.kind == ClipKind.VIDEO -> s.colors.video
@@ -177,7 +179,7 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
             ClipKind.VIDEO -> s.strips[clip.mediaId]?.let { drawStrip(s, clip, it, visL, visR, top, h, alpha) }
             ClipKind.IMAGE -> s.photos[clip.mediaId]?.let { drawPhoto(it, visL, visR, l, top, h, alpha) }
             ClipKind.AUDIO -> s.waveforms[clip.mediaId]?.let { drawWave(s, clip, it, visL, visR, top, h, if (clip.id in s.silent) s.colors.waveMuted else s.colors.wave) }
-            ClipKind.TEXT, ClipKind.SUBTITLE, ClipKind.EFFECT -> Unit
+            ClipKind.TEXT, ClipKind.SUBTITLE, ClipKind.EFFECT, ClipKind.COLOR -> Unit
         }
         if (clip.kind == ClipKind.AUDIO) {
             drawFades(s, clip, l, r, top, h)
@@ -188,6 +190,7 @@ private fun DrawScope.drawClip(s: TimelineScene, track: Track, clip: Clip, l: Fl
             clip.isText -> clip.text.orEmpty().replace('\n', ' ')
             // Effect clips are purple bars with the effect's name (FX-01).
             clip.isEffect -> effectLabel(clip)
+            clip.isColor -> "Colour ${com.vedit.core.model.CanvasColor.toHex(clip.color ?: 0)}"
             else -> item?.displayName ?: "Unknown media"
         }
         val label = if (missing) "Offline: $name" else name

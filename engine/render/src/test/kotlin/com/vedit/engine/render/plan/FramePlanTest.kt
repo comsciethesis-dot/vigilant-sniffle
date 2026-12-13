@@ -50,6 +50,25 @@ class FramePlanTest {
         return t
     }
 
+    /** PRJ-23: a colour clip is an opaque, canvas-sized picture with no project media, drawn from its colour. */
+    @Test fun aColourClipIsAnOpaqueCanvasSizedLayerThatHidesWhatIsBelow() {
+        val orange = com.vedit.core.model.CanvasColor.rgb(255, 85, 0)
+        var t = ClipPlacement.addMedia(Timeline(), fm, source(base), 0).ok()
+        t = com.vedit.core.model.timeline.ColorClips.add(t, fm, orange, 0).ok()
+        val colour = t.tracksOf(TrackKind.VIDEO).first().clips.single()
+        val plan = FramePlanner.plan(t, media, vertical, 1_000_000)
+        assertEquals("the colour covers the video below it, which is not decoded", listOf(colour.id), plan.layers.map { it.clipId })
+        assertEquals(emptyList<LayerProblem>(), plan.problems)
+        val layer = plan.layers.single()
+        assertEquals(orange, layer.color)
+        assertTrue(layer.opaque)
+        assertEquals(1080 to 1920, layer.media.metadata.width to layer.media.metadata.height)
+        assertTrue(layer.hidesBelow(vertical.width, vertical.height))
+        // Made smaller, it no longer hides the video.
+        val small = t.copy(tracks = t.tracks.map { tr -> tr.copy(clips = tr.clips.map { if (it.id == colour.id) it.copy(visual = it.visual.copy(scale = 0.5)) else it }) })
+        assertEquals(2, FramePlanner.plan(small, media, vertical, 1_000_000).layers.size)
+    }
+
     @Test fun activeClipsAndTrackOrder() {
         val t = twoTracks()
         assertEquals(listOf("Video 2", "Video 1"), t.tracksOf(TrackKind.VIDEO).map { it.name })

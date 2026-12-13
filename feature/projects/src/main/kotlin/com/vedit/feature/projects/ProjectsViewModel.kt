@@ -20,6 +20,7 @@ import com.vedit.core.model.AutoFormat
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.ClipPlacement
+import com.vedit.core.model.timeline.ColorClips
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.MediaSource
 import com.vedit.feature.media.ImportFailure
@@ -45,10 +46,13 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
-/** What the new-project sheet chose (PRJ-22): the canvas shape (or Original) and its colour. */
+/** What the new-project sheet chose (PRJ-22, PRJ-23): the canvas shape (or Original) and the colour of a colour clip. */
 data class NewProjectChoice(val aspect: AspectRatio, val original: Boolean, val background: Int) {
-    /** Where the project starts: 1080p and 30 fps until a first video decides ([AutoFormat]). */
-    fun base(): ProjectSettings = ProjectSettings.of(aspect, AutoFormat.FALLBACK_SHORT_SIDE, AutoFormat.FALLBACK_RATE, original, background)
+    /**
+     * Where the project starts: 1080p and 30 fps until a first video decides ([AutoFormat]), on a black canvas. The colour
+     * is never the canvas's: it becomes a colour clip ([ColorClips]) when the project starts with just the colour.
+     */
+    fun base(): ProjectSettings = ProjectSettings.of(aspect, AutoFormat.FALLBACK_SHORT_SIDE, AutoFormat.FALLBACK_RATE, original)
 
     companion object {
         fun from(s: AppSettings) = NewProjectChoice(s.defaultAspect, s.defaultOriginal, s.defaultBackground)
@@ -172,9 +176,10 @@ class ProjectsViewModel @Inject constructor(
     }
 
     /**
-     * New project from a colour only (PRJ-22): [choice]'s shape at 1080p (for 9:16 that is 1080 × 1920) and 30 fps,
-     * on its canvas colour, with an empty timeline; the editor opens, ready for overlays, text and so on. Refused for
-     * Original, which needs a video or photo to take its shape from.
+     * New project from a colour only (PRJ-22, PRJ-23): [choice]'s shape at 1080p (for 9:16 that is 1080 × 1920) and
+     * 30 fps, with a 5 s colour clip of [NewProjectChoice.background] on the main track (CapCut-style: it can be trimmed,
+     * stretched or deleted; media added later goes after it). The editor opens. Refused for Original, which needs a video
+     * or photo to take its shape from.
      */
     fun createWithColour(choice: NewProjectChoice, folder: String?, now: Date = Date()) {
         if (choice.original) {
@@ -184,7 +189,18 @@ class ProjectsViewModel @Inject constructor(
         run("Creating project…") {
             rememberChoice(choice)
             val created = repository.create(defaultName(now), choice.base(), folder)
-            VLog.i(TAG, "New colour project ${created.id}: ${created.settings.resolution} on ${com.vedit.core.model.CanvasColor.toHex(created.settings.backgroundColor)}")
+            val session = when (val r = sessions.open(created.id)) {
+                is OpenResult.Opened -> r.session
+                is OpenResult.Failed -> { repository.delete(created.id); error(r.message) }
+            }
+            val placed = session.edit { t -> ColorClips.add(t, session.frameMath, choice.background, 0) }
+            if (placed is EditResult.Rejected) {
+                sessions.discard(created.id)
+                repository.delete(created.id)
+                error(placed.reason)
+            }
+            session.flush()
+            VLog.i(TAG, "New colour project ${created.id}: ${created.settings.resolution}, colour clip ${com.vedit.core.model.CanvasColor.toHex(choice.background)}")
             _openProject.tryEmit(created.id)
         }
     }

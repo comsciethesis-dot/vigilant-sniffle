@@ -52,6 +52,30 @@ class PhotoTextures(private val resolver: ContentResolver, private val maxBytes:
         return photo
     }
 
+    /**
+     * A colour clip's picture (PRJ-23): one pixel of [argb], uploaded through a bitmap exactly as a photo's pixels are,
+     * so a colour clip and a photo of that colour draw the same. Cached under [key] like a photo.
+     */
+    fun solid(key: String, argb: Int): PhotoTexture {
+        cache[key]?.let { return it }
+        val bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(argb)
+        val tex = IntArray(1)
+        GLES30.glGenTextures(1, tex, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0])
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        bitmap.recycle()
+        val t = PhotoTexture(tex[0], 1, 1, 4)
+        cache[key] = t
+        total += t.bytes
+        return t
+    }
+
     /** Keeps only the textures in [keep]; used when memory runs low. */
     fun retainOnly(keep: Set<String>) {
         val drop = cache.keys.filter { it !in keep }

@@ -183,6 +183,8 @@ object ExportPlanner {
             // Text and cues use no media; a missing font fails the frame with its reason (TXT-02).
             if (track.kind.isText) continue
             for (clip in track.clips) {
+                // A colour clip (PRJ-23) has no media: it is drawn from its colour.
+                if (clip.kind == ClipKind.COLOR) continue
                 val item = media[clip.mediaId]
                 val name = item?.displayName ?: clip.mediaId
                 if (item == null) { out += "\"$name\" is used on the timeline but is not in the project."; continue }

@@ -97,7 +97,7 @@ class TrimEditsTest {
     @Test fun setDurationIsOnlyForPhotos() {
         val t = sampleTimeline()
         val v = t.clipsOn("Video 1").first()
-        assertTrue(TrimEdits.setImageDuration(t, fm25, v.id, 1_000_000).refusal().contains("Only photo clips"))
+        assertTrue(TrimEdits.setImageDuration(t, fm25, v.id, 1_000_000).refusal().contains("Only photo and colour clips"))
     }
 
     @Test fun lockedLinkedTrackRefusesTrim() {
