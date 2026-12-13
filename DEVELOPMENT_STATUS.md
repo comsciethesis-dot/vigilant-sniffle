@@ -1,8 +1,19 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, backlog item 1 Part B (FX-12, FX-13), 0.10.1-b1b, on `claude/project-thread-ftfeuz`._
+_Last updated: 2026-12-13, stabilizer fix (VID-16), 0.10.2-stab, on `claude/project-thread-0sexj3`._
 
 ## Where milestone work stopped
+
+## Stabilizer fix (VID-16, 0.10.2-stab)
+
+The owner's phone test (2026-12-13, two screen recordings, Off and High) showed that with Stabilize › High the picture tilted and moved inside the preview, spilling past the clip's box, with black wedges at its edges. The cause was that the turn was applied to the clip's whole box on the canvas. Now the box stays exactly where it is and only the picture inside turns and shifts, always kept inside the picture (details in HANDOFF.md). `:core:model` tests pass locally; Android modules build only on CI. CI: pending.
+
+### Phone checks for the owner (GT 50 Pro, stabilizer fix)
+
+1. The same shaky clip from the recording › Stabilize › High: while it plays, the picture's box keeps straight, unmoving edges; no black corners or wedges appear anywhere in it.
+2. The same with Low and Medium; then Off returns the original.
+3. Export the High version and play it: no black edges and no tilted borders in the file either.
+4. A very shaky clip (camera swinging to another part of the room) stays steadier but may still drift: corrections larger than the margin are limited so that edges never show.
 
 ## Backlog item 1 (text animations, effects, transitions)
 

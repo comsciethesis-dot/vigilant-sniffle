@@ -26,10 +26,17 @@ data class LayerGeometry(
     val crop: CropRect,
     val flipH: Boolean,
     val flipV: Boolean,
+    /** Stabilization's turn of the picture inside the box (VID-16), degrees clockwise; see [ClipVisual.pictureTurn]. */
+    val pictureTurn: Double = 0.0,
+    /** Width over height of the upright picture, so [pictureTurn] turns pixels, not fractions. */
+    val pictureAspect: Double = 1.0,
 ) {
     private val rad = Math.toRadians(rotation)
     private val c = cos(rad)
     private val s = sin(rad)
+    private val turnRad = Math.toRadians(pictureTurn)
+    private val tc = cos(turnRad)
+    private val ts = sin(turnRad)
 
     /** Canvas position of the quad point (u, v). */
     fun toCanvas(u: Double, v: Double): Pt {
@@ -47,11 +54,31 @@ data class LayerGeometry(
         return Pt(lx / width + 0.5, ly / height + 0.5)
     }
 
-    /** Upright-picture coordinates (0..1, y down) shown at quad point (u, v): flip, then crop. */
+    /**
+     * Upright-picture coordinates (0..1, y down) shown at quad point (u, v): flip, then crop, then the stabilization
+     * turn about the crop's centre (the picture shows turned clockwise by [pictureTurn] inside the box).
+     */
     fun toPicture(u: Double, v: Double): Pt {
         val fu = if (flipH) 1 - u else u
         val fv = if (flipV) 1 - v else v
-        return Pt(crop.left + fu * crop.width, crop.top + fv * crop.height)
+        if (pictureTurn == 0.0) return Pt(crop.left + fu * crop.width, crop.top + fv * crop.height)
+        // In picture pixels (height 1): offset from the crop's centre, turned back by the turn.
+        val qx = (fu - 0.5) * crop.width * pictureAspect
+        val qy = (fv - 0.5) * crop.height
+        val px = qx * tc + qy * ts
+        val py = -qx * ts + qy * tc
+        return Pt((crop.left + crop.right) / 2 + px / pictureAspect, (crop.top + crop.bottom) / 2 + py)
+    }
+
+    /** The quad point (u, v) that shows upright-picture point [p] (fractions): the inverse of [toPicture]. */
+    fun quadOfPicture(p: Pt): Pt {
+        val px = (p.x - (crop.left + crop.right) / 2) * pictureAspect
+        val py = p.y - (crop.top + crop.bottom) / 2
+        val qx = px * tc - py * ts
+        val qy = px * ts + py * tc
+        val fu = qx / (crop.width * pictureAspect) + 0.5
+        val fv = qy / crop.height + 0.5
+        return Pt(if (flipH) 1 - fu else fu, if (flipV) 1 - fv else fv)
     }
 
     /** Corners in order top-left, top-right, bottom-right, bottom-left (of the unrotated picture). */
@@ -135,6 +162,8 @@ object VisualGeometry {
             crop = crop,
             flipH = v.flipH,
             flipV = v.flipV,
+            pictureTurn = v.pictureTurn,
+            pictureAspect = pictureWidth.toDouble() / pictureHeight,
         )
     }
 
