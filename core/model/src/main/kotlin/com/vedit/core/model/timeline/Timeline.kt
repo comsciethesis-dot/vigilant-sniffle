@@ -127,7 +127,9 @@ data class Clip(
      * [keyframes] as the animation engine's property tracks (KF-09), built once per clip (a clip is immutable) instead
      * of once per frame. Not saved and not part of equality: it is derived from [keyframes].
      */
-    val motion: com.vedit.core.model.animation.LayerTracks by lazy { com.vedit.core.model.animation.LayerTracks.of(keyframes) }
+    val motion: com.vedit.core.model.animation.LayerTracks by lazy {
+        com.vedit.core.model.animation.LayerTracks.of(keyframes, KeyValues.of(visual, volume, videoEffect?.values.orEmpty()))
+    }
 
     /** The fade in that is heard: [fadeInUs], at most half the clip (a trim can make the clip shorter than its fades). */
     val fadeInHeardUs: Long get() = fadeInUs.coerceIn(0, durationUs / 2)
@@ -135,7 +137,7 @@ data class Clip(
 
     /** The volume at timeline time [timeUs] (AUD-03, AUD-04): [volume], or the volume keyframes' value there. */
     fun volumeAt(timeUs: Long): Double =
-        if (keyframes.isEmpty()) volume else Keyframes.volumeAt(keyframes, timeUs - startUs)
+        if (keyframes.isEmpty()) volume else Keyframes.volumeAt(keyframes, timeUs - startUs, volume)
 
     /**
      * The gain the mixer applies at timeline time [timeUs]: [volumeAt] times the fades ([AudioGain.fadeCurve]).

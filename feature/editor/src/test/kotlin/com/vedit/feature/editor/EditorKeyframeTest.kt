@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vedit.core.data.ProjectSession
 import com.vedit.core.model.FrameMath
 import com.vedit.core.model.keyframe.BezierCurve
+import com.vedit.core.model.keyframe.KeyChannel
 import com.vedit.core.model.keyframe.Easing
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipEdits
@@ -182,6 +183,40 @@ class EditorKeyframeTest {
         assertEquals(Easing.CUSTOM, photo.keyframes.first().easing)
         vm.undo(); compose.waitForIdle()
         assertTrue(checkNotNull(timeline.clip(photoId)).keyframes.isEmpty())
+    }
+
+    /** KF-11: each property has its own diamond in Advanced, keys itself alone, and the keyframe tools work per property. */
+    @Test fun eachPropertyHasItsOwnDiamondAndTools() {
+        vm.visual.openAdvanced(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Add position keyframe").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf(KeyChannel.POSITION), video().keyframes.single().only)
+        compose.onNodeWithContentDescription("Remove position keyframe").assertExists()
+        // Later: moving keys position alone; turning (rotation has no keyframes) just turns the clip.
+        vm.setPlayhead(4_000_000); vm.settlePlayhead(); compose.waitForIdle()
+        vm.visual.setTransform(x = 0.3); compose.waitForIdle()
+        vm.visual.setTransform(rotation = 45.0); compose.waitForIdle()
+        assertEquals(2, video().keyframes.size)
+        assertTrue(video().keyframes.all { it.only == setOf(KeyChannel.POSITION) })
+        assertEquals(45.0, video().visual.rotation, 0.0)
+        // Rotation's own diamond joins the keyframe on this frame.
+        vm.visual.showTab(TransformTab.ROTATE); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Add rotation keyframe").performClick()
+        compose.waitForIdle()
+        val late = video().keyframes.last()
+        assertEquals(setOf(KeyChannel.POSITION, KeyChannel.ROTATION), late.only)
+        vm.visual.closeAdvanced(); compose.waitForIdle()
+
+        // The keyframe tools: pick Rotation, give it Overshoot, then delete only its key.
+        vm.keyframes.select(videoId, late.offsetUs); compose.waitForIdle()
+        tool("Rotation")
+        tool("Overshoot")
+        val kf = video().keyframes.last()
+        assertEquals(Easing.OVERSHOOT, kf.easingFor(KeyChannel.ROTATION).easing)
+        assertEquals("position keeps its easing", Easing.LINEAR, kf.easingFor(KeyChannel.POSITION).easing)
+        tool("Delete rotation key")
+        assertEquals(setOf(KeyChannel.POSITION), video().keyframes.last().only)
+        assertEquals(late.offsetUs, vm.view.value.selectedKeyframe?.offsetUs)
     }
 
     @Test fun deletingTheSelectedKeyframeGoesBackToTheClipTools() {

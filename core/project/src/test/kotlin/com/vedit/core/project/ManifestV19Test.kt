@@ -26,8 +26,8 @@ class ManifestV19Test {
         assertEquals(BezierCurve(0.25, 0.1, 0.25, 1.0), c10.curve)
         assertEquals(Easing.EASE_IN_OUT, m.timeline.clip("c17")!!.keyframes.first().easing)
         val v19Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
-        assertEquals("nothing but the version changes", JsonObject(v18Json + ("schemaVersion" to JsonPrimitive(19))), v19Json)
-        assertEquals("the migration writes exactly what the v19 code writes", v19Json, Migrations.v18ToV19(v18Json))
+        assertEquals("nothing but the version changes", JsonObject(v18Json + ("schemaVersion" to JsonPrimitive(19))), stripV20(v19Json))
+        assertEquals("the migration writes exactly what the v19 code wrote", stripV20(v19Json), Migrations.v18ToV19(v18Json))
     }
 
     @Test fun aV18FileThatAlreadyOvershootsIsRefused() {

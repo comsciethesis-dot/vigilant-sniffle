@@ -44,7 +44,11 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** The tabs of Transform › Advanced (M3 Part C2). */
-enum class TransformTab(val label: String) { POSITION("Position"), ZOOM("Zoom"), ROTATE("Rotate") }
+enum class TransformTab(val label: String, val channel: com.vedit.core.model.keyframe.KeyChannel) {
+    POSITION("Position", com.vedit.core.model.keyframe.KeyChannel.POSITION),
+    ZOOM("Zoom", com.vedit.core.model.keyframe.KeyChannel.SCALE),
+    ROTATE("Rotate", com.vedit.core.model.keyframe.KeyChannel.ROTATION),
+}
 
 const val TRANSFORM_PANEL_TAG = "transform-panel"
 const val ADVANCED_DONE = "Close Advanced"
@@ -97,6 +101,14 @@ internal fun TransformPanel(vm: EditorViewModel, view: EditorView) {
                     )
                     if (selected) Box(Modifier.align(Alignment.BottomCenter).size(28.dp, 2.dp).background(RULER_TEAL))
                 }
+            }
+            // KF-11: this property's own diamond (Alight Motion-style): keys it alone at the playhead, or removes that key.
+            val channel = tab.channel
+            val keyed = vm.keyframes.channelKeyed(clip, channel)
+            IconButton(onClick = { vm.keyframes.toggleChannel(clip.id, channel) }, modifier = Modifier.size(48.dp)) {
+                Icon(if (keyed) KeyframeIcons.On else KeyframeIcons.Add,
+                    contentDescription = if (keyed) "Remove ${channel.label.lowercase()} keyframe" else "Add ${channel.label.lowercase()} keyframe",
+                    tint = if (keyed) RULER_TEAL else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
         }
         HorizontalDivider()

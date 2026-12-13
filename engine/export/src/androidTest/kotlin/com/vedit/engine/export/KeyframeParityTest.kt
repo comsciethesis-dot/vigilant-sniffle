@@ -21,6 +21,7 @@ import com.vedit.core.model.MediaType
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.keyframe.BezierCurve
 import com.vedit.core.model.keyframe.Easing
+import com.vedit.core.model.keyframe.KeyChannel
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
@@ -184,6 +185,44 @@ class KeyframeParityTest {
         val seen = ParityHarness.psnr(expected[frames.indexOf(peak)], expected[frames.indexOf(40L)])
         Log.i(TAG, "Overshoot peak vs keyframe: %.2f dB".format(seen))
         assertTrue("the overshoot shows ($seen dB)", seen < 40.0)
+    }
+
+    /**
+     * Backlog item 2 Part B (KF-11): position keyed at frames 0 and 40, rotation at frames 20 and 59 with its own
+     * Overshoot, scale never keyed. Exports what renderFrame draws (PSNR ≥ 30 dB), and each property follows its own keys.
+     */
+    @Test fun perPropertyKeyframesExportWhatRenderFrameDraws() {
+        val media = image("bg", 1280, 720, gradient = true) + image("ov", 640, 360, gradient = false)
+        var t = Timeline(listOf(Track("v", TrackKind.VIDEO, "Video 1", listOf(Clip("bg", "bg", ClipKind.IMAGE, 0, 2_000_000)))), nextId = 10)
+        t = t.applied(ClipPlacement.addOverlay(t, fm, MediaSource("ov", MediaType.IMAGE, null, false), 0, 2_000_000))
+        val ov = t.allClips().map { it.second }.single { it.mediaId == "ov" }.id
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), 0) { it.copy(x = -0.3, scale = 0.7) })
+        t = t.applied(KeyframeEdits.toggleChannel(t, fm, ov, 0, KeyChannel.POSITION))
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), fm.timeOf(40)) { it.copy(x = 0.3) })
+        t = t.applied(KeyframeEdits.toggleChannel(t, fm, ov, fm.timeOf(20), KeyChannel.ROTATION))
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), fm.timeOf(59)) { it.copy(rotation = 60.0) })
+        t = t.applied(KeyframeEdits.setEasing(t, ov, fm.timeOf(20), Easing.OVERSHOOT, channel = KeyChannel.ROTATION))
+        val clip = t.clip(ov)!!
+        assertEquals(listOf(setOf(KeyChannel.POSITION), setOf(KeyChannel.ROTATION), setOf(KeyChannel.POSITION), setOf(KeyChannel.ROTATION)), clip.keyframes.map { it.only })
+        assertEquals(0.0, clip.visualAt(fm.timeOf(10)).rotation, 0.0)
+        assertEquals(0.3, clip.visualAt(fm.timeOf(50)).x, 1e-9)
+        assertTrue("rotation overshoots before frame 59", (21L..58L).any { clip.visualAt(fm.timeOf(it)).rotation > 60.0 })
+        assertTrue("scale never moves", (0L..59L).all { clip.visualAt(fm.timeOf(it)).scale == 0.7 })
+
+        val out = File(dir, "per-property.mp4")
+        export(t, media, out)
+        val frames = listOf(10L, 30L, 45L, 55L)
+        val times = frames.map { fm.timeOf(it) }
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnr(expected[i], got)
+                val v = clip.visualAt(time)
+                Log.i(TAG, "Per-property PSNR at frame ${frames[i]} (x %.3f, rotation %.1f): %.2f dB".format(v.x, v.rotation, psnr))
+                assertTrue("PSNR at frame ${frames[i]} is $psnr dB", psnr >= 30.0)
+            }
+        }
     }
 
     private fun image(id: String, w: Int, h: Int, gradient: Boolean): Map<String, MediaItem> {

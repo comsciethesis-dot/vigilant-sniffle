@@ -41,6 +41,11 @@ data class EditorView(
     val textKeyboard: Boolean = false,
     /** The keyframe diamond tapped on the timeline (KF-06): the toolbar shows its easing and tools. */
     val selectedKeyframe: KeyframeRef? = null,
+    /**
+     * The property of [selectedKeyframe] its tools work on (KF-11): easing, curve and Delete for that property only; null
+     * for every property the keyframe keys.
+     */
+    val keyframeChannel: com.vedit.core.model.keyframe.KeyChannel? = null,
     /** The curve editor (KF-07) is open in place of the toolbar for [selectedKeyframe]. */
     val curveEditor: Boolean = false,
     /** Transform › Advanced is open on this tab (M3 Part C2), in place of the toolbar; null when closed. */
