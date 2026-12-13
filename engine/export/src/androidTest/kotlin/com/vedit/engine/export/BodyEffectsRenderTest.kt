@@ -114,6 +114,7 @@ class BodyEffectsRenderTest {
         assertTrue("the background is the colour #1E88E5", abs(r(br) - 0x1E) <= 14 && abs(g(br) - 0x88) <= 14 && abs(b(br) - 0xE5) <= 14)
     }
 
+    /** Without a person matte a body effect is not drawn (the clip shows as it is) and the frame says why. */
     @Test fun withoutAMatteABodyEffectChangesNothing() {
         val red = File(dir, "red.mp4")
         ExportFixtures.yuvMp4(red, 320, 180, 30, 30) { p, _, _, _ -> when (p) { 0 -> 81; 1 -> 90; else -> 240 } }
@@ -124,7 +125,11 @@ class BodyEffectsRenderTest {
         ))
         val at = listOf(fm.timeOf(5))
         val plain = ParityHarness.render(context, media, settings.resolution, timeline(false), at).single()
-        val fx = ParityHarness.render(context, media, settings.resolution, withEffect(timeline(false), "background_colour"), at).single()
+        val reasons = mutableListOf<String>()
+        val fx = ParityHarness.render(context, media, settings.resolution, withEffect(timeline(false), "background_colour"), at, allowProblems = true) { _, report ->
+            reasons += report.problems.map { it.reason }
+        }.single()
+        assertEquals(listOf(com.vedit.engine.render.effects.EffectRenderer.NO_MATTE), reasons)
         val psnr = ParityHarness.psnr(plain, fx)
         Log.i(TAG, "Body effect without a matte: %.2f dB from the plain frame".format(psnr))
         assertTrue("nothing drawn without a matte ($psnr dB)", psnr > 45.0)
