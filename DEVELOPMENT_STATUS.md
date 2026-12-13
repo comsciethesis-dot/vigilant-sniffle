@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, TXT-14 lasting text, 0.11.4-lasting, on `claude/proje
 
 ## Lasting text (TXT-14), 0.11.4-lasting
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Lasting text (TXT-14)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (484 and 120, JVM, through a side settings file; no Android SDK here), including `LastingTextTest` 7/7 and `ManifestV22Test` 3/3. Android modules build only on CI; CI pending. Exact next step: CI (push and emulator) on the merge with `main` (PR #38 merged), then merge PR #39 when fully green.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Lasting text (TXT-14)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (484 and 120, JVM, through a side settings file; no Android SDK here), including `LastingTextTest` 7/7 and `ManifestV22Test` 3/3. Android modules build only on CI. CI run 49104022390 (commit bc4becc, 0.11.4-lasting): unit 962 tests, 958 passed, 0 failed, 4 skipped; emulator 78 tests, 76 passed, 0 failed, 2 skipped; lasting text export vs renderFrame 45.22–45.29 dB. Exact next step: merge PR #39 when the run on its last commit is green, then the phone checks below.
 
 Phone checks for the owner (GT 50 Pro):
 1. Add a text, tap it: the toolbar shows **Lasting text** (Off) after Presets. Tap it: it turns On and the text's block on the timeline runs from the start to the end of the video.
