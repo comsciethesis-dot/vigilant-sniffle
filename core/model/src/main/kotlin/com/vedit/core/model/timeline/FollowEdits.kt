@@ -9,6 +9,7 @@ import com.vedit.core.model.keyframe.Keyframe
 import com.vedit.core.model.visual.ClipVisual
 import com.vedit.core.model.visual.FitMode
 import com.vedit.core.model.visual.LayerGeometry
+import com.vedit.core.model.visual.Pt
 import com.vedit.core.model.visual.StabilizePath
 import com.vedit.core.model.visual.VisualGeometry
 import kotlin.math.abs
@@ -39,7 +40,7 @@ object FollowEdits {
         val points = path.timesUs.indices.mapNotNull { i ->
             val at = fm.snap(Silences.toTimeline(video, path.timesUs[i]))
             if (at < maxOf(overlay.startUs, video.startUs) || at >= minOf(overlay.endUs, video.endUs)) return@mapNotNull null
-            val g = VisualGeometry.layer(frame.pictureWidth, frame.pictureHeight, frame.canvasWidth, frame.canvasHeight, video.shownAt(at))
+            val g = VisualGeometry.layer(frame.pictureWidth, frame.pictureHeight, frame.canvasWidth, frame.canvasHeight, video.shownAt(at, frame.pictureWidth.toDouble() / frame.pictureHeight))
             val p = canvasOf(g, path.xs[i] / 100_000.0, path.ys[i] / 100_000.0)
             Triple(at, p.first / frame.canvasWidth - 0.5, p.second / frame.canvasHeight - 0.5)
         }.distinctBy { it.first }
@@ -91,9 +92,8 @@ object FollowEdits {
 
     /** Canvas pixels of the upright-picture point ([px], [py]) (fractions) drawn by [g]. */
     private fun canvasOf(g: LayerGeometry, px: Double, py: Double): Pair<Double, Double> {
-        val fu = (px - g.crop.left) / g.crop.width
-        val fv = (py - g.crop.top) / g.crop.height
-        val p = g.toCanvas(if (g.flipH) 1 - fu else fu, if (g.flipV) 1 - fv else fv)
+        val q = g.quadOfPicture(Pt(px, py))
+        val p = g.toCanvas(q.x, q.y)
         return p.x to p.y
     }
 

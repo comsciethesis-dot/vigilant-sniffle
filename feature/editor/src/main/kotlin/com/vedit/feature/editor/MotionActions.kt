@@ -103,13 +103,10 @@ internal fun AiEditActions.track() = vm.launch {
     val canvas = m.settings.resolution
     val at = vm.view.value.playheadUs
     val look = overlay.visualAt(at)
-    val g = VisualGeometry.layer(pw, ph, canvas.width, canvas.height, video.shownAt(at))
+    val g = VisualGeometry.layer(pw, ph, canvas.width, canvas.height, video.shownAt(at, pw.toDouble() / ph))
     val q = g.toQuad(Pt((0.5 + look.x) * canvas.width, (0.5 + look.y) * canvas.height))
     if (q.x !in 0.0..1.0 || q.y !in 0.0..1.0) return@launch vm.showMessage("Move the clip's centre over the spot in the video it should follow.")
-    val fu = if (g.flipH) 1 - q.x else q.x
-    val fv = if (g.flipV) 1 - q.y else q.y
-    val px = g.crop.left + fu * g.crop.width
-    val py = g.crop.top + fv * g.crop.height
+    val (px, py) = g.toPicture(q.x, q.y)
     val from = video.sourceTimeAt(at)
     val until = Silences.toSource(video, minOf(overlay.endUs, video.endUs))
     val input = inputOf(video) ?: return@launch

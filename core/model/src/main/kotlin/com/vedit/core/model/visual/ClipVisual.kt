@@ -1,6 +1,7 @@
 package com.vedit.core.model.visual
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** How the cropped picture is sized on the canvas before the clip's own scale (VID-06). */
 @Serializable
@@ -53,6 +54,7 @@ data class CropRect(val left: Double = 0.0, val top: Double = 0.0, val right: Do
  * - [opacity]: 0..1.
  * - [background], [backgroundColor] (ARGB): drawn over the whole canvas under this clip.
  * - [mask]: a shape mask (VID-12) in the clip's own box.
+ * - [pictureTurn]: stabilization's turn of the picture inside its box, never stored.
  */
 @Serializable
 data class ClipVisual(
@@ -72,6 +74,12 @@ data class ClipVisual(
     val blend: BlendMode = BlendMode.NORMAL,
     /** A shape mask (VID-12, schema v14), or null for none. Not animated by keyframes. */
     val mask: ClipMask? = null,
+    /**
+     * Stabilization's turn of the picture inside its own box (VID-16), degrees clockwise. Set only by
+     * [Stabilization.applyTo] for the frame being drawn, never stored: the box stays where the clip's look puts it and
+     * the picture turns inside it, so the tilt never shows as tilted edges.
+     */
+    @Transient val pictureTurn: Double = 0.0,
 ) {
     /** True if the transform part (position, scale, rotation) is the default. */
     val isIdentityTransform: Boolean get() = x == 0.0 && y == 0.0 && scale == 1.0 && scaleX == 1.0 && scaleY == 1.0 && normalizedRotation(rotation) == 0.0

@@ -94,10 +94,11 @@ object SpeedEdits {
         // 3. The still fills the gap.
         val gen = current.ids()
         val startFrame = fm.frameOf(at)
-        // A still has no animation: it holds the look the clip had at that frame.
+        // A still has no animation: it holds the look the clip had at that frame (its stabilization's window move;
+        // the turn is drawn per frame and is not part of a stored look).
         val still = clip.copy(
             id = gen.clip(), startUs = at, endUs = fm.timeOf(startFrame + frames), sourceInUs = stillSource,
-            linkId = null, frozen = true, speedPercent = Speed.NORMAL, speedCurve = null, visual = clip.shownAt(at), keyframes = emptyList(), stabilization = null,
+            linkId = null, frozen = true, speedPercent = Speed.NORMAL, speedCurve = null, visual = clip.shownAt(at, pictureAspect = null), keyframes = emptyList(), stabilization = null,
         )
         val target = current.track(track.id)!!
         if (target.overlapping(still.startUs, still.endUs) != null) return rejected("There is no room for the freeze frame on \"${track.name}\".")
