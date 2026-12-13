@@ -170,6 +170,39 @@ class EffectsRenderTest {
         }
     }
 
+    /**
+     * FX-14: Style effects put on clips (Style › Video effects: an effect clip over each clip, on its layer only) export
+     * what renderFrame draws (YUV 4:2:0 PSNR ≥ 30 dB at 3 times each), including the multi-pass ones.
+     */
+    @Test fun styleEffectsOnClipsExportWhatRenderFrameDraws() {
+        val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 720, FrameRate.FPS_30)
+        val fm = FrameMath(settings.frameRate)
+        val media = testFrame(960, 540)
+        val clipUs = fm.timeOf(18)
+        val ids = listOf("teal_orange", "comic", "watercolor", "pixel_drip", "hex_mosaic", "crt", "shockwave", "bokeh", "light_rays", "film_burn")
+        var t = backgroundOf(ids.size, clipUs)
+        val clips = ArrayList<Clip>()
+        for ((i, id) in ids.withIndex()) {
+            val r = EffectEdits.addOnClip(t, "bg$i", id) as EditResult.Applied
+            t = r.timeline
+            clips += t.clip(r.selection!!.single())!!
+        }
+        clips.forEachIndexed { i, c -> assertEquals(clipUs * i, c.startUs); assertEquals(clipUs * (i + 1), c.endUs) }
+        val out = File(dir, "effects-style.mp4")
+        export(settings, t, media, out)
+        val times = clips.flatMap { c -> listOf(c.startUs + fm.timeOf(2), c.startUs + fm.timeOf(9), c.endUs - fm.timeOf(2)) }
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnrYuv420(expected[i], got)
+                val rgb = ParityHarness.psnr(expected[i], got)
+                Log.i(TAG, "Style ${ids[i / 3]} PSNR at $time µs: %.2f dB (YUV 4:2:0), %.2f dB (RGB)".format(psnr, rgb))
+                assertTrue("${ids[i / 3]} at $time µs: PSNR $psnr dB (YUV 4:2:0), $rgb dB (RGB)", psnr >= 30.0)
+            }
+        }
+    }
+
     @Test fun a4kExportWithThreeStackedEffectsCompletes() {
         val settings = ProjectSettings.of(AspectRatio.LANDSCAPE_16_9, 2160, FrameRate.FPS_30)
         val fm = FrameMath(settings.frameRate)
@@ -243,7 +276,7 @@ class EffectsRenderTest {
         /** Every group: Basic 3, Lens 3, Retro, Glitch 2, Motion, Distort 2, Split, Light, Party. */
         val PARITY = listOf(
             "blur", "vignette", "bloom", "lens_blur", "zoom_blur", "fisheye", "light_leaks", "rgb_split",
-            "pixelate", "zoom_pulse", "swirl", "kaleidoscope", "split_4", "rainbow_light", "snow",
+            "pixelate", "zoom_pulse", "swirl", "kaleidoscope", "split_4", "rainbow_light", "snow", "oil_paint",
         )
     }
 }

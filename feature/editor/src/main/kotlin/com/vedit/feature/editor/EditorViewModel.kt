@@ -122,6 +122,7 @@ class EditorViewModel @Inject constructor(
     internal val animations = AnimationActions(this)
     /** Video effects (FX-01..FX-07, KF-05). */
     internal val effects = EffectActions(this)
+    internal val style = StyleActions(this)
     /** Transitions and effect/transition presets (FX-08..FX-11). */
     internal val transitions = TransitionActions(this)
     /** Colour: Adjust, filters, LUTs, chroma key and before/after (COL-01..COL-07, PRV-09, VID-11). */

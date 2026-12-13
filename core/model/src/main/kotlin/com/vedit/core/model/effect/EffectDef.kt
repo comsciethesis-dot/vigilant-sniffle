@@ -6,6 +6,8 @@ import kotlin.math.PI
 enum class EffectGroup(val label: String) {
     BASIC("Basic"), LENS("Lens"), RETRO("Retro"), GLITCH("Glitch"), MOTION("Motion"),
     DISTORT("Distort"), SPLIT("Split"), LIGHT("Light"), PARTY("Party"),
+    /** FX-14: the twenty looks of a clip's Style › Video effects tab ([EffectCatalogE]). */
+    STYLE("Style"),
 }
 
 /** Particle looks drawn by the shared particle system ([Particles]). */

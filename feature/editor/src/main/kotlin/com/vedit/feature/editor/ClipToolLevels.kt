@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material.icons.outlined.ShowChart
@@ -99,6 +100,8 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     val v = vm.visual
     val visual = v.selectedVisual()
     fun open(level: ClipLevel) = v.open(level)
+    // FX-14: the clip's Style panel (Video effects).
+    if (vm.style.picture() != null) Tool(Icons.Outlined.Style, STYLE_TOOL, onClick = vm.style::open)
     if (visual != null) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
         Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }

@@ -17,7 +17,7 @@ class EffectDocsTest {
     }
 
     @Test fun every52EffectHasAOneLineDescriptionAndSettingsLine() {
-        assertEquals(63, EffectRegistry.ALL.size)
+        assertEquals(83, EffectRegistry.ALL.size)
         for (d in EffectRegistry.ALL) {
             assertTrue(d.id, d.description.isNotBlank() && '\n' !in d.description && d.description.endsWith("."))
             assertEquals(d.id, d.settings.size, EffectDocs.settingsLine(d).split(" · ").size)

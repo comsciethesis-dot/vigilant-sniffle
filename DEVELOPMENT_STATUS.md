@@ -1,8 +1,20 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, app icon Iso Stack, 0.12.1-icon, on `claude/project-thread-id204l` (built on `main` with PR #40)._
+_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PR #41)._
 
 ## Where milestone work stopped
+
+## Style tab, part 1: Video effects (FX-14), 0.13.0-style
+
+Owner request 2026-12-13. A selected video or photo clip has a **Style** tool (first in its toolbar); its panel shows the Video effects tab: None and 20 new effects. Body effects (FX-15 segmentation, FX-16 pose with the Heavy model) are the next two parts. Local JVM tests pass (`:core:model` 490, `:core:project` 123); no Android SDK here, so build and Android tests come from CI. Next step: CI, merge, then FX-15.
+
+Phone checks for the owner (GT 50 Pro):
+1. Tap a video clip: **Style** is the first tool. Tap it: the Style panel shows the **Video effects** tab, a None tile and 20 moving tiles.
+2. Tap a tile (for example Comic): the effect plays once on that clip only; other clips and text are unchanged.
+3. Tap another tile: it replaces the first (only one purple effect bar over the clip). Move the Strength slider: the preview follows; Undo takes the whole slide back in one step.
+4. Tap None: the effect is gone and the clip is selected again.
+5. Export a short video with a few Style effects: the exported video looks like the preview (Light Rays, Bokeh, CRT TV, Watercolor are good ones to compare).
+6. Play a clip with Oil Paint or Light Rays at 1080p: playback stays smooth (no new stutter compared with other effects).
 
 ## App icon (Iso Stack), 0.12.1-icon
 
