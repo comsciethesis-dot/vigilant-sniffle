@@ -11,6 +11,7 @@ import com.vedit.core.model.ai.AiJob
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiTask
 import com.vedit.core.model.ai.AiWire
+import com.vedit.core.model.ai.CaptionLanguages
 import com.vedit.core.model.ai.ModelChecks
 import com.vedit.core.model.ai.Silences
 import com.vedit.core.model.ai.SourceSpan
@@ -105,15 +106,29 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
 
     fun cancel() { running.value?.let { client.cancel(it.job.id) } }
 
-    /** Auto captions (AI-03): the selected clip's speech as cues on a new subtitle track. */
-    fun captions() = vm.launch {
+    /**
+     * The Auto captions tool (AI-03): with a multilingual Whisper it opens the language level ([ClipLevel.CAPTIONS]),
+     * where each language starts the captions; any other model starts them at once.
+     */
+    fun captionsTool() = vm.launch {
+        val asr = modelFor(AiTask.SPEECH_TO_TEXT)
+        if (asr != null && CaptionLanguages.multilingualWhisper(asr)) vm.visual.open(ClipLevel.CAPTIONS) else captions(null)
+    }
+
+    /**
+     * Auto captions (AI-03): the selected clip's speech as cues on a new subtitle track. [language] is a Whisper
+     * language code ("" for Auto), remembered for next time; null for models that take no language.
+     */
+    fun captions(language: String?) = vm.launch {
+        if (vm.view.value.clipLevel == ClipLevel.CAPTIONS) vm.visual.open(null)
+        if (language != null) vm.settingsRepository.setCaptionLanguage(language)
         val (clip, input) = soundClip() ?: return@launch
         val asr = modelFor(AiTask.SPEECH_TO_TEXT) ?: return@launch vm.showMessage("Import a speech-to-text model in AI Studio first.")
         val vad = modelFor(AiTask.VOICE_ACTIVITY) ?: return@launch vm.showMessage("Import a voice activity model (for example silero_vad.onnx) in AI Studio first: it splits the speech into lines.")
         val id = client.newId()
         val out = resultFile(id)
         val threads = vm.settingsRepository.current().aiThreads
-        val end = run(AiJob.Transcribe(id, input, asr.id, vad.id, threads, out.path)) ?: return@launch
+        val end = run(AiJob.Transcribe(id, input, asr.id, vad.id, threads, out.path, language)) ?: return@launch
         val transcript = withContext(Dispatchers.IO) { readAndDelete(out) { AiWire.json.decodeFromString(Transcript.serializer(), it) } }
             ?: return@launch vm.showMessage("The captions could not be read back.")
         val cues = SpeechText.cues(transcript.segments)
