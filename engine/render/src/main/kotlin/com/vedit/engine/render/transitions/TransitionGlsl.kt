@@ -130,7 +130,7 @@ void main() {
             }
         }
         o = sum / wsum;
-    } else {                                // Glitch: torn bands, colour split, flicker
+    } else if (uKind == 15) {               // Glitch: torn bands, colour split, flicker
         float amt = sin(PI * p) * (0.2 + 0.8 * uStrength);
         float tick = floor(p * 24.0);
         float band = floor(c.y * (8.0 + 24.0 * hash(vec2(tick, 1.0))));
@@ -144,6 +144,100 @@ void main() {
         vec4 mb = showB ? B(q - vec2(split, 0.0)) : A(q - vec2(split, 0.0));
         o = vec4(mr.r, m.g, mb.b, max(m.a, max(mr.a, mb.a)));
         o.rgb = min(o.rgb, vec3(o.a));
+    } else if (uKind == 16) {               // Diamond: a diamond opens from the centre
+        vec2 d = abs(vec2((c.x - 0.5) * uAspect, c.y - 0.5));
+        float r = (d.x + d.y) / (0.5 * uAspect + 0.5);
+        o = mix(A(c), B(c), front(r, p, uSoft * 0.2));
+    } else if (uKind == 17) {               // Barn doors: two edges open from the middle line
+        float s = abs(uDir.x != 0.0 ? c.x - 0.5 : c.y - 0.5) * 2.0;
+        o = mix(A(c), B(c), front(s, p, uSoft * 0.2));
+    } else if (uKind == 18) {               // Blinds: slats along the direction open one after another
+        float along = uDir.x != 0.0 ? c.y : c.x;
+        float n = 10.0;
+        float slat = fract(along * n);
+        float order = floor(along * n) / n;
+        float q = clamp(p * 1.6 - order * 0.6, 0.0, 1.0);
+        o = mix(A(c), B(c), front(slat, q, uSoft * 0.1));
+    } else if (uKind == 19) {               // Checkerboard: squares turn over in a diagonal sweep
+        vec2 g = floor(vec2(c.x * uAspect, c.y) * 8.0);
+        float odd = mod(g.x + g.y, 2.0);
+        float order = (g.x / (8.0 * uAspect) + g.y / 8.0) * 0.4 + odd * 0.1;
+        o = mix(A(c), B(c), smoothstep(order, order + 0.1, p));
+    } else if (uKind == 20) {               // Shutter: black bars close from top and bottom, then open on B
+        float h = 1.0 - abs(2.0 * p - 1.0);
+        float w = 0.004 + uSoft * 0.05;
+        float t = (0.5 + 2.0 * w) * (1.0 - h) - w;
+        float cover = smoothstep(t - w, t + w, abs(c.y - 0.5));
+        o = mix(p < 0.5 ? A(c) : B(c), vec4(0.0, 0.0, 0.0, 1.0), cover);
+    } else if (uKind == 21) {               // Light fade: B shows first through A's brightest parts
+        vec4 a = A(c);
+        float l = a.a > 0.0 ? dot(a.rgb / a.a, vec3(0.2126, 0.7152, 0.0722)) : 0.0;
+        float w = 0.05 + uSoft * 0.3;
+        float t = smoothstep(1.0 - l - w, 1.0 - l + w, p * (1.0 + 2.0 * w) - w);
+        o = mix(a, B(c), t);
+    } else if (uKind == 22) {               // Flash: overexposes to a bloom of light at the cut
+        float f = pow(sin(PI * p), 2.0) * (0.4 + 0.6 * uStrength);
+        vec4 m = mix(A(c), B(c), smoothstep(0.45, 0.55, p));
+        o = vec4(mix(m.rgb, vec3(m.a), f) + m.rgb * f * 0.5, m.a);
+        o.rgb = min(o.rgb, vec3(o.a));
+    } else if (uKind == 23) {               // Elastic slide: B slides in, overshoots and settles
+        float e = 1.0 - pow(2.0, -9.0 * p) * cos(p * 9.0 * (0.4 + 0.6 * uStrength));
+        e = p >= 1.0 ? 1.0 : e;
+        o = over(B(c + uDir * (1.0 - e)), A(c));
+    } else if (uKind == 24) {               // Split: A splits in half and the halves slide apart over B
+        bool vertical = uDir.x != 0.0;
+        float side = (vertical ? c.x : c.y) < 0.5 ? -1.0 : 1.0;
+        float sh = 0.5 * p * side;
+        vec2 q = vertical ? vec2(c.x - sh, c.y) : vec2(c.x, c.y - sh);
+        vec4 a = (((vertical ? q.x : q.y) < 0.5) == (side < 0.0)) ? A(q) : vec4(0.0);
+        o = over(a, B(c));
+    } else if (uKind == 25) {               // Squeeze: A squeezes into one edge as B stretches out of the other
+        float s = uDir.x != 0.0 ? (uDir.x > 0.0 ? c.x : 1.0 - c.x) : (uDir.y > 0.0 ? c.y : 1.0 - c.y);
+        float e = p * p * (3.0 - 2.0 * p);
+        vec2 ax = uDir.x != 0.0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        float flip = (uDir.x + uDir.y) > 0.0 ? 1.0 : -1.0;
+        vec4 o2;
+        if (s < e) {
+            float u = s / max(e, 1e-4);
+            float v = flip > 0.0 ? u : 1.0 - u;
+            o2 = B(uDir.x != 0.0 ? vec2(v, c.y) : vec2(c.x, v));
+        } else {
+            float u = (s - e) / max(1.0 - e, 1e-4);
+            float v = flip > 0.0 ? u : 1.0 - u;
+            o2 = A(uDir.x != 0.0 ? vec2(v, c.y) : vec2(c.x, v));
+        }
+        o = o2;
+    } else if (uKind == 26) {               // Pixelate: blocks grow, the clips change, the blocks shrink
+        float k = sin(PI * p);
+        if (k < 0.02) {
+            o = p < 0.5 ? A(c) : B(c);
+        } else {
+            float cells = mix(400.0, 6.0 + 30.0 * (1.0 - uStrength), pow(k, 0.7));
+            vec2 g = vec2(cells * uAspect, cells);
+            vec2 q = (floor(c * g) + 0.5) / g;
+            o = mix(A(q), B(q), smoothstep(0.4, 0.6, p));
+        }
+    } else if (uKind == 27) {               // Ripple: rings spread from the centre while the clips mix
+        vec2 d = vec2((c.x - 0.5) * uAspect, c.y - 0.5);
+        float r = length(d);
+        float amp = sin(PI * p) * 0.03 * (0.3 + uStrength);
+        vec2 q = c + vec2(d.x / max(r, 1e-4) / uAspect, d.y / max(r, 1e-4)) * sin(r * 60.0 - p * 30.0) * amp;
+        o = mix(A(q), B(q), smoothstep(0.3, 0.7, p));
+    } else if (uKind == 28) {               // Zoom blur: rushes towards the centre, streaked, into B
+        float amt = sin(PI * p) * (0.05 + 0.25 * uStrength);
+        vec4 sum = vec4(0.0);
+        for (int i = 0; i < 16; i++) {
+            float k = 1.0 - amt * float(i) / 15.0;
+            vec2 q = 0.5 + (c - 0.5) * k;
+            sum += mix(A(q), B(q), smoothstep(0.4, 0.6, p));
+        }
+        o = sum / 16.0;
+    } else {                                // Swirl: the picture twists into a whirl and out as B
+        vec2 d = vec2((c.x - 0.5) * uAspect, c.y - 0.5);
+        float r = length(d) / length(vec2(uAspect, 1.0) * 0.5);
+        float ang = sin(PI * p) * (2.0 + 6.0 * uStrength) * (1.0 - smoothstep(0.0, 1.0, r));
+        vec2 q = turn(c, ang, 1.0);
+        o = mix(A(q), B(q), smoothstep(0.35, 0.65, p));
     }
     outColor = o;
 }

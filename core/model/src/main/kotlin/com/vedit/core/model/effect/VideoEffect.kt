@@ -61,11 +61,18 @@ data class VideoEffect(
     }
 }
 
-/** The registry of every video effect (FX-01..FX-07), in the owner's order: 52 effects in 9 groups. */
+/**
+ * The registry of every video effect (FX-01..FX-07, FX-12), group by group: the owner's 52 effects in 9 groups,
+ * each group followed by its new effects of the second set ([EffectCatalogD]): 63 in all.
+ */
 object EffectRegistry {
-    val ALL: List<EffectDef> = EffectCatalogA.BASIC + EffectCatalogA.LENS + EffectCatalogA.RETRO +
-        EffectCatalogB.GLITCH + EffectCatalogB.MOTION + EffectCatalogB.DISTORT +
-        EffectCatalogC.SPLIT + EffectCatalogC.LIGHT + EffectCatalogC.PARTY
+    private val FIRST: List<List<EffectDef>> = listOf(
+        EffectCatalogA.BASIC, EffectCatalogA.LENS, EffectCatalogA.RETRO,
+        EffectCatalogB.GLITCH, EffectCatalogB.MOTION, EffectCatalogB.DISTORT,
+        EffectCatalogC.SPLIT, EffectCatalogC.LIGHT, EffectCatalogC.PARTY,
+    )
+
+    val ALL: List<EffectDef> = FIRST.flatMap { list -> list + EffectCatalogD.of(list.first().group) }
 
     private val byId: Map<String, EffectDef> = (ALL + ColorDefs.ALL).associateBy { it.id }
 

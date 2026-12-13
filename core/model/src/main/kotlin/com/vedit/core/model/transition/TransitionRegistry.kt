@@ -40,7 +40,7 @@ data class TransitionDef(
     fun setting(key: String): TransitionSetting? = settings.firstOrNull { it.key == key }
 }
 
-/** The built-in transitions (FX-09: fades and dissolves; FX-10: slide, wipe, zoom, spin, blur, glitch, whip pan). */
+/** The built-in transitions (FX-09: fades and dissolves; FX-10: slide, wipe, zoom, spin, blur, glitch, whip pan; FX-13: the second set of 14). */
 object TransitionRegistry {
     const val DIRECTION = "direction"
     const val SOFTNESS = "softness"
@@ -70,6 +70,21 @@ object TransitionRegistry {
         TransitionDef("spin", "Spin", TransitionGroup.CAMERA, 13, "The picture turns while the clips change; Strength sets how far (up to a full half turn).", listOf(strength(60.0))),
         TransitionDef("blur", "Blur", TransitionGroup.CAMERA, 14, "The first clip blurs away and the second comes into focus.", listOf(strength(60.0))),
         TransitionDef("glitch", "Glitch", TransitionGroup.CAMERA, 15, "Torn, colour-shifted bands flicker between the clips.", listOf(strength(60.0))),
+        // Second set (FX-13, post-Milestone 9 backlog item 1 Part B).
+        TransitionDef("diamond", "Diamond", TransitionGroup.WIPE, 16, "A diamond opens from the centre.", listOf(softness(10.0))),
+        TransitionDef("barn_doors", "Barn Doors", TransitionGroup.WIPE, 17, "Two edges open from the middle like barn doors; Direction sets which way.", listOf(direction(), softness(10.0))),
+        TransitionDef("blinds", "Blinds", TransitionGroup.WIPE, 18, "Slats open one after another, like window blinds.", listOf(direction(), softness(20.0))),
+        TransitionDef("checkerboard", "Checkerboard", TransitionGroup.WIPE, 19, "Squares turn over in a diagonal sweep, every other one a little later."),
+        TransitionDef("shutter", "Shutter", TransitionGroup.WIPE, 20, "Black bars close from top and bottom, then open on the second clip.", listOf(softness(10.0))),
+        TransitionDef("light_fade", "Light Fade", TransitionGroup.BASIC, 21, "The second clip shows first through the brightest parts of the first.", listOf(softness(30.0))),
+        TransitionDef("flash", "Flash", TransitionGroup.BASIC, 22, "The picture overexposes into a bloom of light at the cut.", listOf(strength(60.0))),
+        TransitionDef("elastic_slide", "Elastic Slide", TransitionGroup.SLIDE, 23, "The second clip slides in, overshoots and springs back.", listOf(direction(), strength(60.0))),
+        TransitionDef("split", "Split", TransitionGroup.SLIDE, 24, "The first clip splits in half and the halves slide apart; Left or Right split it upright.", listOf(direction())),
+        TransitionDef("squeeze", "Squeeze", TransitionGroup.SLIDE, 25, "The first clip is squeezed into one edge as the second stretches out.", listOf(direction(1))),
+        TransitionDef("pixelate", "Pixelate", TransitionGroup.CAMERA, 26, "The picture breaks into blocks, the clips change, and the blocks sharpen.", listOf(strength(60.0))),
+        TransitionDef("ripple", "Ripple", TransitionGroup.CAMERA, 27, "Rings spread from the centre like water while the clips mix.", listOf(strength(60.0))),
+        TransitionDef("zoom_blur", "Zoom Blur", TransitionGroup.CAMERA, 28, "A streaked rush towards the centre carries into the second clip.", listOf(strength(60.0))),
+        TransitionDef("swirl", "Swirl", TransitionGroup.CAMERA, 29, "The picture twists into a whirl and unwinds as the second clip.", listOf(strength(60.0))),
     )
 
     private val byId: Map<String, TransitionDef> = ALL.associateBy { it.id }
