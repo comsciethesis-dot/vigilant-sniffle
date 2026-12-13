@@ -86,7 +86,9 @@ object ModelDetector {
             val enc = pick.one { "encoder" in it } ?: return missing("encoder .onnx", "Whisper")
             val dec = pick.one { "decoder" in it } ?: return missing("decoder .onnx", "Whisper")
             if (tokens == null) return missing("tokens.txt", "Whisper")
-            return found(files, AiTask.SPEECH_TO_TEXT, "whisper", listOf(ModelRoles.ENCODER to enc, ModelRoles.DECODER to dec, ModelRoles.TOKENS to tokens))
+            // Whisper large and turbo keep their full-precision weights in a "<name>.weights" file beside the .onnx.
+            val weights = listOf(enc, dec).mapNotNull { o -> usable.firstOrNull { it.path == o.removeSuffix(".onnx") + ".weights" }?.path }
+            return found(files, AiTask.SPEECH_TO_TEXT, "whisper", listOf(ModelRoles.ENCODER to enc, ModelRoles.DECODER to dec, ModelRoles.TOKENS to tokens) + weights.map { ModelRoles.DATA to it })
         }
         if ("moonshine" in hay) {
             if (tokens == null) return missing("tokens.txt", "Moonshine")

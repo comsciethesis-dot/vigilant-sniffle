@@ -7,6 +7,7 @@ import com.vedit.core.model.VLog
 import com.vedit.core.model.ai.AiEvent
 import com.vedit.core.model.ai.AiJob
 import com.vedit.core.model.ai.AiWire
+import com.vedit.core.model.ai.CaptionLanguages
 import com.vedit.core.model.ai.ReversedVideo
 import com.vedit.core.model.ai.ScenesFound
 import java.io.File
@@ -130,7 +131,7 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
         VLog.i(TAG, "Imported ${m.name} (${m.task}, ${m.architecture}, ${m.files.size} files, ${m.sizeBytes} bytes)")
         return AiEvent.Finished(
             job.id,
-            "Imported \"${m.name}\" for ${m.task.label.lowercase()}: ${m.files.size} files, ${Formatting.bytes(m.sizeBytes)}. $check$left",
+            "Imported \"${m.name}\" for ${m.task.label.lowercase()}: ${m.files.size} files, ${Formatting.bytes(m.sizeBytes)}. $check$left${CaptionLanguages.sizeNote(m)?.let { " $it" }.orEmpty()}",
             m.id,
         )
     }

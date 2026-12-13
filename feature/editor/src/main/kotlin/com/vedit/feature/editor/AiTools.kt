@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.NoiseAware
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vedit.ai.runtime.AiJobState
 import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.CaptionLanguages
 import com.vedit.core.model.timeline.AudioEdits
 import com.vedit.core.model.timeline.Timeline
 import java.util.Locale
@@ -42,7 +44,7 @@ internal fun AiSoundTools(vm: EditorViewModel, view: EditorView, timeline: Timel
     val models by vm.ai.models.collectAsState()
     if (models.isEmpty() || AudioEdits.soundClips(timeline, view.selection).isEmpty()) return
     val ai = vm.ai
-    if (ai.has(AiTask.SPEECH_TO_TEXT, AiTask.VOICE_ACTIVITY)) Tool(Icons.Outlined.ClosedCaption, CAPTIONS_TOOL) { ai.captions() }
+    if (ai.has(AiTask.SPEECH_TO_TEXT, AiTask.VOICE_ACTIVITY)) Tool(Icons.Outlined.ClosedCaption, CAPTIONS_TOOL) { ai.captionsTool() }
     if (ai.has(AiTask.VOICE_ACTIVITY)) Tool(Icons.Outlined.Compress, PAUSES_TOOL) { ai.findPauses() }
     if (ai.has(AiTask.SPEECH_ENHANCEMENT)) Tool(Icons.Outlined.NoiseAware, NOISE_TOOL) { ai.reduceNoise() }
 }
@@ -67,6 +69,7 @@ val PAUSE_LENGTHS_US: List<Long> = listOf(400_000L, 700_000L, 1_000_000L, 2_000_
 /** The Cut pauses level (AI-04): the pauses found, by minimum length, and Cut. False when [level] isn't it. */
 @Composable
 internal fun AiLevelTools(vm: EditorViewModel, level: ClipLevel): Boolean {
+    if (level == ClipLevel.CAPTIONS) { CaptionLanguageTools(vm); return true }
     if (level != ClipLevel.PAUSES) return false
     val p by vm.ai.pauses.collectAsState()
     val found = p ?: return true
@@ -77,6 +80,16 @@ internal fun AiLevelTools(vm: EditorViewModel, level: ClipLevel): Boolean {
     if (n > 0) Tool(Icons.Outlined.ContentCut, "Cut $n (${pauseSeconds(found.totalUs)})", onClick = vm.ai::cutPauses)
     else Text("No pauses this long", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
     return true
+}
+
+/** The Auto captions level (AI-03) with a multilingual Whisper: one tool per language; the last one used is marked. */
+@Composable
+private fun CaptionLanguageTools(vm: EditorViewModel) {
+    val settings by vm.settingsRepository.settings.collectAsState(initial = null)
+    val last = settings?.captionLanguage
+    for (lang in CaptionLanguages.ALL) {
+        Tool(Icons.Outlined.Translate, lang.label, selected = last != null && CaptionLanguages.byCode(last) == lang) { vm.ai.captions(lang.code) }
+    }
 }
 
 private fun pauseSeconds(us: Long): String = "%.1f s".format(Locale.ROOT, us / 1e6)

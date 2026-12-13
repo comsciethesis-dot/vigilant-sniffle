@@ -124,6 +124,20 @@ class EditorAiTest {
     }
 
     @Test
+    fun captionsWithAMultilingualWhisperAskForTheLanguage() {
+        model("vad", AiTask.VOICE_ACTIVITY, "silero")
+        model("asr", AiTask.SPEECH_TO_TEXT, "whisper")
+        runBlocking { vm.ai.refresh() }
+        vm.actions.select(video().id)
+        compose.waitForIdle()
+        tool(CAPTIONS_TOOL)
+        waitFor { vm.view.value.clipLevel == ClipLevel.CAPTIONS }
+        compose.waitForIdle()
+        assertTrue(tools().toString(), tools().containsAll(listOf("Auto", "Filipino", "English")))
+        assertFalse(CAPTIONS_TOOL in tools())
+    }
+
+    @Test
     fun pausesAreSuggestedThenCutInOneEdit() {
         val v = video()
         val sound = clips().single { it.kind == ClipKind.AUDIO && it.linkId == v.linkId }

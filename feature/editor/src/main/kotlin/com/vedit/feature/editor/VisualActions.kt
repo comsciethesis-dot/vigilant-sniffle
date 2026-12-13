@@ -45,6 +45,8 @@ enum class ClipLevel(val parent: ClipLevel? = null) {
     CHANNELS,
     /** Cut pauses (AI-04): the pauses found in a clip, by length, and Cut. */
     PAUSES,
+    /** Auto captions with a multilingual Whisper (AI-03): Auto and one tool per language. */
+    CAPTIONS,
     /** Shape masks (VID-12): the shapes, Invert, and the mask's size, place, turn and soft edge. */
     MASK,
     /** Scene detection (VID-13): the scene changes found in a clip, with Split and Mark. */

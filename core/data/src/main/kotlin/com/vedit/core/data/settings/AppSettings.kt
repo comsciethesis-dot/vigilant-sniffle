@@ -47,6 +47,8 @@ data class AppSettings(
     val aiPrecision: ModelPrecision = ModelPrecision.SMALLER,
     /** AI defaults (SET-07): the model chosen for each task, by id; tasks not listed use the newest model. */
     val aiDefaultModels: Map<AiTask, String> = emptyMap(),
+    /** Auto captions (AI-03): the language last chosen for a multilingual Whisper, by Whisper code; "" is Auto. */
+    val captionLanguage: String = "",
 ) {
     /**
      * Where a new project starts before its media decides its size class and frame rate ([AutoFormat]):
