@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, stabilizer fix (VID-16), 0.10.2-stab, on `claude/proj
 
 ## Stabilizer fix (VID-16, 0.10.2-stab)
 
-The owner's phone test (2026-12-13, two screen recordings, Off and High) showed that with Stabilize › High the picture tilted and moved inside the preview, spilling past the clip's box, with black wedges at its edges. The cause was that the turn was applied to the clip's whole box on the canvas. Now the box stays exactly where it is and only the picture inside turns and shifts, always kept inside the picture (details in HANDOFF.md). `:core:model` tests pass locally; Android modules build only on CI. CI: pending.
+The owner's phone test (2026-12-13, two screen recordings, Off and High) showed that with Stabilize › High the picture tilted and moved inside the preview, spilling past the clip's box, with black wedges at its edges. The cause was that the turn was applied to the clip's whole box on the canvas. Now the box stays exactly where it is and only the picture inside turns and shifts, always kept inside the picture (details in HANDOFF.md). `:core:model` tests pass locally; Android modules build only on CI. CI run 49074569968 (commit d4d4667, 0.10.2-stab): unit 909 tests, 905 passed, 0 failed, 4 skipped; emulator 74 tests, 72 passed, 0 failed, 2 skipped.
 
 ### Phone checks for the owner (GT 50 Pro, stabilizer fix)
 
