@@ -34,12 +34,12 @@ object ParityHarness {
         lutDir: java.io.File? = null,
         /** Preview-only proxies (PRV-08). */
         proxies: Map<String, ProxyRef> = emptyMap(),
+        /** The project's canvas colour (PRJ-22). Before the two lambdas, so a trailing lambda is still [after]. */
+        background: Int = 0xFF000000.toInt(),
         /** Set up the compositor before drawing (for example its render scale, PRV-07). */
         configure: (Compositor) -> Unit = {},
         /** Runs after each frame is read back (for example a memory trim, QA-04); receives that frame's report. */
         after: (Compositor, FrameReport) -> Unit = { _, _ -> },
-        /** The project's canvas colour (PRJ-22). */
-        background: Int = 0xFF000000.toInt(),
     ): List<Bitmap> {
         val w = canvas.width
         val h = canvas.height
