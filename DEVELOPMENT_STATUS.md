@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PR #44)._
+_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PRs #44 and #45)._
 
 ## Where milestone work stopped
 
@@ -15,6 +15,12 @@ Phone checks for the owner (GT 50 Pro):
 4. Tap None: the effect is gone and the clip is selected again.
 5. Export a short video with a few Style effects: the exported video looks like the preview (Light Rays, Bokeh, CRT TV, Watercolor are good ones to compare).
 6. Play a clip with Oil Paint or Light Rays at 1080p: playback stays smooth (no new stutter compared with other effects).
+
+## Video Remove background refused on phone clips (AI-06 fix), 0.12.5-cutoutfix
+
+Cause and fix: HANDOFF.md "Latest work", DECISIONS.md 2026-12-13 "A cut-out may start less than a frame after its clip". Local JVM: `CutoutEditsTest` 4/4. CI run 49157961542 (commit 8164ba2, 0.12.5-cutoutfix, with main through PR #44): unit 1003 tests, 999 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped.
+
+Phone check (GT 50 Pro), pending for the owner: run Remove background on the same 3 s clip (593802.mp4); the cut-out should now replace the picture, with no red error, and the sound should stay in sync.
 
 ## Colour clips (PRJ-23), 0.12.4-colourclip
 
