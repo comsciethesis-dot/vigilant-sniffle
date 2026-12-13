@@ -99,6 +99,45 @@ object SpeechText {
         return out
     }
 
+    /** A word (or one CJK character) said this many times in a row or more is the recogniser looping. */
+    const val MAX_REPEATS = 3
+    private val TAG_SPANS = Regex("""\[[^\]]*]|\([^)]*\)|\*[^*]*\*|♪+|\[[^\]]*$|\([^)]*$""")
+
+    /**
+     * Text a recogniser gave, without what is not speech: Whisper writes sound tags such as "[Music]", "(music)" or
+     * "*sad*" for music and noise, and can get stuck repeating one word or character ("kong kong kong …"). Tags are
+     * removed (an unclosed one up to the end) and a run of the same word is cut to one. Empty when nothing is left.
+     */
+    fun cleanRecognized(text: String): String {
+        val untagged = TAG_SPANS.replace(text, " ")
+        val words = untagged.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map(::collapseCharRun)
+        val out = ArrayList<String>()
+        var i = 0
+        while (i < words.size) {
+            var j = i + 1
+            while (j < words.size && key(words[j]) == key(words[i])) j++
+            // Two in a row is often real ("araw araw"); three or more is the model looping, kept once.
+            if (j - i >= MAX_REPEATS) out += words[i] else out.addAll(words.subList(i, j))
+            i = j
+        }
+        return out.joinToString(" ").takeIf { t -> t.any { it.isLetterOrDigit() } } ?: ""
+    }
+
+    private fun key(w: String) = w.trimEnd(',', '.', '!', '?').lowercase()
+
+    /** A CJK character repeated [MAX_REPEATS] times or more in one word ("黏黏黏黏") becomes one. */
+    private fun collapseCharRun(w: String): String {
+        val sb = StringBuilder()
+        var i = 0
+        while (i < w.length) {
+            var j = i + 1
+            while (j < w.length && w[j] == w[i]) j++
+            if (j - i >= MAX_REPEATS && isCjk(w[i])) sb.append(w[i]) else sb.append(w, i, j)
+            i = j
+        }
+        return sb.toString()
+    }
+
     /** Words joined with spaces, except around CJK characters. */
     fun joinWords(words: List<String>): String {
         val sb = StringBuilder()

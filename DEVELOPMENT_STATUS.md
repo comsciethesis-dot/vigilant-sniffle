@@ -1,8 +1,16 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, TXT-15 font library, 0.12.0-fonts, on `claude/project-thread-msr6yy` (built on `main` with PR #39)._
+_Last updated: 2026-12-13, AI-03 caption fix, 0.12.2-captions, on `claude/project-thread-yjpuv5` (built on `main` with PR #40)._
 
 ## Where milestone work stopped
+
+## Auto captions fix (AI-03), 0.12.2-captions
+
+The owner's report 2026-12-13 (captions on a Tagalog song looked wrong). Design: DECISIONS.md 2026-12-13 "Auto captions keep one language". What builds: nothing locally (Google's Maven is blocked in this session); CI pending. New tests: `SpeechCleanupTest` (JVM, 4), emulator `SpeechJobsTest.whisperCaptionsKeepOneLanguage`. Exact next step: open the PR, merge when the run is fully green.
+
+Phone checks for the owner (GT 50 Pro):
+1. Run Auto captions again on the same song clip with Whisper tiny: every caption is in Tagalog-looking words (no Japanese, Korean or Vietnamese pieces), no "[Music]", "*sad*" or "kong kong kong" captions. Expect the words themselves to still be wrong in places: that is the tiny model on singing.
+2. Run Auto captions on a clip of ordinary speech (English, then Tagalog): captions as good as before or better, and the timing still follows the voice.
 
 ## Font library (TXT-15), 0.12.0-fonts
 

@@ -3,6 +3,7 @@ package com.vedit.ai.runtime
 import android.content.ContentResolver
 import android.net.Uri
 import com.vedit.ai.speech.LoadedModel
+import com.vedit.ai.speech.SherpaModels
 import com.vedit.core.model.VLog
 import com.vedit.core.model.ai.AiAudioInput
 import com.vedit.core.model.ai.AiEvent
@@ -60,24 +61,39 @@ class SpeechJobs(private val resolver: ContentResolver, private val store: Model
         val vad = loaded<LoadedModel.VoiceActivity>(model(job.vadModelId, AiTask.VOICE_ACTIVITY), 1, ctx)
         val pieces = speechIn(job.input, vad, ctx, "Finding speech", share = 0.3f)
         val asr = loaded<LoadedModel.Recognizer>(asrModel, job.threads, ctx)
-        val segments = ArrayList<RecognizedSegment>()
-        pieces.forEachIndexed { i, p ->
+        // A multilingual Whisper guesses the language of every piece on its own, and on a short or sung piece it
+        // often guesses wrong (Korean or Japanese for one Tagalog line), writing nonsense. So the longest piece is
+        // heard first, and the language found there is used for every piece.
+        val lockLanguage = asrModel.architecture == "whisper" && !SherpaModels.englishOnly(asrModel)
+        val order = if (lockLanguage) pieces.indices.sortedByDescending { pieces[it].samples.size } else pieces.indices.toList()
+        var language: String? = null
+        val found = arrayOfNulls<RecognizedSegment>(pieces.size)
+        order.forEachIndexed { done, i ->
             if (ctx.cancelled) throw ModelJobCancelled()
-            ctx.progress(0.3f + 0.7f * i / pieces.size, "Recognising speech ${i + 1} of ${pieces.size}")
+            ctx.progress(0.3f + 0.7f * done / pieces.size, "Recognising speech ${done + 1} of ${pieces.size}")
+            val p = pieces[i]
             val stream = asr.recognizer.createStream()
             try {
+                language?.let { stream.setOption("language", it) }
                 stream.acceptWaveform(p.samples, SPEECH_RATE)
                 asr.recognizer.decode(stream)
                 val r = asr.recognizer.getResult(stream)
-                val text = r.text.trim()
+                if (lockLanguage && language == null && r.lang.isNotBlank()) {
+                    language = r.lang.trim()
+                    VLog.i(TAG, "Captions in \"$language\", heard in the longest piece (${p.samples.size / SPEECH_RATE} s)")
+                }
+                val raw = r.text.trim()
+                val text = SpeechText.cleanRecognized(raw)
                 if (text.isNotEmpty()) {
-                    val words = SpeechText.words(r.tokens.toList(), r.timestamps.toList(), p.startUs, p.endUs)
-                    segments += RecognizedSegment(p.startUs, p.endUs, text, words)
+                    // Measured word times belong to the raw words; when tags or loops were removed, estimate instead.
+                    val words = if (text == raw.split(Regex("\\s+")).joinToString(" ")) SpeechText.words(r.tokens.toList(), r.timestamps.toList(), p.startUs, p.endUs) else emptyList()
+                    found[i] = RecognizedSegment(p.startUs, p.endUs, text, words)
                 }
             } finally {
                 stream.release()
             }
         }
+        val segments = found.filterNotNull()
         writeResult(job.resultPath, AiWire.json.encodeToString(Transcript.serializer(), Transcript(segments, asrModel.name)))
         val words = segments.sumOf { s -> s.text.split(Regex("\\s+")).size }
         return AiEvent.Finished(job.id, "Heard ${segments.size} stretches of speech, about $words words.", asrModel.id, job.resultPath)
