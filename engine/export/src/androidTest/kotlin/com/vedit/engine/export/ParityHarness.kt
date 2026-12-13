@@ -38,6 +38,8 @@ object ParityHarness {
         configure: (Compositor) -> Unit = {},
         /** Runs after each frame is read back (for example a memory trim, QA-04); receives that frame's report. */
         after: (Compositor, FrameReport) -> Unit = { _, _ -> },
+        /** The project's canvas colour (PRJ-22). */
+        background: Int = 0xFF000000.toInt(),
     ): List<Bitmap> {
         val w = canvas.width
         val h = canvas.height
@@ -50,7 +52,7 @@ object ParityHarness {
             override fun makeCurrent() = egl.makeCurrent(surface)
         }
         val c = Compositor(egl, context.contentResolver, Handler(callbacks.looper), DecodeBudget.FALLBACK, TextRenderer.get(context))
-        c.project = RenderProject(media, canvas, emptyMap(), lutDir, proxies)
+        c.project = RenderProject(media, canvas, emptyMap(), lutDir, proxies, background)
         configure(c)
         try {
             return times.map { t ->

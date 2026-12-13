@@ -15,7 +15,9 @@ import com.vedit.core.data.db.ProjectEntity
 import com.vedit.core.data.settings.AppSettings
 import com.vedit.core.data.settings.SettingsRepository
 import com.vedit.core.data.OpenResult
+import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.AutoFormat
+import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.VLog
 import com.vedit.core.model.timeline.ClipPlacement
 import com.vedit.core.model.timeline.EditResult
@@ -42,6 +44,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+
+/** What the new-project sheet chose (PRJ-22): the canvas shape (or Original) and its colour. */
+data class NewProjectChoice(val aspect: AspectRatio, val original: Boolean, val background: Int) {
+    /** Where the project starts: 1080p and 30 fps until a first video decides ([AutoFormat]). */
+    fun base(): ProjectSettings = ProjectSettings.of(aspect, AutoFormat.FALLBACK_SHORT_SIDE, AutoFormat.FALLBACK_RATE, original, background)
+
+    companion object {
+        fun from(s: AppSettings) = NewProjectChoice(s.defaultAspect, s.defaultOriginal, s.defaultBackground)
+    }
+}
 
 /** Folder filter on the projects screen (PRJ-18). */
 sealed interface FolderFilter {
@@ -123,10 +135,10 @@ class ProjectsViewModel @Inject constructor(
      * (video sound linked), saves, and opens the editor. Nothing picked (cancel): nothing is created. If
      * none of the files can be used, the project is deleted again and the reasons are shown.
      */
-    fun createFromMedia(uris: List<Uri>, folder: String?, now: Date = Date()) {
+    fun createFromMedia(uris: List<Uri>, folder: String?, now: Date = Date(), choice: NewProjectChoice? = null) {
         if (uris.isEmpty()) return
         run("Creating project…") {
-            val defaults = settingsRepository.current().defaultProjectSettings
+            val defaults = choice?.let { rememberChoice(it); it.base() } ?: settingsRepository.current().defaultProjectSettings
             val created = repository.create(defaultName(now), defaults, folder)
             val session = when (val r = sessions.open(created.id)) {
                 is OpenResult.Opened -> r.session
@@ -157,6 +169,30 @@ class ProjectsViewModel @Inject constructor(
             VLog.i(TAG, "New project ${created.id} from ${report.inOrder.size} item(s): ${choice.settings.resolution} at ${choice.settings.frameRate.label} fps")
             _openProject.tryEmit(created.id)
         }
+    }
+
+    /**
+     * New project from a colour only (PRJ-22): [choice]'s shape at 1080p (for 9:16 that is 1080 × 1920) and 30 fps,
+     * on its canvas colour, with an empty timeline; the editor opens, ready for overlays, text and so on. Refused for
+     * Original, which needs a video or photo to take its shape from.
+     */
+    fun createWithColour(choice: NewProjectChoice, folder: String?, now: Date = Date()) {
+        if (choice.original) {
+            _message.value = "Pick a shape first: Original takes the shape of a video or photo, and this project starts without one."
+            return
+        }
+        run("Creating project…") {
+            rememberChoice(choice)
+            val created = repository.create(defaultName(now), choice.base(), folder)
+            VLog.i(TAG, "New colour project ${created.id}: ${created.settings.resolution} on ${com.vedit.core.model.CanvasColor.toHex(created.settings.backgroundColor)}")
+            _openProject.tryEmit(created.id)
+        }
+    }
+
+    /** The sheet starts from the last shape and colour used. */
+    private suspend fun rememberChoice(choice: NewProjectChoice) {
+        if (choice.original) settingsRepository.setDefaultOriginal() else settingsRepository.setDefaultAspect(choice.aspect)
+        settingsRepository.setDefaultBackground(choice.background)
     }
 
     fun rename(p: ProjectEntity, name: String) = run("Renaming…") { repository.rename(p.id, name) }

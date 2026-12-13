@@ -31,7 +31,20 @@ object Migrations {
         Migration(17, ::v17ToV18),
         Migration(18, ::v18ToV19),
         Migration(19, ::v19ToV20),
+        Migration(20, ::v20ToV21),
     )
+
+    /**
+     * PRJ-22: v20 → v21 gives the project a canvas colour: `settings.backgroundColor`, opaque black (-16777216), the
+     * colour every older project was drawn on. A v20 project opens exactly as it was. A v20 file that already has the
+     * field is refused.
+     */
+    fun v20ToV21(v20: JsonObject): JsonObject {
+        val settings = v20["settings"] as? JsonObject ?: error("a format 20 project has no settings")
+        require("backgroundColor" !in settings) { "a format 20 project already has a background colour" }
+        val withColour = JsonObject(settings + ("backgroundColor" to JsonPrimitive(0xFF000000.toInt())))
+        return JsonObject(v20 + ("schemaVersion" to JsonPrimitive(21)) + ("settings" to withColour))
+    }
 
     /**
      * Backlog item 2 Part B (KF-11): v19 → v20 lets a keyframe key only some properties, each with its own easing: every

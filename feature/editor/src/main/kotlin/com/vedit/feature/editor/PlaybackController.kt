@@ -59,7 +59,7 @@ data class PlaybackInputs(
 
     fun render() = RenderSnapshot(
         if (beforeGrading) com.vedit.core.model.timeline.ColorEdits.withoutGrading(manifest.timeline) else manifest.timeline,
-        RenderProject(media, manifest.settings.resolution, pictureUnavailable, lutDir, proxies),
+        RenderProject(media, manifest.settings.resolution, pictureUnavailable, lutDir, proxies, manifest.settings.backgroundColor),
         1_000_000_000L * manifest.settings.frameRate.denominator / manifest.settings.frameRate.numerator,
     )
     fun audio() = AudioSnapshot(manifest.timeline, media, soundUnavailable, manifest.master.gainDb)

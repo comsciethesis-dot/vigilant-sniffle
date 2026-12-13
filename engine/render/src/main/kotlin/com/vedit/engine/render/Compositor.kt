@@ -94,6 +94,8 @@ data class RenderProject(
     val lutDir: java.io.File? = null,
     /** Preview only (PRV-08): proxy files by media id, decoded instead of the originals. Export never sets these. */
     val proxies: Map<String, ProxyRef> = emptyMap(),
+    /** The project's canvas colour (PRJ-22), opaque ARGB: what shows wherever no layer draws. Black before schema 21. */
+    val background: Int = 0xFF000000.toInt(),
 )
 
 /**
@@ -133,7 +135,7 @@ class Compositor(
 
     /**
      * Draws the timeline at [timeUs] into [target]'s viewport, whose size is the canvas size times [scale].
-     * Layers come from [FramePlanner] (bottom to top over black), each placed by its look: crop, fit or
+     * Layers come from [FramePlanner] (bottom to top over the project's canvas colour), each placed by its look: crop, fit or
      * fill, scale, rotation, position, flip, opacity, background and blend mode (VID-02..VID-08). The frame
      * is composed in an offscreen canvas of the viewport's size and then copied to the target, so blend
      * modes can read what is below. Decoders for clips no longer under the playhead are released.
@@ -168,7 +170,11 @@ class Compositor(
         sources.decodeNanos = 0L
         sources.proxied = 0
         buffers.current.bind()
+        // The canvas starts as the project's colour (PRJ-22); the clear colour goes back to black for every other clear.
+        val bg = p.background
+        GLES30.glClearColor(((bg shr 16) and 0xFF) / 255f, ((bg shr 8) and 0xFF) / 255f, (bg and 0xFF) / 255f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
         var drawn = 0
         toneMapped = false
         // Pictures and text are stacked by track order (M3 Part B2): a text track can be under an overlay.

@@ -94,12 +94,23 @@ fun ProjectsScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) viewModel.importVedit(uri)
     }
-    // New project, CapCut-style: straight to the system photo picker; Add creates the project and opens
-    // the editor, cancel creates nothing (PRJ-01).
+    // New project (PRJ-01, PRJ-22): a sheet for the canvas shape and colour, then the system photo picker (Add creates
+    // the project and opens the editor, cancel creates nothing) or an empty project on just the colour.
+    var sheet by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<NewProjectChoice?>(null) }
+    val folderName = (state.folderFilter as? FolderFilter.Named)?.name
     val newProject = rememberLauncherForActivityResult(PickVideosAndPhotos()) { uris: List<Uri> ->
-        viewModel.createFromMedia(uris, (state.folderFilter as? FolderFilter.Named)?.name)
+        viewModel.createFromMedia(uris, folderName, choice = picked)
     }
-    val startNewProject = { newProject.launch(PickVideosAndPhotos.REQUEST) }
+    val startNewProject = { sheet = true }
+    if (sheet) {
+        NewProjectSheet(
+            initial = NewProjectChoice.from(state.settings),
+            onPickMedia = { c -> sheet = false; picked = c; newProject.launch(PickVideosAndPhotos.REQUEST) },
+            onColourOnly = { c -> sheet = false; viewModel.createWithColour(c, folderName) },
+            onDismiss = { sheet = false },
+        )
+    }
 
     Scaffold(
         topBar = {

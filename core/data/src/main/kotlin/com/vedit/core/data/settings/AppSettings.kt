@@ -17,6 +17,8 @@ data class AppSettings(
     val defaultAspect: AspectRatio = AspectRatio.LANDSCAPE_16_9,
     /** New projects take the shape of their first video or photo (PRJ-01, SET-01); the default since 0.2.0-m2c. */
     val defaultOriginal: Boolean = true,
+    /** The canvas colour the new-project sheet starts with (PRJ-22): the last one used; black at first. */
+    val defaultBackground: Int = com.vedit.core.model.CanvasColor.BLACK,
     val autosaveIntervalSec: Int = 30,
     val backupCount: Int = 5,
     val theme: ThemeMode = ThemeMode.DARK,
@@ -52,7 +54,7 @@ data class AppSettings(
      * no resolution or frame-rate default for new projects.
      */
     val defaultProjectSettings: ProjectSettings
-        get() = ProjectSettings.of(defaultAspect, AutoFormat.FALLBACK_SHORT_SIDE, AutoFormat.FALLBACK_RATE, defaultOriginal)
+        get() = ProjectSettings.of(defaultAspect, AutoFormat.FALLBACK_SHORT_SIDE, AutoFormat.FALLBACK_RATE, defaultOriginal, defaultBackground)
 
     companion object {
         val AUTOSAVE_INTERVALS_SEC = listOf(15, 30, 60, 120, 300)

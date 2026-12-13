@@ -1,8 +1,20 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, backlog item 2 Part B (KF-11), 0.11.1-b2b, on `claude/project-thread-9zbnvv`._
+_Last updated: 2026-12-13, PRJ-22 project background colour, 0.11.2-bg, on `claude/project-thread-vhb6or`._
 
 ## Where milestone work stopped
+
+## Project background colour (PRJ-22), 0.11.2-bg
+
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI: pending. Exact next step: push, read the build job, dispatch the emulator job, fix anything red, merge when both are green.
+
+Phone checks for the owner (GT 50 Pro):
+1. Projects › New project: the sheet shows Shape, a canvas preview and 40 colour swatches; tapping a swatch, typing a hex value (for example `#FF5500`) or R, G, B values changes the preview.
+2. Pick 9:16 portrait and a colour, tap **Start with just the colour**: the editor opens on an empty 1080 × 1920 project whose preview is that colour. Add a text and an overlay photo, pinch the photo smaller: the colour shows around it. Export: the video is 1080 × 1920 with the same colour around the photo.
+3. New project again: the sheet starts with the shape and colour used last. **Add videos and photos** opens the photo picker as before; Cancel creates nothing.
+4. In a project with a video, pinch the main clip smaller: the colour shows around it in the preview and the export.
+5. Project menu › Project settings › Background colour: change it; the preview follows; Undo brings the old colour back.
+6. An older project (made before this version) still shows black around a smaller clip.
 
 ## Backlog item 2 (Alight Motion-style keyframes with easing curves)
 

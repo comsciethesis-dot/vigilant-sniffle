@@ -37,6 +37,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setDefaultAspect(a: AspectRatio) {
         store.edit { it[ASPECT_W] = a.width; it[ASPECT_H] = a.height; it[ORIGINAL] = 0 }
     }
+    /** The canvas colour the new-project sheet starts with (PRJ-22): the last one used. */
+    suspend fun setDefaultBackground(argb: Int) {
+        store.edit { it[BACKGROUND] = com.vedit.core.model.CanvasColor.opaque(argb) }
+    }
     /** Original: new projects take the shape of their first video or photo. */
     suspend fun setDefaultOriginal() {
         store.edit { it[ORIGINAL] = 1 }
@@ -139,6 +143,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         return AppSettings(
             defaultAspect = aspect,
             defaultOriginal = p[ORIGINAL]?.let { it != 0 } ?: d.defaultOriginal,
+            defaultBackground = p[BACKGROUND]?.let { com.vedit.core.model.CanvasColor.opaque(it) } ?: d.defaultBackground,
             autosaveIntervalSec = p[AUTOSAVE]?.takeIf { it in AppSettings.AUTOSAVE_INTERVALS_SEC } ?: d.autosaveIntervalSec,
             backupCount = p[BACKUPS]?.takeIf { it in AppSettings.BACKUP_COUNT_RANGE } ?: d.backupCount,
             theme = p[THEME]?.let { n -> ThemeMode.entries.firstOrNull { it.name == n } } ?: d.theme,
@@ -169,6 +174,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val ASPECT_W = intPreferencesKey("default_aspect_w")
         val ASPECT_H = intPreferencesKey("default_aspect_h")
         val ORIGINAL = intPreferencesKey("default_aspect_original")
+        val BACKGROUND = intPreferencesKey("default_background_argb")
         // "default_short_side" and "default_fps_*" (new-project defaults before Part D) are no longer read.
         val EXPORT_RES = stringPreferencesKey("export_resolution")
         val EXPORT_FPS_NUM = intPreferencesKey("export_fps_num")
