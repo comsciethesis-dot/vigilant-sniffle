@@ -55,6 +55,8 @@ sealed interface AiJob {
     @Serializable @SerialName("transcribe")
     data class Transcribe(
         override val id: String, val input: AiAudioInput, val asrModelId: String, val vadModelId: String, val threads: Int, val resultPath: String,
+        /** Whisper's language code for every piece; null or "" hears the longest piece first and uses its language. */
+        val language: String? = null,
     ) : AiJob {
         override val label: String get() = "Making captions for ${input.name}"
     }

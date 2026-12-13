@@ -1,8 +1,17 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, AI-03 caption fix, 0.12.2-captions, on `claude/project-thread-yjpuv5` (built on `main` with PR #40)._
+_Last updated: 2026-12-13, caption languages and bigger Whisper, 0.12.3-langs, on `claude/project-thread-yjpuv5` (on top of PR #42)._
 
 ## Where milestone work stopped
+
+## Caption languages and bigger Whisper models (AI-03, AI-01), 0.12.3-langs
+
+The owner's answer 2026-12-13. Design: DECISIONS.md 2026-12-13 "Caption languages and every Whisper size". What builds: nothing locally (Google's Maven is blocked in this session); CI pending. Exact next step: open the follow-up PR after PR #42 merges.
+
+Phone checks for the owner (GT 50 Pro):
+1. Select the song clip, tap **Auto captions**: the toolbar shows Auto, Filipino, English and more. Tap **Filipino**: captions come out in Filipino. Tap Auto captions again: Filipino is marked.
+2. Import `sherpa-onnx-whisper-small.tar.bz2` (from sherpa-onnx's GitHub releases, asr-models) in AI Studio: it imports and loads; captions on the same song are better than with tiny. Note how long they take.
+3. Optional: import medium or large-v3 (or turbo): the import message warns that it is slow. Caption a 10-second clip and note how long it takes and whether the phone gets warm.
 
 ## Auto captions fix (AI-03), 0.12.2-captions
 

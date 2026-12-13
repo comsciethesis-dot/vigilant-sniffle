@@ -116,6 +116,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setAiThreads(n: Int) {
         store.edit { it[AI_THREADS] = n }
     }
+    suspend fun setCaptionLanguage(code: String) {
+        store.edit { it[CAPTION_LANGUAGE] = code }
+    }
     suspend fun setAiPrecision(p: ModelPrecision) {
         store.edit { it[AI_PRECISION] = p.name }
     }
@@ -167,6 +170,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             aiThreads = p[AI_THREADS]?.takeIf { it in AppSettings.AI_THREADS } ?: d.aiThreads,
             aiPrecision = p[AI_PRECISION]?.let { n -> ModelPrecision.entries.firstOrNull { it.name == n } } ?: d.aiPrecision,
             aiDefaultModels = decodeAiDefaults(p[AI_DEFAULTS]),
+            captionLanguage = p[CAPTION_LANGUAGE] ?: d.captionLanguage,
         )
     }
 
@@ -197,5 +201,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val AI_THREADS = intPreferencesKey("ai_threads")
         val AI_PRECISION = stringPreferencesKey("ai_precision")
         val AI_DEFAULTS = stringPreferencesKey("ai_default_models")
+        val CAPTION_LANGUAGE = stringPreferencesKey("caption_language")
     }
 }

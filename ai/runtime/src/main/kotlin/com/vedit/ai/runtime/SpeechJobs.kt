@@ -3,13 +3,13 @@ package com.vedit.ai.runtime
 import android.content.ContentResolver
 import android.net.Uri
 import com.vedit.ai.speech.LoadedModel
-import com.vedit.ai.speech.SherpaModels
 import com.vedit.core.model.VLog
 import com.vedit.core.model.ai.AiAudioInput
 import com.vedit.core.model.ai.AiEvent
 import com.vedit.core.model.ai.AiJob
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiTask
+import com.vedit.core.model.ai.CaptionLanguages
 import com.vedit.core.model.ai.AiWire
 import com.vedit.core.model.ai.RecognizedSegment
 import com.vedit.core.model.ai.SourceSpan
@@ -62,11 +62,11 @@ class SpeechJobs(private val resolver: ContentResolver, private val store: Model
         val pieces = speechIn(job.input, vad, ctx, "Finding speech", share = 0.3f)
         val asr = loaded<LoadedModel.Recognizer>(asrModel, job.threads, ctx)
         // A multilingual Whisper guesses the language of every piece on its own, and on a short or sung piece it
-        // often guesses wrong (Korean or Japanese for one Tagalog line), writing nonsense. So the longest piece is
-        // heard first, and the language found there is used for every piece.
-        val lockLanguage = asrModel.architecture == "whisper" && !SherpaModels.englishOnly(asrModel)
-        val order = if (lockLanguage) pieces.indices.sortedByDescending { pieces[it].samples.size } else pieces.indices.toList()
-        var language: String? = null
+        // often guesses wrong (Korean or Japanese for one Tagalog line), writing nonsense. So every piece uses the
+        // language the owner chose, or (Auto) the one heard in the longest piece, which is heard first.
+        val lockLanguage = CaptionLanguages.multilingualWhisper(asrModel)
+        var language: String? = job.language?.trim()?.takeIf { lockLanguage && it.isNotEmpty() }
+        val order = if (lockLanguage && language == null) pieces.indices.sortedByDescending { pieces[it].samples.size } else pieces.indices.toList()
         val found = arrayOfNulls<RecognizedSegment>(pieces.size)
         order.forEachIndexed { done, i ->
             if (ctx.cancelled) throw ModelJobCancelled()

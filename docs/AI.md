@@ -27,6 +27,19 @@ Picture models are single MediaPipe `.tflite` files from MediaPipe's model pages
 
 Settings › AI › **When a model comes in two sizes** picks between the small (int8) files and full-precision ones for future imports.
 
+### Bigger Whisper models
+
+Every Whisper size from sherpa-onnx's releases imports the same way: tiny, base, small, medium, large (v1, v2, v3) and turbo, each as its `sherpa-onnx-whisper-<size>.tar.bz2`. Bigger is more accurate (it matters most for songs and for languages other than English) but slower and heavier, because speech models run on the phone's processor:
+
+| Size | What to expect |
+|---|---|
+| tiny, base | Fast; rough on singing and on Filipino. |
+| small | A good step up; still quick enough for a few minutes of video. |
+| medium | Better again; captions can take longer than the clip itself. |
+| large, turbo | The most accurate; captions can take several times the clip's length, and the phone may get warm. |
+
+With full-precision files, large and turbo come with a `.weights` file beside each `.onnx`, which is kept; they need far more memory, and a model that needs more than half of the phone's RAM is refused with the reason. After importing a medium or large model, the import message says how slow it will be. The newest speech-to-text model is used for captions unless another was chosen; to switch, tap **Use this one** on a model's card. Try a big model on a short clip first.
+
 ## Each model's card
 
 Name, family, number of files, size, where it runs (CPU or GPU), memory (estimated until the first load, then measured), the start of its checksum and the result of the last load.
@@ -50,7 +63,7 @@ Each tool appears only when the models it needs are imported. While it runs, a s
 
 Select a clip with sound (a video with sound, or an audio clip):
 
-- **Auto captions** (needs a speech-to-text model and a voice activity model): the speech becomes captions on a new subtitle track named "Captions", cut into short lines (at most 42 characters or 5 seconds). Where the model gives word times, the word-by-word caption animations follow the voice; otherwise the times are estimated from the letters (the sherpa-onnx Whisper downloads give none). With a multilingual Whisper, the language heard in the longest stretch of speech is used for every stretch, so a short line is not written in another language; music and noise tags such as "[Music]" and words the model repeats over and over are left out. Small models do poorly on singing over music: expect wrong words on songs. Captions that would overlap go on a second track. Edit, restyle or export them as SRT like any subtitles.
+- **Auto captions** (needs a speech-to-text model and a voice activity model): the speech becomes captions on a new subtitle track named "Captions", cut into short lines (at most 42 characters or 5 seconds). Where the model gives word times, the word-by-word caption animations follow the voice; otherwise the times are estimated from the letters (the sherpa-onnx Whisper downloads give none). With a multilingual Whisper, **Auto captions** first shows the languages: **Auto** uses the language heard in the longest stretch of speech for every stretch (so a short line is not written in another language); **Filipino**, **English** and the others make the model write in that language. The last one used is marked next time. With other models it starts at once. Then music and noise tags such as "[Music]" and words the model repeats over and over are left out. Small models do poorly on singing over music: expect wrong words on songs, and see Bigger Whisper models above. Captions that would overlap go on a second track. Edit, restyle or export them as SRT like any subtitles.
 - **Cut pauses** (needs a voice activity model): finds the pauses and shows them as a suggestion before anything changes: choose the shortest pause to cut (0.4, 0.7, 1 or 2 s) and the bar shows how many pauses and how many seconds that is; **Cut** removes them and closes the gaps, together with the clip's linked picture or sound. A little silence (0.15 s) is kept at each side so words aren't clipped.
 - **Reduce noise** (needs a noise reduction model): makes a cleaned copy of the clip's sound as a new WAV in the project's recordings folder, puts it under the clip, linked to it, and mutes the original clip's sound (its volume goes to 0; volume keyframes move to the copy). The original file is never changed.
 

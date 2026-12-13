@@ -142,6 +142,14 @@ class SpeechJobsTest {
         assertTrue("heard \"$text\"", text.none { Character.UnicodeScript.of(it.code).let { s -> s != Character.UnicodeScript.LATIN && s != Character.UnicodeScript.COMMON } })
         assertTrue("heard \"$text\"", text.none { it in "[]()*♪" })
 
+        // The language chosen in the caption tool is used as given.
+        val chosen = File(context.cacheDir, "ai-test/whisper-en.json").apply { delete() }
+        val en = run(AiJob.Transcribe(client.newId(), input, asr.id, vad.id, 2, chosen.path, language = "en"))
+        assertEquals(en.message, AiJobState.Status.DONE, en.status)
+        val enText = AiWire.json.decodeFromString(Transcript.serializer(), chosen.readText()).segments.joinToString(" ") { it.text }
+        Log.i(TAG, "Whisper, English chosen: $enText")
+        assertTrue("heard \"$enText\"", enText.uppercase().contains("YELLOW LAMPS"))
+
         store.list().forEach { store.remove(it.id) }
     }
 
