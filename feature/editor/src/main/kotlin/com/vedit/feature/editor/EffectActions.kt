@@ -26,6 +26,8 @@ enum class EffectPanel {
     BROWSE, ADJUST, APPLY_TO,
     /** The colour panel of an Adjust clip (COL-01..COL-07), in place of the timeline and toolbar. */
     COLOR,
+    /** A clip's Style panel (FX-14), in place of the timeline and toolbar. */
+    STYLE,
 }
 
 /** Effect settings while a ruler is still moving: shown live, one undoable edit when the finger lifts. */
@@ -74,6 +76,7 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
         null -> null
         EffectPanel.BROWSE -> EffectPanel.BROWSE
         EffectPanel.COLOR -> EffectPanel.COLOR.takeIf { vm.color.selectedAdjust() != null }
+        EffectPanel.STYLE -> EffectPanel.STYLE.takeIf { vm.style.picture() != null }
         else -> v.effectPanel.takeIf { selectedEffect() != null }
     }
 

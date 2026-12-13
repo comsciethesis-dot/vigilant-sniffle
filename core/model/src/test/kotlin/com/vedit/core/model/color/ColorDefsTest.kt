@@ -11,7 +11,7 @@ class ColorDefsTest {
     @Test fun colourToolsAreKnownButNotInTheEffectsLibrary() {
         assertNotNull(EffectRegistry.byId(ColorDefs.ADJUST_ID))
         assertNotNull(EffectRegistry.byId(ColorDefs.CHROMA_ID))
-        assertEquals(63, EffectRegistry.ALL.size)
+        assertEquals(83, EffectRegistry.ALL.size)
         assertTrue(EffectRegistry.ALL.none { ColorDefs.isColorTool(it.id) })
         assertTrue(EffectRegistry.search("adjust").none { ColorDefs.isColorTool(it.id) })
     }

@@ -242,10 +242,11 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
                         if (effectPanel == EffectPanel.COLOR) ColorPanel(vm, onImportLut = { vm.pause(); pickLut.launch(LUT_TYPES) }, modifier = Modifier.fillMaxSize())
                         else if (transitionPanel) TransitionsPanel(vm, Modifier.fillMaxSize())
                         else if (effectPanel == EffectPanel.BROWSE) EffectsPanel(vm, Modifier.fillMaxSize())
+                        else if (effectPanel == EffectPanel.STYLE) StylePanel(vm, Modifier.fillMaxSize())
                         else TimelinePanel(vm, session, Modifier.fillMaxSize())
                         Banners(vm, busy, message)
                     }
-                    if (transitionPanel || effectPanel == EffectPanel.BROWSE || effectPanel == EffectPanel.COLOR) Unit
+                    if (transitionPanel || effectPanel == EffectPanel.BROWSE || effectPanel == EffectPanel.COLOR || effectPanel == EffectPanel.STYLE) Unit
                     // Adjust and Apply to of an effect clip (FX-01, FX-02) open in place of the toolbar.
                     else if (effectPanel == EffectPanel.ADJUST) EffectAdjustPanel(vm)
                     else if (effectPanel == EffectPanel.APPLY_TO) EffectApplyPanel(vm)

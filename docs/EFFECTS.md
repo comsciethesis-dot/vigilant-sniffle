@@ -1,6 +1,6 @@
 # Video effects (Milestone 5 Part A)
 
-VEDIT Studio has 63 video effects in 9 groups (the owner's 52, then 11 more in the second set, listed last in their groups). Every effect is drawn inside `Compositor.renderFrame`, the one function
+VEDIT Studio has 83 video effects in 10 groups (the owner's 52, then 11 more in the second set, listed last in their groups, then the 20 Style effects). Every effect is drawn inside `Compositor.renderFrame`, the one function
 that draws both the preview and the export, so an effect always looks the same in both.
 
 ## Using effects in the editor
@@ -23,6 +23,12 @@ that draws both the preview and the export, so an effect always looks the same i
     never changed.
 - **Selected video or photo clip › Effects** adds an effect clip that spans that clip, applied to that clip's layer
   only (Main track only when it is on the main track).
+- **Selected video or photo clip › Style** (FX-14) opens the Style panel in place of the timeline: the **Video
+  effects** tab with **None** and the 20 Style effects as moving tiles. A tile puts that effect on the clip (an effect
+  clip spanning exactly that clip, on its layer only) and plays it; another tile replaces it; None removes it. While
+  the clip has a Style effect, a slider for each of its numbers (Strength and so on) sits above the tiles; each
+  slider is one undo step. Opening Style again on the clip finds its effect. The Style effects are also the **Style**
+  group of the Effects panel and Effects Studio.
 - **Settings › Preview › Show preview speed** shows the preview's frames per second in its top-right corner while
   playing ("Paused" otherwise). It is off by default and is never drawn into an export.
 
@@ -160,6 +166,31 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Disco Lights | Coloured spotlights sweep over a dimmed picture, with a soft beat. (flashes at most 3 times a second) | Strength: 0 to 100% (default 60%) · Speed: 0 to 100% (default 40%) |
 | Snow | Soft snowflakes drift down, blown by the wind. (particles) | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 40%) · Wind: -100 to 100 (default 0) |
 | Rain | Streaks of rain fall at a slant over a darker, stormy picture. (particles) | Amount: 0 to 100% (default 60%) · Slant: -40 to 40° (default 10°) · Speed: 0 to 100% (default 50%) |
+
+### Style
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Teal & Orange | The cinema grade: cool teal shadows, warm orange skin and highlights. | Strength: 0 to 100% (default 70%) |
+| Noir | Hard black and white with deep shadows and dark corners, like an old crime film. | Strength: 0 to 100% (default 100%) · Contrast: 0 to 100% (default 60%) |
+| Infrared | Infrared film: green leaves turn pink and white, skies go deep. | Strength: 0 to 100% (default 85%) |
+| Cross Process | Film developed in the wrong chemicals: punchy greens, yellow highlights, blue shadows. | Strength: 0 to 100% (default 75%) |
+| Hue Cycle | Every colour slowly travels round the colour wheel and back to where it began. | Strength: 0 to 100% (default 100%) · Speed: 0 to 100% (default 30%) |
+| Comic | A comic-book panel: flat bright colours with bold black ink outlines. | Strength: 0 to 100% (default 100%) · Lines: 0 to 100% (default 50%) |
+| Oil Paint | Smooth patches of colour with crisp edges, like a painting in oils. | Strength: 0 to 100% (default 100%) · Brush size: 0 to 100% (default 40%) |
+| Watercolor | Soft washes of colour that pool darker at the edges, on rough paper. | Strength: 0 to 100% (default 90%) |
+| Pixel Drip | Bright colours melt downwards in long streaks, like wet paint. | Strength: 0 to 100% (default 60%) · Threshold: 0 to 100% (default 55%) |
+| Hex Mosaic | The picture rebuilt from flat honeycomb tiles. | Tile size: 0 to 100% (default 35%) · Edges: 0 to 100% (default 50%) |
+| Prism | Rainbow fringes fan outwards from the middle, as through a glass prism. | Strength: 0 to 100% (default 60%) · Spread: 0 to 100% (default 40%) |
+| CRT TV | An old tube television: curved glass, glowing colour dots and scan lines. | Strength: 0 to 100% (default 80%) · Curve: 0 to 100% (default 40%) |
+| LED Screen | The picture shown on a giant stadium screen of round coloured lights. | Light size: 0 to 100% (default 30%) · Glow: 0 to 100% (default 50%) |
+| Shockwave | A ring of force bursts from the middle and bends the picture as it passes. | Strength: 0 to 100% (default 60%) · Speed: 0 to 100% (default 40%) |
+| Spin Blur | The picture smeared round its middle, as if the camera were spinning. | Strength: 0 to 100% (default 50%) |
+| Heat Haze | The air shimmers and wobbles as above a hot road. | Strength: 0 to 100% (default 50%) · Speed: 0 to 100% (default 50%) |
+| Underwater | Blue-green water with gentle waves and dancing light from the surface. | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 40%) |
+| Film Burn | Orange and white light burns slowly in from the edge of the film. | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 30%) |
+| Bokeh | Soft out-of-focus circles of coloured light drift over the picture. | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) |
+| Light Rays | Beams of light stream out from the bright parts, like sun through trees. | Strength: 0 to 100% (default 60%) · Direction: 0 to 360° (default 270°) |
 
 ## Memory and speed
 

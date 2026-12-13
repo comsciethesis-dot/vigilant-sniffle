@@ -25,7 +25,7 @@ The bar never opens a pop-up: a group button swaps the same bar to its tools, wi
 | Selected | Buttons |
 |---|---|
 | Nothing | **Add media**, **Audio** (group: Add audio, Extract, Record), **Overlay**, **Colour clip**, **Text**, **Effects**, **Filters**, **Adjust**, **Subtitles** (group: Import SRT, Add cue, Export), **Add track** (group: Video track, Audio track), **Aspect ratio** (group: Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9), **Split all**, **Paste** (after Copy), **Playhead** (group: Previous edit, Next edit, Back one frame, Forward one frame), **Markers** (group: Add marker, Previous and Next marker), **In/Out** (group: Set in, Set out, Clear in/out), **Edit options** (group: Snapping, Ripple mode, Loop playback, Safe area) |
-| A video clip | **Split**, **Delete**, **Duplicate**, the look tools (**Transform**, **Stretch**, **Crop**, **Flip**, **Opacity**, **Canvas**), **Speed**, **Freeze**, **Reverse**, **Scenes**, **Stabilize**, **Highlights**, **Auto enhance**, **Layer**, **Blend**, **Mask**, **Replace**, **Effects**, **Filters**, **Adjust**, **Chroma key**, the sound tools (**Volume**, **Fade**, **Channels**, **Voice effects**, **Audio effects**, **Extract audio**, **Beats**), **Unlink**, **Copy**, **Ripple delete**. AI tools appear here only when their model is imported (AI.md) |
+| A video clip | **Split**, **Delete**, **Duplicate**, **Style**, the look tools (**Transform**, **Stretch**, **Crop**, **Flip**, **Opacity**, **Canvas**), **Speed**, **Freeze**, **Reverse**, **Scenes**, **Stabilize**, **Highlights**, **Auto enhance**, **Layer**, **Blend**, **Mask**, **Replace**, **Effects**, **Filters**, **Adjust**, **Chroma key**, the sound tools (**Volume**, **Fade**, **Channels**, **Voice effects**, **Audio effects**, **Extract audio**, **Beats**), **Unlink**, **Copy**, **Ripple delete**. AI tools appear here only when their model is imported (AI.md) |
 | A photo | As a video, without the speed and sound tools, with **Duration** |
 | A colour clip | **Colour** (40 swatches), **Split**, **Delete**, **Duplicate**, **Transform**, **Stretch**, **Crop**, **Opacity**, **Layer**, **Blend**, **Replace**, **Effects**, **Duration**, **Copy**, **Ripple delete** (and **Transition** at a cut) |
 | A sound clip | **Split**, **Delete**, **Duplicate**, the sound tools, **Line up** (two clips), **Copy**, **Ripple delete** |
@@ -337,6 +337,9 @@ The full list of the 52 effects, their settings and the rules they keep is in [E
     diamond in the control row keys every setting.
   - **Apply to:** All layers below, Main track only, One layer (chips for the layers below the Effects track).
 - **Selected video or photo clip › Effects:** adds an effect clip over that clip, applied to its layer only.
+- **Selected video or photo clip › Style** (FX-14): the Style panel replaces the timeline, with the **Video effects**
+  tab: None and 20 moving tiles. A tile puts that effect on the clip (an effect clip spanning it, on its layer only),
+  another replaces it, None removes it; sliders above the tiles set its strength and other numbers.
 - **Effects** in the bottom navigation: Effects Studio, with Try on my video and Add to project.
 - **Settings › Preview › Show preview speed:** frames per second in the preview's top-right corner.
 

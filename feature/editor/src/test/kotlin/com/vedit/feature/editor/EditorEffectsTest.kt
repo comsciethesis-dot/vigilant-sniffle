@@ -148,8 +148,8 @@ class EditorEffectsTest {
         assertTrue(tops[4] > tops[0])
         assertEquals(shown[0].left, shown[4].left, 1f)
         compose.onNodeWithText("Soft Glow").assertExists()
-        // Every group lists exactly its effects; the nine groups hold all 63.
-        assertEquals(63, EffectGroup.entries.sumOf { EffectRegistry.inGroup(it).size })
+        // Every group lists exactly its effects; the ten groups hold all 83.
+        assertEquals(83, EffectGroup.entries.sumOf { EffectRegistry.inGroup(it).size })
         group(EffectGroup.PARTY)
         for (d in EffectRegistry.inGroup(EffectGroup.PARTY)) tile(d.name).assertExists()
         // Tiles move, and only tiles on screen ask for frames.
@@ -160,7 +160,7 @@ class EditorEffectsTest {
         var later = first
         waitFor(5_000) { compose.waitForIdle(); later = frames(); later != first }
         assertTrue("tiles cycle frames: $first then $later", first != later)
-        assertTrue("only tiles on screen ask (${asked.toSet().size} of 63)", asked.toSet().size < 63)
+        assertTrue("only tiles on screen ask (${asked.toSet().size} of 83)", asked.toSet().size < 83)
         // The check mark closes the panel and the timeline is back.
         node(EFFECTS_DONE).performClick(); compose.waitForIdle()
         compose.onNodeWithTag(EFFECTS_PANEL_TAG).assertDoesNotExist()

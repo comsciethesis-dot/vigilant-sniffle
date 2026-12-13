@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** FX-01, FX-12: the registry holds the owner's 52 effects and the 11 of the second set with their exact names, groups and order, and valid settings. */
+/** FX-01, FX-12, FX-14: the registry holds the owner's 52 effects, the 11 of the second set and the 20 Style effects with their exact names, groups and order, and valid settings. */
 class EffectRegistryTest {
     private val expected = linkedMapOf(
         EffectGroup.BASIC to listOf("Blur", "Sharpen", "Vignette", "Grain", "Soft Glow", "Bloom", "Duotone", "Sketch", "Emboss", "Letterbox"),
@@ -16,14 +16,18 @@ class EffectRegistryTest {
         EffectGroup.SPLIT to listOf("Split 2", "Split 4", "Split 9"),
         EffectGroup.LIGHT to listOf("Neon Edges", "Light Sweep", "Flash", "Strobe", "Sparkle", "Rainbow Light", "Thermal", "Fog"),
         EffectGroup.PARTY to listOf("Confetti", "Disco Lights", "Snow", "Rain"),
+        EffectGroup.STYLE to listOf(
+            "Teal & Orange", "Noir", "Infrared", "Cross Process", "Hue Cycle", "Comic", "Oil Paint", "Watercolor", "Pixel Drip", "Hex Mosaic",
+            "Prism", "CRT TV", "LED Screen", "Shockwave", "Spin Blur", "Heat Haze", "Underwater", "Film Burn", "Bokeh", "Light Rays",
+        ),
     )
 
-    @Test fun holdsAll63EffectsWithExactNamesGroupsAndOrder() {
-        assertEquals(63, EffectRegistry.ALL.size)
+    @Test fun holdsAll83EffectsWithExactNamesGroupsAndOrder() {
+        assertEquals(83, EffectRegistry.ALL.size)
         assertEquals(expected.keys.toList(), EffectGroup.entries.toList())
         assertEquals(expected.values.flatten(), EffectRegistry.ALL.map { it.name })
         for ((group, names) in expected) assertEquals(group.label, names, EffectRegistry.inGroup(group).map { it.name })
-        assertEquals("ids are unique", 63, EffectRegistry.ALL.map { it.id }.toSet().size)
+        assertEquals("ids are unique", 83, EffectRegistry.ALL.map { it.id }.toSet().size)
         EffectRegistry.ALL.forEach { assertTrue("${it.name} has a description", it.description.length in 20..140) }
     }
 
@@ -65,11 +69,22 @@ class EffectRegistryTest {
         }
     }
 
+    /** FX-14: the Style tab shows exactly twenty effects, none of them a renamed copy of an older one. */
+    @Test fun styleTabHasTwentyNewEffects() {
+        val style = EffectRegistry.inGroup(EffectGroup.STYLE)
+        assertEquals(20, style.size)
+        val older = EffectRegistry.ALL.filter { it.group != EffectGroup.STYLE }
+        for (d in style) {
+            assertTrue("${d.name} is new", older.none { it.name.equals(d.name, ignoreCase = true) || it.id == d.id })
+            assertTrue("${d.name} has no flashing", !d.flashing)
+        }
+    }
+
     @Test fun searchMatchesNamesIgnoringCaseAndSpaces() {
-        assertEquals(listOf("Blur", "Lens Blur", "Zoom Blur", "Motion Blur"), EffectRegistry.search("blur").map { it.name })
-        assertEquals(listOf("Light Leaks", "Light Sweep", "Rainbow Light", "Disco Lights"), EffectRegistry.search("LIGHT").map { it.name })
+        assertEquals(listOf("Blur", "Lens Blur", "Zoom Blur", "Motion Blur", "Spin Blur"), EffectRegistry.search("blur").map { it.name })
+        assertEquals(listOf("Light Leaks", "Light Sweep", "Rainbow Light", "Disco Lights", "Light Rays"), EffectRegistry.search("LIGHT").map { it.name })
         assertEquals(listOf("RGB Split"), EffectRegistry.search("rgbsp").map { it.name })
-        assertEquals(63, EffectRegistry.search("  ").size)
+        assertEquals(83, EffectRegistry.search("  ").size)
         assertTrue(EffectRegistry.search("xyz").isEmpty())
     }
 }

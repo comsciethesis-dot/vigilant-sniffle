@@ -178,7 +178,7 @@ private fun HeaderButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 /** A tile: the moving preview and the effect's full name; long press bookmarks it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, bookmarked: Boolean, showGroup: Boolean) {
+internal fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, bookmarked: Boolean, showGroup: Boolean, onChoose: () -> Unit = { vm.effects.choose(def) }) {
     val shape = RoundedCornerShape(8.dp)
     Column(
         Modifier.fillMaxWidth()
@@ -186,7 +186,7 @@ private fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, b
                 onClickLabel = if (vm.effects.selectedEffect() != null) "Replace" else "Add",
                 onLongClickLabel = if (bookmarked) "Remove bookmark" else "Bookmark",
                 onLongClick = { vm.effects.toggleBookmark(def) },
-                onClick = { vm.effects.choose(def) },
+                onClick = onChoose,
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = "Effect ${def.name}"
@@ -254,4 +254,4 @@ private fun EffectMovingTile(vm: EditorViewModel, def: EffectDef) {
     CyclingFrames(f.frames, f.frameMs, Modifier.fillMaxSize())
 }
 
-private val EFFECT_TILE_BG = Color(0xFF2C2C2C)
+internal val EFFECT_TILE_BG = Color(0xFF2C2C2C)
