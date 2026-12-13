@@ -143,7 +143,7 @@ class EditorTextTest {
         }
         assertEquals("still selected, tools still showing", setOf(id), vm.view.value.selection)
         compose.onNode(hasClickAction() and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText(LASTING_TEXT))
-            .assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "on"))
+            .fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription).let { assertEquals("on", it) }
         // Off: it stays where it is, as normal timed text; undo brings lasting back.
         tool(LASTING_TEXT)
         assertTrue(!textClip().lasting)
