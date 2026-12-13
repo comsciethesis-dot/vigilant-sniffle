@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, TXT-14 lasting text, 0.11.4-lasting, on `claude/proje
 
 ## Lasting text (TXT-14), 0.11.4-lasting
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Lasting text (TXT-14)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (484 and 120, JVM, through a side settings file; no Android SDK here), including `LastingTextTest` 7/7 and `ManifestV22Test` 3/3. Android modules build only on CI; CI pending. Exact next step: merge PR #38, merge `main` into this branch, run CI (push and emulator), merge when fully green.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Lasting text (TXT-14)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (484 and 120, JVM, through a side settings file; no Android SDK here), including `LastingTextTest` 7/7 and `ManifestV22Test` 3/3. Android modules build only on CI; CI pending. Exact next step: CI (push and emulator) on the merge with `main` (PR #38 merged), then merge PR #39 when fully green.
 
 Phone checks for the owner (GT 50 Pro):
 1. Add a text, tap it: the toolbar shows **Lasting text** (Off) after Presets. Tap it: it turns On and the text's block on the timeline runs from the start to the end of the video.
@@ -18,7 +18,7 @@ Phone checks for the owner (GT 50 Pro):
 
 ## Project background colour (PRJ-22), 0.11.3-bg
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49098017609 (commit 9902ec1, 0.11.3-bg): unit 943 tests, 939 passed, 0 failed, 4 skipped; emulator 77 tests, 75 passed, 0 failed, 2 skipped. Exact next step: merge PR #38, then the owner's phone checks below.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49098017609 (commit 9902ec1, 0.11.3-bg): unit 943 tests, 939 passed, 0 failed, 4 skipped; emulator 77 tests, 75 passed, 0 failed, 2 skipped. Merged in PR #38 (green again after `main` was merged in: unit 951 tests, 0 failed; emulator 77 tests, 0 failed). Next: the owner's phone checks below.
 
 Phone checks for the owner (GT 50 Pro):
 1. Projects › New project: the sheet shows Shape, a canvas preview and 40 colour swatches; tapping a swatch, typing a hex value (for example `#FF5500`) or R, G, B values changes the preview.
