@@ -2,6 +2,7 @@ package com.vedit.feature.editor
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Edit
@@ -26,6 +27,9 @@ val TEXT_COLOURS: List<Pair<String, Long>> = listOf(
 
 const val TEXT_INPUT_DESCRIPTION = "Text"
 
+/** The text clip tool that shows a text for the whole video (TXT-14). */
+const val LASTING_TEXT = "Lasting text"
+
 /**
  * The clip tools for a selected text clip or subtitle cue (TXT-01..TXT-09). Edit text and Style open the
  * text sheet on the tab used last, Presets on its tab (M3 Part B2, Part C); the rest open in place.
@@ -41,6 +45,8 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
     Tool(Icons.Outlined.Animation, if (clip.kind == ClipKind.SUBTITLE) "Track animation" else "Animation") { t.openSheet(TextTab.ANIMATIONS) }
     Tool(Icons.Outlined.AutoAwesome, "Presets") { t.openSheet(TextTab.PRESETS) }
     if (clip.kind == ClipKind.TEXT) {
+        // TXT-14: shows the text for the whole video, start to end, and keeps it so when the video changes.
+        Toggle(Icons.Outlined.AllInclusive, LASTING_TEXT, clip.lasting) { t.setLasting(!clip.lasting) }
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
         Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }

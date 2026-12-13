@@ -22,7 +22,7 @@ class ManifestV21Test {
         assertEquals(CanvasColor.BLACK, m.settings.backgroundColor)
         val v21Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v21 field is added", v20Json, stripV21(v21Json))
-        assertEquals("the migration writes exactly what the v21 code writes", v21Json, Migrations.v20ToV21(v20Json))
+        assertEquals("the migration writes exactly what the v21 code writes", stripV22(v21Json), Migrations.v20ToV21(v20Json))
     }
 
     @Test fun aV20FileWithABackgroundColourIsRefused() {

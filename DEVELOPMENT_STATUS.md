@@ -1,8 +1,20 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, PRJ-22 project background colour, 0.11.3-bg, on `claude/project-thread-vhb6or`._
+_Last updated: 2026-12-13, TXT-14 lasting text, 0.11.4-lasting, on `claude/project-thread-8ajz3n` (built on PR #38's branch)._
 
 ## Where milestone work stopped
+
+## Lasting text (TXT-14), 0.11.4-lasting
+
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Lasting text (TXT-14)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (484 and 120, JVM, through a side settings file; no Android SDK here), including `LastingTextTest` 7/7 and `ManifestV22Test` 3/3. Android modules build only on CI; CI pending. Exact next step: merge PR #38, merge `main` into this branch, run CI (push and emulator), merge when fully green.
+
+Phone checks for the owner (GT 50 Pro):
+1. Add a text, tap it: the toolbar shows **Lasting text** (Off) after Presets. Tap it: it turns On and the text's block on the timeline runs from the start to the end of the video.
+2. Play the video and export it: the text shows from the first frame to the last in both.
+3. Add another clip at the end, or delete one: the lasting text grows or shrinks with the video.
+4. Give the text an In and an Out animation: the In plays at the start of the video, the Out at the end.
+5. Trim the lasting text by hand: the switch turns Off and your trim stays. Undo turns it back On.
+6. Open a project made with an older version: it looks exactly as before and no text is lasting.
 
 ## Project background colour (PRJ-22), 0.11.3-bg
 

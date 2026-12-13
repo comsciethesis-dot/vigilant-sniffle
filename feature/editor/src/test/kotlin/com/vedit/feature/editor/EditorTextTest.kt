@@ -127,6 +127,31 @@ class EditorTextTest {
         assertEquals("Text", textClip().text)
     }
 
+    @Test fun lastingTextShowsTheTextForTheWholeVideoAndTurnsOff() {
+        vm.setPlayhead(2_000_000); compose.waitForIdle()
+        tool("Text"); done()
+        val id = textClip().id
+        assertTrue(LASTING_TEXT in tools())
+        tool(LASTING_TEXT)
+        val videoEnd = com.vedit.core.model.timeline.LastingText.videoEndUs(timeline)
+        assertTrue(videoEnd > 0)
+        textClip().let { c ->
+            assertTrue(c.lasting)
+            assertEquals(id, c.id)
+            assertEquals(0L, c.startUs)
+            assertEquals(videoEnd, c.endUs)
+        }
+        assertEquals("still selected, tools still showing", setOf(id), vm.view.value.selection)
+        compose.onNode(hasClickAction() and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText(LASTING_TEXT))
+            .assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "on"))
+        // Off: it stays where it is, as normal timed text; undo brings lasting back.
+        tool(LASTING_TEXT)
+        assertTrue(!textClip().lasting)
+        assertEquals(videoEnd, textClip().endUs)
+        vm.undo(); compose.waitForIdle()
+        assertTrue(textClip().lasting)
+    }
+
     @Test fun textClipToolsOpenTheSheetAndStyleReopensTheLastTab() {
         vm.setPlayhead(2_000_000); compose.waitForIdle()
         tool("Text"); done()

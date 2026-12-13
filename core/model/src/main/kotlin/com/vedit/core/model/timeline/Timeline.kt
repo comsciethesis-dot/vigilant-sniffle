@@ -116,6 +116,11 @@ data class Clip(
     /** Stabilization (VID-16): the measured shake of the source cancelled by a moving crop, turn and zoom. Schema v18. */
     val stabilization: com.vedit.core.model.visual.Stabilization? = null,
     /**
+     * Lasting text (TXT-14): a text clip that is shown for the whole video. It starts at 0 and ends where the last
+     * other clip ends, kept so after every edit by [LastingText.settle]. Only text clips. Schema v22.
+     */
+    val lasting: Boolean = false,
+    /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
      */
