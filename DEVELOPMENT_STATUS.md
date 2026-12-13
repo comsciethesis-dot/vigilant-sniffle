@@ -1,8 +1,14 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, app icon Iso Stack, 0.12.1-icon, on `claude/project-thread-id204l` (built on `main` with PR #40)._
+_Last updated: 2026-12-13, video Remove background fix (AI-06), 0.12.5-cutoutfix, on `claude/project-thread-8qylie`._
 
 ## Where milestone work stopped
+
+## Video Remove background refused on phone clips (AI-06 fix), 0.12.5-cutoutfix
+
+Cause and fix: HANDOFF.md "Latest work", DECISIONS.md 2026-12-13 "A cut-out may start less than a frame after its clip". Local JVM: `CutoutEditsTest` 4/4. CI: pending.
+
+Phone check (GT 50 Pro), pending for the owner: run Remove background on the same 3 s clip (593802.mp4); the cut-out should now replace the picture, with no red error, and the sound should stay in sync.
 
 ## App icon (Iso Stack), 0.12.1-icon
 

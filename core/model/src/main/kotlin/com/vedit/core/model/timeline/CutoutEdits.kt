@@ -20,12 +20,18 @@ object CutoutEdits {
     /**
      * [clipId] shows media [mediaId], a cut-out whose frame 0 is the source's frame at [firstFrameUs] and which lasts
      * [durationUs]. Refused, with the lengths, when the cut-out doesn't cover what the clip shows.
+     *
+     * Phone recordings often have their first frame stamped a few milliseconds after 0 (and a trimmed clip may start
+     * between two frames), while the decoder still shows that frame from the clip's start. So a cut-out whose first
+     * frame comes less than one of its frames ([frameUs]) after the clip's start covers it: the clip then starts at
+     * the cut-out's frame 0, which is the same picture the original showed there.
      */
-    fun show(t: Timeline, fm: FrameMath, clipId: String, mediaId: String, firstFrameUs: Long, durationUs: Long): EditResult {
+    fun show(t: Timeline, fm: FrameMath, clipId: String, mediaId: String, firstFrameUs: Long, durationUs: Long, frameUs: Long = 0): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
         if (clip.kind != ClipKind.VIDEO || clip.frozen) return rejected("Only a moving video clip can show a video cut-out.")
         t.lockedReason(t.trackIdsOf(listOf(clipId)))?.let { return rejected(it) }
-        val inUs = clip.sourceInUs - firstFrameUs
+        val lateUs = firstFrameUs - clip.sourceInUs
+        val inUs = if (lateUs in 1 until frameUs) 0L else clip.sourceInUs - firstFrameUs
         if (inUs < 0) return rejected("The cut-out starts after the clip does (at ${seconds(firstFrameUs)} of the source).")
         val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null)
         fm.maxFramesFrom(shown)?.let { max ->
