@@ -21,6 +21,15 @@ Phone checks for the owner (GT 50 Pro):
 1. Run Auto captions again on the same song clip with Whisper tiny: every caption is in Tagalog-looking words (no Japanese, Korean or Vietnamese pieces), no "[Music]", "*sad*" or "kong kong kong" captions. Expect the words themselves to still be wrong in places: that is the tiny model on singing.
 2. Run Auto captions on a clip of ordinary speech (English, then Tagalog): captions as good as before or better, and the timing still follows the voice.
 
+## App icon (Iso Stack), 0.12.1-icon
+
+The owner picked Iso Stack on 2026-12-13. Adaptive icon (background, foreground, monochrome), round icon, manifest entries; art in docs/brand/. No Android SDK in this session: the build result comes from CI.
+
+Phone checks for the owner (GT 50 Pro):
+1. After updating, the home screen and app drawer show three stacked layers (blue, purple, cyan-green) with a dark play triangle on the top one, on a dark navy background, not the default Android icon.
+2. Turn on themed icons (XOS wallpaper and style settings, if offered): the icon turns one colour and stays readable.
+3. Recent apps and Settings › Apps show the same icon.
+
 ## Font library (TXT-15), 0.12.0-fonts
 
 Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Font library (TXT-15)"; the fonts: docs/FONTS.md. What builds: `:core:model` and `:core:project` compile and all their tests pass locally (489 and 123, JVM, through a side settings file; no Android SDK here), including `BundledFontsTest` 5/5 and `ManifestV23Test` 3/3. Android modules build only on CI: CI run 49119464593 (commit d3bdb54, 0.12.0-fonts): unit 979 tests, 975 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (both `FontParityTest` tests passed; their PSNR values were not in the log filter, added now); APK 80,942,681 bytes. Light theme: the owner chose to keep dark only (2026-12-13). Exact next step: merge the PR when the run on its last commit is green, then the phone checks below.

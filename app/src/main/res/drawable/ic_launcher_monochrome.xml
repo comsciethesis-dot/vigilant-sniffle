@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Iso Stack in one colour for Android's themed icons; the play button is cut out of the top layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="0" android:pivotY="0" android:scaleX="0.19" android:scaleY="0.19" android:translateX="5.36" android:translateY="1.18">
+        <path
+            android:fillAlpha="0.45"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M106,338 L256,256 L406,338 L256,420 Z" />
+        <path
+            android:fillAlpha="0.7"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M106,278 L256,196 L406,278 L256,360 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M106,218 L256,136 L406,218 L256,300 Z M236,212 L236,248 L298,230 Z" />
+    </group>
+</vector>
