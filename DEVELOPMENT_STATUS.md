@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, caption languages and bigger Whisper, 0.12.3-langs, o
 
 ## Caption languages and bigger Whisper models (AI-03, AI-01), 0.12.3-langs
 
-The owner's answer 2026-12-13. Design: DECISIONS.md 2026-12-13 "Caption languages and every Whisper size". What builds: nothing locally (Google's Maven is blocked in this session); CI pending. Exact next step: open the follow-up PR after PR #42 merges.
+The owner's answer 2026-12-13. Design: DECISIONS.md 2026-12-13 "Caption languages and every Whisper size". What builds: nothing locally (Google's Maven is blocked in this session); CI run 49143654268 (commit 58ce500, 0.12.3-langs, with main's app icon merged in): unit 988 tests, 984 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped (`SpeechJobsTest.whisperCaptionsKeepOneLanguage`: Whisper tiny in 1.87 s, both pieces English, the chosen-English run too). Exact next step: merge PR #42.
 
 Phone checks for the owner (GT 50 Pro):
 1. Select the song clip, tap **Auto captions**: the toolbar shows Auto, Filipino, English and more. Tap **Filipino**: captions come out in Filipino. Tap Auto captions again: Filipino is marked.
@@ -15,7 +15,7 @@ Phone checks for the owner (GT 50 Pro):
 
 ## Auto captions fix (AI-03), 0.12.2-captions
 
-The owner's report 2026-12-13 (captions on a Tagalog song looked wrong). Design: DECISIONS.md 2026-12-13 "Auto captions keep one language". What builds: nothing locally (Google's Maven is blocked in this session); CI pending. New tests: `SpeechCleanupTest` (JVM, 4), emulator `SpeechJobsTest.whisperCaptionsKeepOneLanguage`. Exact next step: open the PR, merge when the run is fully green.
+The owner's report 2026-12-13 (captions on a Tagalog song looked wrong). Design: DECISIONS.md 2026-12-13 "Auto captions keep one language". What builds: CI only; green in run 49143654268 with the language work (PR #42). New tests: `SpeechCleanupTest` (JVM, 4), emulator `SpeechJobsTest.whisperCaptionsKeepOneLanguage`. Exact next step: merge PR #42.
 
 Phone checks for the owner (GT 50 Pro):
 1. Run Auto captions again on the same song clip with Whisper tiny: every caption is in Tagalog-looking words (no Japanese, Korean or Vietnamese pieces), no "[Music]", "*sad*" or "kong kong kong" captions. Expect the words themselves to still be wrong in places: that is the tiny model on singing.
