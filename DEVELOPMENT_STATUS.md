@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, cleaner background removal edges (AI-05, AI-06), 0.11
 
 ## Cleaner background removal edges (AI-05, AI-06), 0.11.2-edges
 
-Design: DECISIONS.md 2026-12-13 "Cleaner background removal edges". Local JVM (side settings file, no Android SDK here): `MatteRefinerTest` 8/8 and all `:core:model` tests. Android modules (`VideoMatte`, `VisionJobs`) build only on CI. CI: pending.
+Design: DECISIONS.md 2026-12-13 "Cleaner background removal edges". Local JVM (side settings file, no Android SDK here): `MatteRefinerTest` 8/8 and all `:core:model` tests. Android modules (`VideoMatte`, `VisionJobs`) build only on CI. CI run 49090675675 (commit eecf9fa, 0.11.2-edges): unit 942 tests, 938 passed, 0 failed, 4 skipped; emulator 76 tests, 74 passed, 0 failed, 2 skipped. Emulator video cut-out (30 frames, 360×448): 3.97 s, was 1.69 s before the refinement (cut-out job only).
 
 Phone checks (GT 50 Pro), pending for the owner:
 1. Run Remove background again on the same talking-head clip: the shirt edge should be smooth, with no blue patches by the hair or the hand.
