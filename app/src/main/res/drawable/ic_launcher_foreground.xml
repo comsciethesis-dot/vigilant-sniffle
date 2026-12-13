@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Iso Stack: three isometric layers (the timeline's tracks) with play on the top layer.
+     Drawn in the 512-unit space of the master SVG (docs/brand/iso-stack.svg) and scaled into
+     the adaptive icon's 66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="0" android:pivotY="0" android:scaleX="0.19" android:scaleY="0.19" android:translateX="5.36" android:translateY="1.18">
+        <path
+            android:fillAlpha="0.85"
+            android:fillColor="#FF2F49D1"
+            android:pathData="M106,338 L256,256 L406,338 L256,420 Z" />
+        <path
+            android:fillAlpha="0.92"
+            android:fillColor="#FF7146F0"
+            android:pathData="M106,278 L256,196 L406,278 L256,360 Z" />
+        <path android:pathData="M106,218 L256,136 L406,218 L256,300 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="406"
+                    android:endY="300"
+                    android:startX="106"
+                    android:startY="136"
+                    android:type="linear">
+                    <item android:color="#FF00E5FF" android:offset="0" />
+                    <item android:color="#FF7CFFB2" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.85"
+            android:fillColor="#FF0B1020"
+            android:pathData="M226,196 L226,240 L300,218 Z"
+            android:strokeAlpha="0.85"
+            android:strokeColor="#FF0B1020"
+            android:strokeLineJoin="round"
+            android:strokeWidth="8" />
+    </group>
+</vector>
