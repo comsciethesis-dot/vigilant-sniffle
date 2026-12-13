@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, PRJ-22 project background colour, 0.11.2-bg, on `clau
 
 ## Project background colour (PRJ-22), 0.11.2-bg
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI: pending. Exact next step: push, read the build job, dispatch the emulator job, fix anything red, merge when both are green.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49098017609 (commit 9902ec1, 0.11.2-bg): unit 943 tests, 939 passed, 0 failed, 4 skipped; emulator 77 tests, 75 passed, 0 failed, 2 skipped. Exact next step: merge PR #38, then the owner's phone checks below.
 
 Phone checks for the owner (GT 50 Pro):
 1. Projects › New project: the sheet shows Shape, a canvas preview and 40 colour swatches; tapping a swatch, typing a hex value (for example `#FF5500`) or R, G, B values changes the preview.
