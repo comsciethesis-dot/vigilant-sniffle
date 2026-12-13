@@ -24,10 +24,10 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 | Status | Features |
 |---|---|
 | VERIFIED | 86 |
-| TESTED | 87 |
+| TESTED | 88 |
 | IMPLEMENTED | 33 |
 | IN PROGRESS | 3 |
-| NOT STARTED | 5 |
+| NOT STARTED | 4 |
 | BLOCKED | 5 |
 | DROPPED | 1 |
 | **Total** | **220** |
@@ -36,7 +36,7 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 |---|---|---|---|---|---|---|---|
 | 1 | 22 | 6 | 22 | 0 | 0 | 0 | 0 |
 | 2 | 21 | 19 | 4 | 1 | 0 | 0 | 0 |
-| 3 | 21 | 9 | 1 | 0 | 4 | 0 | 0 |
+| 3 | 21 | 10 | 1 | 0 | 3 | 0 | 0 |
 | 4 | 10 | 4 | 0 | 0 | 0 | 0 | 0 |
 | 5 | 12 | 11 | 0 | 0 | 0 | 0 | 0 |
 | 6 | 0 | 13 | 3 | 2 | 0 | 0 | 0 |
@@ -60,15 +60,13 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 | QA-01 | Owner runs each milestone's phone checklist in airplane mode | every | MUST | NOT STARTED |
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED |
-| TXT-13 | Text animations, effect-heavy set (88 presets, M3 Part E) | 3 | MUST | NOT STARTED |
 | SET-08 | Language | 9 | SHOULD | DROPPED |
-<!-- tables:end -->
 
 ## What is still open, and why
 
 - **BLOCKED (5):** VID-17 optical-flow interpolation, AI-11 voice isolation, AI-15 subtitle translation, AI-16 script assistance: the allowed AI runtimes (sherpa-onnx, MediaPipe Tasks) have no model for them; each needs the owner to choose another runtime or model. EXP-15 MOV: MediaMuxer can't write MOV and MOV export is out of scope under the locked rendering decisions.
 - **Owner-run (QA-01, QA-03, QA-05):** the phone checklist in airplane mode, the 10-minute 4K test and the benchmark need the GT 50 Pro; procedures are in [BENCHMARK.md](BENCHMARK.md) and the checks in [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md).
-- **Postponed by the owner:** TXT-13, the effect-heavy text animation set (2026-12-09), now first in the post-Milestone 9 backlog.
+- **Postponed by the owner:** TXT-13, the effect-heavy text animation set (2026-12-09), first in the post-Milestone 9 backlog; implemented in 0.10.0-b1a (2026-12-12).
 - **Optional (SHOULD) items not built:** PRJ-20 project templates, TL-06 collapse tracks, TL-15 group clips, the speed half of PRV-04. None is needed for a milestone to count as done.
 - **DROPPED:** SET-08 language setting (owner, 2026-12-12: English only).
 

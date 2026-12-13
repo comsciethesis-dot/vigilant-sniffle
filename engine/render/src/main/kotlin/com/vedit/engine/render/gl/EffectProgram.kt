@@ -23,6 +23,20 @@ internal data class PieceEffects(
     val whiten: Float = 0f,
     /** ARGB to recolour the picture with, or null. */
     val recolor: Int? = null,
+    /** TXT-13: wavy rows (amplitude and wavelength in atlas texels, phase in turns). */
+    val wave: Float = 0f,
+    val wavePhase: Float = 0f,
+    val waveLength: Float = 1f,
+    /** TXT-13: glitch slices (largest shift and slice height in atlas texels; the step picks the slices). */
+    val glitch: Float = 0f,
+    val glitchStep: Float = 0f,
+    val glitchBand: Float = 1f,
+    /** TXT-13: RGB split and pixel block size, in atlas texels. */
+    val split: Float = 0f,
+    val pixel: Float = 0f,
+    /** TXT-13: tint amount 0..1 towards the pure colour of [hue] (degrees). */
+    val tint: Float = 0f,
+    val hue: Float = 0f,
 ) {
     companion object {
         val OPEN_MASK = floatArrayOf(-1e6f, -1e6f, 1e6f, 1e6f)
@@ -52,6 +66,10 @@ internal class EffectProgram {
     private val uRecolor = loc("uRecolor")
     private val uSolid = loc("uSolid")
     private val uRadius = loc("uRadius")
+    private val uWave = loc("uWave")
+    private val uGlitch = loc("uGlitch")
+    private val uSplitPixel = loc("uSplitPixel")
+    private val uTint = loc("uTint")
 
     private fun loc(name: String) = GLES30.glGetUniformLocation(program, name)
 
@@ -73,7 +91,7 @@ internal class EffectProgram {
 
     /** A solid rounded rectangle of [argb] over the whole quad, corners [radiusX]×[radiusY] (unit coordinates). */
     fun drawSolid(argb: Int, radiusX: Float, radiusY: Float, posMatrix: FloatArray, fx: PieceEffects) {
-        begin(posMatrix, fx.copy(blur = 0f, recolor = null))
+        begin(posMatrix, fx.copy(blur = 0f, recolor = null, wave = 0f, glitch = 0f, split = 0f, pixel = 0f, tint = 0f))
         GLES30.glUniform4f(uSolid, ((argb shr 16) and 0xFF) / 255f, ((argb shr 8) and 0xFF) / 255f, (argb and 0xFF) / 255f, ((argb ushr 24) and 0xFF) / 255f)
         GLES30.glUniform2f(uRadius, radiusX, radiusY)
         quad()
@@ -90,6 +108,10 @@ internal class EffectProgram {
         GLES30.glUniform1f(uOpacity, fx.opacity)
         GLES30.glUniform1f(uMul, fx.mul)
         GLES30.glUniform1f(uWhiten, fx.whiten)
+        GLES30.glUniform4f(uWave, fx.wave, fx.wavePhase, maxOf(fx.waveLength, 1f), if (fx.wave != 0f) 1f else 0f)
+        GLES30.glUniform4f(uGlitch, fx.glitch, fx.glitchStep, maxOf(fx.glitchBand, 1f), if (fx.glitch > 0f) 1f else 0f)
+        GLES30.glUniform2f(uSplitPixel, fx.split, fx.pixel)
+        GLES30.glUniform2f(uTint, fx.tint, fx.hue)
         val c = fx.recolor
         if (c == null) GLES30.glUniform4f(uRecolor, 0f, 0f, 0f, 0f)
         else GLES30.glUniform4f(uRecolor, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, 1f)

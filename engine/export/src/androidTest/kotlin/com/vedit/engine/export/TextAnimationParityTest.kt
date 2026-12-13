@@ -50,7 +50,8 @@ import java.io.File
 /**
  * M3 Part D acceptance 4 on an emulator: 12 text animations covering every family (fade, wipe, slide, zoom,
  * flip with perspective, letter by letter, word by word, Donut, blur, shake, karaoke, and In + Loop + Out
- * together) export the same picture Compositor.renderFrame draws (PSNR ≥ 30 dB at 3 times each); all 148
+ * together) export the same picture Compositor.renderFrame draws (PSNR ≥ 30 dB at 3 times each), and so do
+ * seven TXT-13 presets covering its new effects; all 236
  * presets draw through renderFrame without errors and differ from the still text mid-animation; the GPU
  * tiles draw.
  */
@@ -81,6 +82,17 @@ class TextAnimationParityTest {
         "combined" to TextAnimation(inId = "in.bounce_in", inUs = 300_000, loopId = "loop.heartbeat", outId = "out.fade_out", outUs = 300_000),
     )
 
+    /** One text per TXT-13 effect: glitch, pixels, RGB split, wave, tint, and a letter preset with tint. */
+    private val fxCases: List<Pair<String, TextAnimation>> = listOf(
+        "glitch" to TextAnimation(inId = "in.glitch_in", inUs = 800_000),
+        "pixel" to TextAnimation(inId = "in.pixel_in", inUs = 800_000),
+        "rgb" to TextAnimation(loopId = "loop.rgb_split"),
+        "wavy" to TextAnimation(loopId = "loop.wavy"),
+        "rainbow" to TextAnimation(loopId = "loop.rainbow"),
+        "tv" to TextAnimation(outId = "out.tv_off", outUs = 800_000),
+        "disco" to TextAnimation(loopId = "loop.disco"),
+    )
+
     private fun background(): Map<String, MediaItem> {
         val file = File(dir, "bg.png")
         val bmp = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
@@ -106,10 +118,15 @@ class TextAnimationParityTest {
         return t
     }
 
-    @Test fun twelveFamiliesExportWhatRenderFrameDraws() {
+    @Test fun twelveFamiliesExportWhatRenderFrameDraws() = exportMatchesRenderFrame(cases, "anim.mp4")
+
+    /** TXT-13: the new picture effects (glitch slices, pixels, RGB split, wave, tint) export what renderFrame draws. */
+    @Test fun effectHeavyPresetsExportWhatRenderFrameDraws() = exportMatchesRenderFrame(fxCases, "anim-fx.mp4")
+
+    private fun exportMatchesRenderFrame(cases: List<Pair<String, TextAnimation>>, fileName: String) {
         val media = background()
         val t = timeline(cases.map { (name, a) -> "Hello $name 🎬" to a }, cases.size.toLong())
-        val out = File(dir, "anim.mp4")
+        val out = File(dir, fileName)
         export(t, media, out)
         // Three frames inside each text: early, middle and late (whole frames at 30 fps).
         val times = cases.indices.flatMap { i -> listOf(5L, 15L, 25L).map { f -> fm.timeOf(i * 30L + f) } }
@@ -128,7 +145,7 @@ class TextAnimationParityTest {
         Log.i(TAG, "Lowest PSNR over ${times.size} frames: %.2f dB".format(worst))
     }
 
-    @Test fun every148PresetDrawsThroughRenderFrameAndMoves() {
+    @Test fun everyPresetDrawsThroughRenderFrameAndMoves() {
         val media = background()
         var failures = 0
         for (p in TextAnimPresets.ALL) {
@@ -154,7 +171,7 @@ class TextAnimationParityTest {
 
     @Test fun theGpuTilesDraw() = runBlocking {
         val tiles = AnimTilePreviews(TextRenderer.get(context))
-        for (id in listOf(null, "in.fade_in", "loop.donut", "cap.simple_karaoke")) {
+        for (id in listOf(null, "in.fade_in", "loop.donut", "cap.simple_karaoke", "in.glitch_in")) {
             val tab = TextAnimPresets.byId(id)?.tab ?: AnimTab.IN
             val f = tiles.frames(id, tab)
             assertTrue("$id has frames", f.frames.isNotEmpty())

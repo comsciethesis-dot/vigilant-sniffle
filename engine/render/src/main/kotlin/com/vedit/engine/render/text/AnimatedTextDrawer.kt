@@ -32,6 +32,9 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
     private val effects = EffectProgram()
     private val atlases = AnimTextTextures(renderer)
 
+    /** The em of the text being drawn (reference units), for the TXT-13 wave length and glitch slices. */
+    private var emNow = 1.0
+
     /**
      * [anim] for [spec] at [localUs] of [durationUs], or null when it looks exactly as without animation at
      * this moment (the caller then draws the plain text); with [always], the frame even then (tiles).
@@ -57,6 +60,7 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
         val k = TextRenderer.rasterScale(scale, block.width, block.height)
         val tex = atlases.get(a.spec, a.pieces, k, minOf(TextRenderer.MAX_SIDE, maxTextureSize))
         val f = a.frame
+        emNow = a.pieces.em
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         // With whole-text presets the one piece carries the box (its cell is the block, grown on every side).
@@ -104,8 +108,8 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
         if (e.opacity <= 0.0) return
         val cell = tex.cell(p.piece.index) ?: return
         val m = Transform3D.multiply(base, Transform3D.multiply(Transform3D.translate(e.dx, e.dy), p.matrix))
-        val fx = effectsOf(p, (e.blur * tex.scale).toFloat()).copy(
-            opacity = e.opacity.coerceIn(0.0, 1.0).toFloat(), mul = 1f, whiten = 0f,
+        val fx = effectsOf(p, (e.blur * tex.scale).toFloat(), tex = tex).copy(
+            opacity = e.opacity.coerceIn(0.0, 1.0).toFloat(), mul = 1f, whiten = 0f, tint = 0f,
             recolor = if (e.white) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(),
         )
         effects.drawAtlas(tex.front, tex.width, tex.height, cell, clip(m), fx)
@@ -114,24 +118,26 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
     private fun drawBack(p: PieceFrame, tex: PieceTextures, base: DoubleArray) {
         if (tex.back == 0 || p.opacity <= 0.0) return
         val cell = tex.cell(p.piece.index) ?: return
-        effects.drawAtlas(tex.back, tex.width, tex.height, cell, clip(Transform3D.multiply(base, p.matrix)), effectsOf(p, (p.blur * tex.scale).toFloat()))
+        effects.drawAtlas(tex.back, tex.width, tex.height, cell, clip(Transform3D.multiply(base, p.matrix)), effectsOf(p, (p.blur * tex.scale).toFloat(), tex = tex).copy(tint = 0f))
     }
 
     private fun drawFront(p: PieceFrame, tex: PieceTextures, base: DoubleArray, highlight: Int) {
         if (p.opacity <= 0.0) return
         val cell = tex.cell(p.piece.index) ?: return
         val m = clip(Transform3D.multiply(base, p.matrix))
-        val fx = effectsOf(p, (p.blur * tex.scale).toFloat())
+        val fx = effectsOf(p, (p.blur * tex.scale).toFloat(), tex = tex)
         effects.drawAtlas(tex.front, tex.width, tex.height, cell, m, fx)
         if (p.highlight > 0.0) {
             // Captions: the letters again in the highlight colour, up to the wipe edge (karaoke).
             val x1 = if (p.wipeU >= Mask.OPEN) fx.mask[2] else minOf(fx.mask[2], p.wipeU.toFloat())
             val mask = floatArrayOf(fx.mask[0], fx.mask[1], x1, fx.mask[3])
-            effects.drawAtlas(tex.front, tex.width, tex.height, cell, m, fx.copy(opacity = (fx.opacity * p.highlight).toFloat(), recolor = highlight, mask = mask))
+            effects.drawAtlas(tex.front, tex.width, tex.height, cell, m, fx.copy(opacity = (fx.opacity * p.highlight).toFloat(), recolor = highlight, mask = mask, tint = 0f))
         }
     }
 
-    private fun effectsOf(p: PieceFrame, blurTexels: Float, mask: CellMask? = p.mask, blinds: CellBlinds? = p.blinds): PieceEffects = PieceEffects(
+    /** [p]'s effects; with [tex], also its TXT-13 picture effects in that atlas's texels. */
+    private fun effectsOf(p: PieceFrame, blurTexels: Float, mask: CellMask? = p.mask, blinds: CellBlinds? = p.blinds, tex: PieceTextures? = null): PieceEffects =
+        withFx(p, tex, PieceEffects(
         opacity = p.opacity.coerceIn(0.0, 1.0).toFloat(),
         blur = blurTexels,
         mask = mask?.let { floatArrayOf(it.x0.toFloat(), it.y0.toFloat(), it.x1.toFloat(), it.y1.toFloat()) } ?: PieceEffects.OPEN_MASK,
@@ -144,7 +150,20 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
         blindsOffset = blinds?.offset?.toFloat() ?: 0f,
         mul = p.mul.toFloat(),
         whiten = p.whiten.toFloat(),
-    )
+    ))
+
+    private fun withFx(p: PieceFrame, tex: PieceTextures?, e: PieceEffects): PieceEffects {
+        val f = p.fx
+        if (tex == null || f.isNone) return e
+        val k = tex.scale.toDouble()
+        val em = emNow * k
+        return e.copy(
+            wave = (f.wave * k).toFloat(), wavePhase = (f.wavePhase - kotlin.math.floor(f.wavePhase)).toFloat(), waveLength = (WAVE_LENGTH_EM * em).toFloat(),
+            glitch = (f.glitch * k).toFloat(), glitchStep = (f.glitchStep % 4096.0).toFloat(), glitchBand = (GLITCH_BAND_EM * em).toFloat(),
+            split = (f.split * k).toFloat(), pixel = (f.pixel * k).toFloat(),
+            tint = f.tint.toFloat(), hue = (((f.hue % 360.0) + 360.0) % 360.0).toFloat(),
+        )
+    }
 
     fun clearCaches() = atlases.clear()
 
@@ -154,6 +173,10 @@ internal class AnimatedTextDrawer(private val renderer: TextRenderer) {
     }
 
     companion object {
+        /** Wave length and glitch slice height of the TXT-13 effects, in ems of the text. */
+        const val WAVE_LENGTH_EM = 1.2
+        const val GLITCH_BAND_EM = 0.18
+
         /** [m] with depth flattened (z = 0), so nothing is clipped by the near or far plane. */
         fun clip(m: DoubleArray): FloatArray {
             val f = Transform3D.toFloats(m)
