@@ -6,7 +6,7 @@ _Last updated: 2026-12-13, TXT-15 font library, 0.12.0-fonts, on `claude/project
 
 ## Font library (TXT-15), 0.12.0-fonts
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Font library (TXT-15)"; the fonts: docs/FONTS.md. What builds: `:core:model` and `:core:project` compile and all their tests pass locally (489 and 123, JVM, through a side settings file; no Android SDK here), including `BundledFontsTest` 5/5 and `ManifestV23Test` 3/3. Android modules (renderer, editor, settings) build only on CI: first run pending. Light theme: the owner chose to keep dark only (2026-12-13). Exact next step: push, read CI, fix, open the PR.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Font library (TXT-15)"; the fonts: docs/FONTS.md. What builds: `:core:model` and `:core:project` compile and all their tests pass locally (489 and 123, JVM, through a side settings file; no Android SDK here), including `BundledFontsTest` 5/5 and `ManifestV23Test` 3/3. Android modules build only on CI: CI run 49119464593 (commit d3bdb54, 0.12.0-fonts): unit 979 tests, 975 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (both `FontParityTest` tests passed; their PSNR values were not in the log filter, added now); APK 80,942,681 bytes. Light theme: the owner chose to keep dark only (2026-12-13). Exact next step: merge the PR when the run on its last commit is green, then the phone checks below.
 
 Phone checks for the owner (GT 50 Pro):
 1. Add a text, open Style › Fonts: chips All, Favourites, Recent, My Fonts and the ten groups; every tile is drawn in its own font; scrolling the 150 fonts stays smooth.
