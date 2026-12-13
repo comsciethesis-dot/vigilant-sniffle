@@ -253,7 +253,7 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
             out.delete()
             return@launch vm.showMessage("The cut-out could not be added: ${e.message}")
         }
-        if (vm.edit { t, fm -> CutoutEdits.show(t, fm, clip.id, added.id, cut.firstFrameUs, added.metadata.durationUs ?: cut.durationUs) }) {
+        if (vm.edit { t, fm -> CutoutEdits.show(t, fm, clip.id, added.id, cut.firstFrameUs, added.metadata.durationUs ?: cut.durationUs, cut.durationUs / cut.frames.coerceAtLeast(1)) }) {
             vm.showInfo("${end.message ?: "Background removed."} The original video is unchanged and its sound keeps playing; Undo brings it back.")
         }
     }

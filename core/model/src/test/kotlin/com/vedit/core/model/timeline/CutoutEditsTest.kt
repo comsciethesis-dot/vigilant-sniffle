@@ -42,5 +42,23 @@ class CutoutEditsTest {
         val why = CutoutEdits.show(t, fm25, v.id, "cut", f(50), 1_000_000).refusal()
         assertTrue(why, why.startsWith("The cut-out is too short"))
         assertTrue(CutoutEdits.show(t, fm25, v.id, "cut", f(51), 9_000_000).refusal().startsWith("The cut-out starts after"))
+        // A whole frame late is still refused, even with the frame length given.
+        assertTrue(CutoutEdits.show(t, fm25, v.id, "cut", f(51), 9_000_000, f(1)).refusal().startsWith("The cut-out starts after"))
+    }
+
+    /** The owner's phone clip (2026-12-13): its first frame is stamped just after 0, and Remove background was refused. */
+    @Test fun aFirstFrameStampedJustAfterTheStartIsAccepted() {
+        val t0 = Timeline().add(videoWithSound(), 0)
+        val v = t0.allClips().first { it.second.kind == ClipKind.VIDEO }.second
+        assertEquals(0L, v.sourceInUs)
+        val refusedBefore = CutoutEdits.show(t0, fm25, v.id, "cut", 3_000, 10_200_000).refusal()
+        assertTrue(refusedBefore, refusedBefore.startsWith("The cut-out starts after"))
+        val shown = CutoutEdits.show(t0, fm25, v.id, "cut", 3_000, 10_200_000, f(1)).ok().valid().clip(v.id)!!
+        assertEquals("cut", shown.mediaId)
+        assertEquals(0L, shown.sourceInUs)
+        // Same for a trimmed clip whose start falls between two source frames.
+        val (t, tv) = trimmedVideo()
+        val trimmed = CutoutEdits.show(t, fm25, tv.id, "cut", f(50) + 20_000, 4_600_000, f(1)).ok().valid().clip(tv.id)!!
+        assertEquals(0L, trimmed.sourceInUs)
     }
 }
