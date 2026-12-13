@@ -13,7 +13,7 @@ import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.Timeline
 
 /** The tabs of a clip's Style panel (FX-14). Body effects join when they work (FX-15). */
-enum class StyleTab(val label: String) { VIDEO("Video effects") }
+enum class ClipStyleTab(val label: String) { VIDEO("Video effects") }
 
 /**
  * A video or photo clip's Style panel (FX-14): the twenty Style effects as moving tiles. A tile puts that effect on the

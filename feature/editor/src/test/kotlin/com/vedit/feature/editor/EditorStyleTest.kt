@@ -103,7 +103,7 @@ class EditorStyleTest {
         vm.actions.select(video.id); compose.waitForIdle()
         tool(STYLE_TOOL)
         compose.onNodeWithTag(STYLE_PANEL_TAG).assertExists()
-        compose.onNodeWithTag(styleTabTag(StyleTab.VIDEO)).assertExists()
+        compose.onNodeWithTag(styleTabTag(ClipStyleTab.VIDEO)).assertExists()
         compose.capture("fx14-style-panel")
         node(STYLE_NONE).assertExists()
         val style = EffectRegistry.inGroup(EffectGroup.STYLE)

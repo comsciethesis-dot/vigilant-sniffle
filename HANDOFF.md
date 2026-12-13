@@ -92,7 +92,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
-- Style tab (this branch, 0.13.0-style, code 42): pending. No Android SDK in this session, so nothing Android was built locally.
+- Style tab (this branch, PR #43, 0.13.0-style, code 42): run 49144590107 (2249357) did not compile `:feature:editor`: the new tab enum `StyleTab` clashed with the text sheet's `StyleTab`; renamed `ClipStyleTab`. Rerun pending. No Android SDK in this session, so nothing Android was built locally.
 - App icon (this branch, PR #41, 0.12.1-icon, code 41): CI run 49131250143 (commit d8db478): build green, unit 979 tests, 975 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped. The push run on the same commit was cancelled by the dispatched run (same concurrency group). This record commit gets its own run before merge. No Android SDK in this session, so nothing was built locally.
 - TXT-15 font library: merged in PR #40.
 - TXT-15 font library (this branch, 0.12.0-fonts, code 40): run 49117900926 (d8ff4bd): everything compiled; unit 1 failed, `FontLibraryRenderTest.everyBundledFontLaysOutInItsOwnShapes` (only 110 distinct widths among 150 fonts: widths tie, so the test was wrong); it now compares each font's drawn picture. CI run 49119464593 (commit d3bdb54, 0.12.0-fonts): unit 979 tests, 975 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (both `FontParityTest` tests passed; their PSNR values were not in the log filter, added now); APK 80,942,681 bytes. APK grew from about 55 MB to 80.9 MB with the 150 fonts. The emulator log filter now includes `FontParityTest`.

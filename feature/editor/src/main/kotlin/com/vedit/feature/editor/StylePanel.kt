@@ -54,7 +54,7 @@ const val STYLE_DONE = "Close Style"
 const val STYLE_NONE = "No style effect"
 const val STYLE_GRID = "Style effects"
 
-fun styleTabTag(t: StyleTab) = "style-tab-${t.name}"
+fun styleTabTag(t: ClipStyleTab) = "style-tab-${t.name}"
 
 /**
  * A clip's Style panel (FX-14), in place of the timeline and the toolbar like the Effects panel: the tabs (Video
@@ -64,7 +64,7 @@ fun styleTabTag(t: StyleTab) = "style-tab-${t.name}"
 @Composable
 internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val tab = StyleTab.entries[tabIndex]
+    val tab = ClipStyleTab.entries[tabIndex]
     // Read as state, so the chosen tile and the sliders follow edits, undo and the selection.
     vm.session?.manifest?.collectAsStateWithLifecycle()?.value
     vm.view.collectAsStateWithLifecycle().value
@@ -75,7 +75,7 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
     Column(modifier.testTag(STYLE_PANEL_TAG).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().height(TOUCH), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                for (t in StyleTab.entries) {
+                for (t in ClipStyleTab.entries) {
                     val on = t == tab
                     Box(
                         Modifier.height(TOUCH).clickable(onClickLabel = t.label) { tabIndex = t.ordinal }
@@ -110,11 +110,11 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when (tab) {
-                StyleTab.VIDEO -> LazyVerticalGrid(
+                ClipStyleTab.VIDEO -> LazyVerticalGrid(
                     columns = GridCells.Fixed(4), modifier = Modifier.fillMaxSize().semantics { contentDescription = STYLE_GRID },
                     contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    item(key = "none") { NoneTile(selected = current == null, onClick = style::clear) }
+                    item(key = "none") { StyleNoneTile(selected = current == null, onClick = style::clear) }
                     items(StyleActions.EFFECTS, key = { it.id }) { def ->
                         EffectTile(vm, def, selected = def.id == current, bookmarked = false, showGroup = false, onChoose = { style.choose(def) })
                     }
@@ -126,7 +126,7 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
 
 /** None: takes the Style effect off the clip. */
 @Composable
-private fun NoneTile(selected: Boolean, onClick: () -> Unit) {
+private fun StyleNoneTile(selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Remove", onClick = onClick)
