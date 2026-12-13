@@ -57,7 +57,8 @@ class PreviewSpeedSwitchTest {
         assertEquals(true, switch.fetchSemanticsNode().boundsInRoot.height / compose.density.density >= 55.5f)
         switch.performClick()
         waitFor { runBlocking { settings.current().showPreviewSpeed } }
-        compose.waitForIdle()
+        // The saved value reaches the screen through the settings flow, a moment after the write: wait for it.
+        compose.waitUntil(10_000) { switch.fetchSemanticsNode().config[SemanticsProperties.ToggleableState] == ToggleableState.On }
         assertEquals(ToggleableState.On, switch.fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         switch.performClick()
         waitFor { !runBlocking { settings.current().showPreviewSpeed } }

@@ -1,6 +1,6 @@
 # HANDOFF.md — start here
 
-_Last updated: 2026-12-13, on branch `claude/project-thread-90d1oh` (Style tab with 20 video effects, FX-14, 0.13.0-style, code 45; `main` with PRs #42 and #44 merged in). CI: run 49157635143 on 8b12339 green; re-run after this merge._
+_Last updated: 2026-12-13, on branch `claude/project-thread-90d1oh` (Style tab with 20 video effects, FX-14, 0.13.0-style, code 45; `main` with PRs #42 and #44 merged in). CI: run 49157635143 on 8b12339 green; run 49163644177 on the merge (183100b) failed one unrelated, timing-dependent unit test (`PreviewSpeedSwitchTest`), now waits for the switch; re-run pending._
 
 This is the short entry point for any AI (or person) picking up VEDIT Studio. It says where things stand right now and points to the files that hold the detail. Do not copy their content here; link to it.
 
@@ -99,6 +99,7 @@ The version lives in `app/build.gradle.kts` (`versionCode`, `versionName`). Same
 
 ## CI status
 
+- Style tab (PR #43) after merging `main` (PR #44): CI run 49163644177 (183100b): build green; unit 1 failed, `:feature:settings` `PreviewSpeedSwitchTest.offByDefaultAndTheSwitchTurnsItOnAndOff` (expected On, was Off). The setting was saved, but the switch had not yet received it from the settings flow; the test now waits for the switch (`waitUntil`). Not related to the Style tab (no settings code changed).
 - Style tab (this branch, PR #43, 0.13.0-style, code 42): run 49144590107 (2249357) did not compile `:feature:editor`: the new tab enum `StyleTab` clashed with the text sheet's `StyleTab`; renamed `ClipStyleTab`. Run 49144916267 (e800815): unit 2 failed in `:feature:editor`: `EditorLayoutTest.bottomToolbar…` (expected tool list lacked the new Style tool; updated for video and photo clips) and `EditorStyleTest` (a tile scrolled off screen took a tap meant for another; the test now scrolls each tile into view). Rerun pending. No Android SDK in this session, so nothing Android was built locally.
 - Colour clips (this branch, PR #44, 0.12.4-colourclip, code 44): push run 49144931341 and CI run 49147370427 (commit 3da5caf, 0.12.4-colourclip): unit 993 tests, 989 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (including `ColourClipRenderTest`). After merging `main` (PR #42, no conflicts in code; only docs and the version): CI run 49151097222 (commit 9e3d15b, `main` with PR #42 merged in): unit 1002 tests, 998 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped.
 - PR #42 (this branch, 0.12.3-langs, code 43): CI run 49143654268 (commit 58ce500, 0.12.3-langs, with main's app icon merged in): unit 988 tests, 984 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped (`SpeechJobsTest.whisperCaptionsKeepOneLanguage`: Whisper tiny in 1.87 s, both pieces English, the chosen-English run too).
