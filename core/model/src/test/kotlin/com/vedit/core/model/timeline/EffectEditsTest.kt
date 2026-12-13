@@ -63,7 +63,7 @@ class EffectEditsTest {
         val fx = t2.effectClips().first { it.videoEffect!!.effectId == "grain" }.videoEffect!!
         assertEquals(EffectTarget.ONE_LAYER, fx.target)
         assertEquals(t.trackOf(overlay.id)!!.id, fx.targetTrackId)
-        assertTrue(EffectEdits.addOnClip(t, t.clipsOn("Audio 2").first().id, "blur").refusal().contains("video or photo"))
+        assertTrue(EffectEdits.addOnClip(t, t.clipsOn("Audio 2").first().id, "blur").refusal().contains("video, photo or colour"))
     }
 
     @Test fun settingKeyframesInterpolateWithTheKeyframesEasing() {

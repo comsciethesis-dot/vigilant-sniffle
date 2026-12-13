@@ -18,6 +18,7 @@ object SpeedEdits {
     fun setSpeed(t: Timeline, fm: FrameMath, clipId: String, percent: Int, keepPitch: Boolean): EditResult {
         val anchor = t.clip(clipId) ?: return rejected("That clip no longer exists.")
         if (anchor.kind == ClipKind.IMAGE) return rejected("Photos have no speed. Set their duration instead.")
+        if (anchor.kind == ClipKind.COLOR) return rejected("Colour clips have no speed. Set their duration instead.")
         if (anchor.frozen) return rejected("A freeze frame has no speed. Trim it to change its length.")
         if (percent !in Speed.MIN_PERCENT..Speed.MAX_PERCENT) return rejected("Speed must be between ${Speed.label(Speed.MIN_PERCENT)} and ${Speed.label(Speed.MAX_PERCENT)}.")
         val group = t.withLinked(listOf(clipId))

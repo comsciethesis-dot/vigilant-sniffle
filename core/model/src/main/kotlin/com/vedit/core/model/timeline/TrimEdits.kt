@@ -51,7 +51,7 @@ object TrimEdits {
     /** Sets the length of an image clip (VID-01), clamped like a tail trim. */
     fun setImageDuration(t: Timeline, fm: FrameMath, clipId: String, durationUs: Long, ripple: Boolean = false): EditResult {
         val clip = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        if (clip.kind != ClipKind.IMAGE) return rejected("Only photo clips have a duration you can set; trim video and audio clips instead.")
+        if (clip.kind != ClipKind.IMAGE && clip.kind != ClipKind.COLOR) return rejected("Only photo and colour clips have a duration you can set; trim video and audio clips instead.")
         val frames = fm.nearestFrame(durationUs).coerceAtLeast(1)
         return trim(t, fm, clipId, ClipEdge.TAIL, fm.timeOf(fm.startFrame(clip) + frames), ripple)
     }

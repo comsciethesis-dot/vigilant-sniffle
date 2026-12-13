@@ -37,21 +37,22 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * PRJ-22 on a device or emulator: a 9:16 project on an orange canvas with a grey clip at half size. The preview
- * ([com.vedit.engine.render.Compositor.renderFrame]) and the export both show the clip's grey inside its box and the
- * canvas colour everywhere around it; the same project on the default canvas stays black around it.
+ * PRJ-23 on a device or emulator: a 9:16 project whose main track holds an orange colour clip, with a grey video at half
+ * size on the overlay track above it. The preview ([com.vedit.engine.render.Compositor.renderFrame]) and the export both
+ * show the clip's grey inside its box and the colour clip everywhere around it; without the colour clip the canvas
+ * stays black around it.
  */
 @RunWith(AndroidJUnit4::class)
-class CanvasColourRenderTest {
+class ColourClipRenderTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val dir = File(context.cacheDir, "canvas-colour-test").apply { deleteRecursively(); mkdirs() }
+    private val dir = File(context.cacheDir, "colour-clip-test").apply { deleteRecursively(); mkdirs() }
     private val orange = CanvasColor.rgb(230, 110, 40)
-    private val settings = ProjectSettings.of(AspectRatio.PORTRAIT_9_16, 720, FrameRate.FPS_30, backgroundColor = orange)
+    private val settings = ProjectSettings.of(AspectRatio.PORTRAIT_9_16, 720, FrameRate.FPS_30)
     private val fm = FrameMath(settings.frameRate)
 
     @After fun tearDown() { dir.deleteRecursively() }
 
-    @Test fun theCanvasColourFillsWhatTheClipLeavesEmptyInPreviewAndExport() {
+    @Test fun aColourClipFillsWhatTheOverlayLeavesEmptyInPreviewAndExport() {
         val file = File(dir, "flat.mp4")
         ExportFixtures.yuvMp4(file, 360, 640, 25, 50) { p, _, _, _ -> if (p == 0) 180 else 128 }
         val media = mapOf("v" to MediaItem(
@@ -60,20 +61,22 @@ class CanvasColourRenderTest {
             Fingerprint(file.length(), 2_000_000, "a", "b"), 0,
         ))
         val clip = Clip("c", "v", ClipKind.VIDEO, 0, fm.timeOf(45), 0, 2_000_000, visual = ClipVisual(scale = 0.5))
-        val t = Timeline(listOf(Track("t1", TrackKind.VIDEO, "Video 1", listOf(clip))))
+        val colour = Clip("k", "", ClipKind.COLOR, 0, fm.timeOf(45), color = orange)
+        val t = Timeline(listOf(Track("t2", TrackKind.VIDEO, "Video 2", listOf(clip)), Track("t1", TrackKind.VIDEO, "Video 1", listOf(colour))))
+        val noColour = Timeline(listOf(Track("t2", TrackKind.VIDEO, "Video 2", listOf(clip))))
         val samples = listOf(fm.timeOf(5), fm.timeOf(30))
         val res = settings.resolution
         check(res.width == 720 && res.height == 1280) { "9:16 at 720p is ${res.label}" }
 
-        val preview = ParityHarness.render(context, media, res, t, samples, background = orange)
-        val blackPreview = ParityHarness.render(context, media, res, t, samples.take(1))
+        val preview = ParityHarness.render(context, media, res, t, samples)
+        val blackPreview = ParityHarness.render(context, media, res, noColour, samples.take(1))
         val out = File(dir, "orange.mp4")
         val plan = ExportPlanner.plan(settings, t).getOrThrow()
         val encoder = when (val d = EncoderSupport.choose(res, settings.frameRate)) {
             is EncoderDecision.Use -> d.name
             is EncoderDecision.Refuse -> { fail(d.reason); "" }
         }
-        val job = ExportJob("p", "Canvas colour", t, settings, RenderProject(media, res, emptyMap(), background = orange), AudioSnapshot(t, media, emptySet()), plan, encoder, DecodeBudget.FALLBACK)
+        val job = ExportJob("p", "Colour clip", t, settings, RenderProject(media, res, emptyMap()), AudioSnapshot(t, media, emptySet()), plan, encoder, DecodeBudget.FALLBACK)
         Exporter(context.contentResolver, TextRenderer.get(context), job, out, { false }, { 0 }) {}.run()
 
         val failures = mutableListOf<String>()
@@ -98,7 +101,7 @@ class CanvasColourRenderTest {
             if (wrongOutside > 0 || wrongInside > 0) failures += "$name: $wrongOutside outside, $wrongInside inside wrong; first $first"
         }
         preview.forEachIndexed { i, b -> check("preview at ${samples[i]} µs", b, orange, 2) }
-        check("preview on the default canvas", blackPreview.single(), CanvasColor.BLACK, 2)
+        check("preview without the colour clip", blackPreview.single(), CanvasColor.BLACK, 2)
         MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
             samples.forEach { time ->
                 // Through YUV 4:2:0 and back a flat colour comes back within a few levels.
@@ -109,6 +112,6 @@ class CanvasColourRenderTest {
     }
 
     private companion object {
-        const val TAG = "CanvasColourRenderTest"
+        const val TAG = "ColourClipRenderTest"
     }
 }

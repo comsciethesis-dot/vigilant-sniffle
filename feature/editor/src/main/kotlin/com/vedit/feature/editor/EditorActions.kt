@@ -104,6 +104,12 @@ class EditorActions internal constructor(private val vm: EditorViewModel) {
     fun setPhotoDuration(clipId: String, durationUs: Long) =
         vm.edit { t, fm -> TrimEdits.setImageDuration(t, fm, clipId, durationUs, view.ripple) }
 
+    /** The single selected photo or colour clip (PRJ-23): both have a length you set, not a source's. */
+    fun selectedStill(): String? {
+        val t = timeline ?: return null
+        return view.selection.singleOrNull()?.takeIf { t.clip(it)?.kind.let { k -> k == ClipKind.IMAGE || k == ClipKind.COLOR } }
+    }
+
     fun selectedPhoto(): String? {
         val t = timeline ?: return null
         return view.selection.singleOrNull()?.takeIf { t.clip(it)?.kind == ClipKind.IMAGE }

@@ -40,7 +40,7 @@ class TransitionActions internal constructor(private val vm: EditorViewModel) {
     fun selectedCutClip(): Clip? {
         val t = timeline ?: return null
         val clip = view.selection.singleOrNull()?.let { t.clip(it) } ?: return null
-        if (clip.kind != ClipKind.VIDEO && clip.kind != ClipKind.IMAGE) return null
+        if (clip.kind != ClipKind.VIDEO && clip.kind != ClipKind.IMAGE && clip.kind != ClipKind.COLOR) return null
         val track = t.trackOf(clip.id) ?: return null
         return clip.takeIf { Transitions.nextTouching(track, clip.id) != null }
     }

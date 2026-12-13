@@ -43,6 +43,8 @@ object TimelineValidator {
                 if (c.keyframes.any { !fm.isBoundary(c.startUs + it.offsetUs) }) add("${c.id} has a keyframe off the frame grid")
                 if (c.keyframes.isNotEmpty() && c.kind == ClipKind.SUBTITLE) add("${c.id} is a subtitle cue with keyframes")
                 if (c.lasting && c.kind != ClipKind.TEXT) add("${c.id} lasts the whole video but is not a text clip")
+                if (c.isColor != (c.color != null)) add("${c.id} is a colour clip without a colour, or the other way round")
+                if (c.isColor && (c.mediaId.isNotEmpty() || c.sourceInUs != 0L)) add("${c.id} is a colour clip with media or a source offset")
                 if (c.isEffect != (c.videoEffect != null)) add("${c.id} is an effect clip without an effect, or the other way round")
                 c.stabilization?.let { st ->
                     if (c.kind != ClipKind.VIDEO || c.frozen) add("${c.id} is stabilized but is not a playing video clip")
