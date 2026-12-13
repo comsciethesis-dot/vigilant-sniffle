@@ -247,7 +247,8 @@ private fun EffectMovingTile(vm: EditorViewModel, def: EffectDef) {
     }
     val f = frames
     if (f == null || f.frames.isEmpty()) {
-        Text(def.name, fontSize = 10.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
+        // The name until the moving tile is ready; fits without breaking a word at any font size (UI-09).
+        FitText(def.name, fontSize = 10.sp, color = Color.White, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
         return
     }
     CyclingFrames(f.frames, f.frameMs, Modifier.fillMaxSize())
