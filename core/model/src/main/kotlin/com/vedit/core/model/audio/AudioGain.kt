@@ -47,6 +47,19 @@ object AudioGain {
     }
 
     /**
+     * [lerpDb] for keyframe progress that an overshooting easing (KF-09) carried outside 0..1: inside it is [lerpDb]; outside,
+     * the decibel line goes on past the end, and the result is kept in [MIN_VOLUME]..[MAX_VOLUME]. With both ends above the
+     * floor this is one straight line in decibels, so a cut inside an overshoot (split) keeps the sound exactly.
+     */
+    fun lerpDbOver(a: Double, b: Double, p: Double): Double {
+        if (p in 0.0..1.0) return lerpDb(a, b, p)
+        if (a == b) return a
+        val da = maxOf(toDb(a), FLOOR_DB)
+        val db = maxOf(toDb(b), FLOOR_DB)
+        return clampVolume(fromDb(da + (db - da) * p))
+    }
+
+    /**
      * Fade curve (AUD-03): gain at fraction [p] (0..1) through a fade in; a fade out uses the fraction of the
      * fade still to come. `p²`: it starts from true silence with no step, and because perceived loudness grows
      * roughly with amplitude^0.6 (Stevens' power law), a square rise sounds close to even. Midpoint 0.25

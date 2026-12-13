@@ -29,7 +29,32 @@ object Migrations {
         Migration(15, ::v15ToV16),
         Migration(16, ::v16ToV17),
         Migration(17, ::v17ToV18),
+        Migration(18, ::v18ToV19),
     )
+
+    /**
+     * Backlog item 2 (KF-09): v18 → v19 lets keyframes overshoot: the easing `OVERSHOOT` and custom curves whose control
+     * points have y outside 0..1. Nothing is added, so a v18 project opens exactly as it was; the version step only makes
+     * older app versions refuse a v19 project instead of misreading its curves. A v18 file that already uses either is
+     * refused.
+     */
+    fun v18ToV19(v18: JsonObject): JsonObject {
+        val tl = v18["timeline"] as? JsonObject ?: error("a format 18 project has no timeline")
+        for (tr in tl["tracks"] as? JsonArray ?: JsonArray(emptyList())) {
+            for (clip in (tr as JsonObject)["clips"] as? JsonArray ?: JsonArray(emptyList())) {
+                for (k in (clip as JsonObject)["keyframes"] as? JsonArray ?: JsonArray(emptyList())) {
+                    val kf = k as JsonObject
+                    require((kf["easing"] as? JsonPrimitive)?.content != "OVERSHOOT") { "a format 18 keyframe already overshoots" }
+                    val curve = kf["curve"] as? JsonObject
+                    if (curve != null) for (key in listOf("y1", "y2")) {
+                        val y = (curve[key] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                        require(y in 0.0..1.0) { "a format 18 curve already overshoots" }
+                    }
+                }
+            }
+        }
+        return JsonObject(v18 + ("schemaVersion" to JsonPrimitive(19)))
+    }
 
     /**
      * M8 Part D: v17 → v18 adds stabilization (VID-16): every clip gets `stabilization` null. A v17 project has none, so

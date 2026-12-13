@@ -230,9 +230,10 @@ Videos, photos and text can be animated: position, scale (and the X/Y stretch in
 - Once a clip has keyframes, any change to it at the playhead (drag, pinch or twist on the preview, Rotate, the Advanced rulers and typed values, Reset, Stretch, the opacity slider, crop) goes into the keyframe within half a frame of the playhead, or adds one on the nearest frame. With the playhead off the clip, a change is refused with a message.
 - Rotation animates by its raw values: keyframes at 0° and 1080° make three full turns.
 - On the timeline, an animated clip shows small diamonds along its lower edge. With the clip selected:
-  - tap a diamond to jump the playhead to it; the toolbar then shows **Linear**, **Ease in**, **Ease out**, **Ease in-out**, **Custom curve**, **Delete keyframe** and the copy tools; the easing applies from that keyframe to the next;
+  - tap a diamond to jump the playhead to it; the toolbar then shows **Linear**, **Ease in**, **Ease out**, **Ease in-out**, **Overshoot** (passes the next keyframe and settles back), **Custom curve**, **Delete keyframe** and the copy tools; the easing applies from that keyframe to the next;
   - drag a diamond to move it along the clip; it snaps to frames.
-- **Custom curve** opens the curve editor in place of the toolbar: drag the two control points, or pick a preset; ✓ closes it. The curve stays inside the square, so the motion never overshoots.
+- **Custom curve** opens the curve editor in place of the toolbar. It shapes the motion from the selected keyframe to the next one (the line under the title says how long that is). Drag the two control points, or pick a preset (Linear, Ease in, Ease out, Ease in-out, Overshoot, Smooth); ✓ closes it. The shaded square is the way from this keyframe's value to the next one's: drag a point above it to overshoot (go past the next value and come back) or below it to pull back first. Time always runs forwards.
+- An overshoot never makes a clip more than fully opaque or flips it through zero size, and a crop stays inside the picture; position and rotation overshoot freely.
 - **Copy keyframes** and **Paste keyframes** copy a clip's whole animation to another clip, at the same times from its start.
 - Keyframes stay with the clip: moving keeps the animation, trimming keeps hidden keyframes, splitting keeps the motion smooth across the cut, and a speed change stretches it.
 - The preview and the export draw keyframes with the same code, so they match.

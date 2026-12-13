@@ -67,6 +67,12 @@ class KeyframeActions internal constructor(private val vm: EditorViewModel) {
         return timeline?.clip(ref.clipId)?.keyframes?.firstOrNull { it.offsetUs == ref.offsetUs }
     }
 
+    /** The keyframe after the selected one on its clip, where the selected keyframe's curve ends (KF-10), or null. */
+    fun nextAfterSelected(): Keyframe? {
+        val ref = view.selectedKeyframe ?: return null
+        return timeline?.clip(ref.clipId)?.keyframes?.firstOrNull { it.offsetUs > ref.offsetUs }
+    }
+
     /** A diamond dragged to timeline time [toUs]: the keyframe moves (snapping to a frame) and stays selected. */
     fun move(clipId: String, offsetUs: Long, toUs: Long) {
         val ok = vm.edit { t, fm -> KeyframeEdits.move(t, fm, clipId, offsetUs, toUs) }

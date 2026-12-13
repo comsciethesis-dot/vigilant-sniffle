@@ -69,10 +69,12 @@ class KeyframeInterpolationTest {
         assertEquals(opacityAt(Easing.EASE_OUT, late), Keyframes.valuesAt(keys(Easing.CUSTOM, BezierCurve.EASE_OUT), late)!!.opacity, 1e-12)
     }
 
+    /** Curves whose control points stay in the square (every preset but Overshoot) never leave their keyframes' range. */
     @Test fun bezierCurvesStayInRangeAndNeverRunBackwards() {
         val rnd = Random(42)
         repeat(500) {
-            val curve = BezierCurve(rnd.nextDouble(-0.5, 1.5), rnd.nextDouble(-0.5, 1.5), rnd.nextDouble(-0.5, 1.5), rnd.nextDouble(-0.5, 1.5)).clamped()
+            fun y() = rnd.nextDouble(-0.5, 1.5).coerceIn(0.0, 1.0)
+            val curve = BezierCurve(rnd.nextDouble(-0.5, 1.5), y(), rnd.nextDouble(-0.5, 1.5), y()).clamped()
             var previous = 0.0
             for (i in 0..200) {
                 val p = curve.progress(i / 200.0)
@@ -104,7 +106,9 @@ class KeyframeInterpolationTest {
 
     @Test fun cuttingAMotionKeepsItExactlyInBothParts() {
         val rnd = Random(7)
-        val curves = listOf(BezierCurve.LINEAR, BezierCurve.EASE_IN, BezierCurve.EASE_OUT, BezierCurve.EASE_IN_OUT, BezierCurve(0.2, 0.9, 0.6, 0.3), BezierCurve(0.7, 0.05, 0.1, 0.95))
+        val curves = listOf(BezierCurve.LINEAR, BezierCurve.EASE_IN, BezierCurve.EASE_OUT, BezierCurve.EASE_IN_OUT, BezierCurve(0.2, 0.9, 0.6, 0.3), BezierCurve(0.7, 0.05, 0.1, 0.95),
+            // KF-09: overshoot and anticipation, cut anywhere, including inside the overshoot.
+            BezierCurve.OVERSHOOT, BezierCurve(0.36, -0.6, 0.5, 1.8))
         for (curve in curves) for (easing in listOf(Easing.CUSTOM)) {
             val k = keys(easing, curve)
             for (cut in listOf(0L, 500_000L, 1_000_000L, 1_700_000L, 2_999_999L, 3_000_000L, 3_250_000L, 4_000_000L, 5_000_000L)) {

@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, backlog item 1 Part B (FX-12, FX-13), 0.10.1-b1b, on `claude/project-thread-ftfeuz`._
+_Last updated: 2026-12-13, backlog item 2 Part A (KF-09, KF-10), 0.11.0-b2a, on `claude/project-thread-9zbnvv`._
 
 ## Where milestone work stopped
+
+## Backlog item 2 (Alight Motion-style keyframes with easing curves)
+
+Plan and design: DECISIONS.md 2026-12-13 "Backlog item 2 Part A".
+
+- **Part A (KF-09 engine, KF-10 curve editor), 0.11.0-b2a.** `:core:model` and `:core:project` compile and all their tests pass locally (566, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI: pending.
+- **Part B (per-property keyframe times):** not started; needs the owner's go-ahead (HANDOFF.md Next steps).
+- **Phone checks (owner, GT 50 Pro), pending:**
+  1. Open a project saved by the previous version: every keyframed clip moves exactly as before.
+  2. Keyframe a photo's position from left to centre, select the first diamond, tap **Overshoot**: in the preview it slides past the centre and settles back; export a 3 s clip and compare.
+  3. **Custom curve**: drag the right point above the shaded square and the left one below it; the line under the title names the segment's length; playback stays smooth with 3 clips animating at once.
+  4. A fade from 0% to 100% opacity with Overshoot never flashes brighter than the clip; a zoom from 1.0 to 0.1 with a curve pulled below the square never flips the picture.
+  5. Split a clip in the middle of an overshoot: the motion across the cut looks the same as before the split.
 
 ## Backlog item 1 (text animations, effects, transitions)
 

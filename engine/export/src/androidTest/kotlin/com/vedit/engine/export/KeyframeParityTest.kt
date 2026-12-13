@@ -19,6 +19,7 @@ import com.vedit.core.model.MediaItem
 import com.vedit.core.model.MediaMetadata
 import com.vedit.core.model.MediaType
 import com.vedit.core.model.ProjectSettings
+import com.vedit.core.model.keyframe.BezierCurve
 import com.vedit.core.model.keyframe.Easing
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.timeline.Clip
@@ -140,6 +141,49 @@ class KeyframeParityTest {
         val motion = ParityHarness.psnr(expected[0], expected[2])
         Log.i(TAG, "Frame 10 vs frame 33: %.2f dB".format(motion))
         assertTrue("the overlay turns ($motion dB)", motion < 30.0)
+    }
+
+    /**
+     * Backlog item 2 (KF-09): an overlay that slides in with Overshoot (passing its end position and settling back) and
+     * shrinks with a custom anticipation curve (y below 0) exports what renderFrame draws (PSNR ≥ 30 dB), including at the
+     * frame of the furthest overshoot, and that frame really lies past the keyframe.
+     */
+    @Test fun overshootingCurvesExportWhatRenderFrameDraws() {
+        val media = image("bg", 1280, 720, gradient = true) + image("ov", 640, 360, gradient = false)
+        var t = Timeline(listOf(Track("v", TrackKind.VIDEO, "Video 1", listOf(Clip("bg", "bg", ClipKind.IMAGE, 0, 2_000_000)))), nextId = 10)
+        t = t.applied(ClipPlacement.addOverlay(t, fm, MediaSource("ov", MediaType.IMAGE, null, false), 0, 2_000_000))
+        val ov = t.allClips().map { it.second }.single { it.mediaId == "ov" }.id
+        t = t.applied(KeyframeEdits.add(t, fm, ov, 0))
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), 0) { it.copy(x = -0.3, scale = 0.9, opacity = 0.5) })
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), fm.timeOf(40)) { it.copy(x = 0.2, scale = 0.6, opacity = 1.0) })
+        t = t.applied(KeyframeEdits.setEasing(t, ov, 0, Easing.OVERSHOOT))
+        t = t.applied(KeyframeEdits.setVisualAt(t, fm, listOf(ov), fm.timeOf(59)) { it.copy(x = 0.2, scale = 1.0, opacity = 1.0) })
+        t = t.applied(KeyframeEdits.setEasing(t, ov, fm.timeOf(40), Easing.CUSTOM, BezierCurve(0.4, -0.8, 0.6, 1.0)))
+        val clip = t.clip(ov)!!
+        val peak = (1L..39L).maxBy { clip.visualAt(fm.timeOf(it)).x }
+        val dip = (41L..58L).minBy { clip.visualAt(fm.timeOf(it)).scale }
+        assertTrue("x overshoots past 0.2 at frame $peak", clip.visualAt(fm.timeOf(peak)).x > 0.22)
+        assertTrue("scale pulls back below 0.6 at frame $dip", clip.visualAt(fm.timeOf(dip)).scale < 0.58)
+        assertTrue("opacity stays at most 1", (0L..59L).all { clip.visualAt(fm.timeOf(it)).opacity <= 1.0 })
+
+        val out = File(dir, "overshoot.mp4")
+        export(t, media, out)
+        val frames = listOf(10L, peak, 40L, dip, 59L).distinct()
+        val times = frames.map { fm.timeOf(it) }
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnr(expected[i], got)
+                val v = clip.visualAt(time)
+                Log.i(TAG, "Overshoot PSNR at frame ${frames[i]} ($time µs, x %.3f, scale %.3f): %.2f dB".format(v.x, v.scale, psnr))
+                assertTrue("PSNR at frame ${frames[i]} is $psnr dB", psnr >= 30.0)
+            }
+        }
+        // The overshoot is visible: the peak frame differs from the keyframe frame where x is back at 0.2.
+        val seen = ParityHarness.psnr(expected[frames.indexOf(peak)], expected[frames.indexOf(40L)])
+        Log.i(TAG, "Overshoot peak vs keyframe: %.2f dB".format(seen))
+        assertTrue("the overshoot shows ($seen dB)", seen < 40.0)
     }
 
     private fun image(id: String, w: Int, h: Int, gradient: Boolean): Map<String, MediaItem> {
