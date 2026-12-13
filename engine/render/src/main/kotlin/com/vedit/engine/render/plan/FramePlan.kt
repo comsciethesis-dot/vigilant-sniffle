@@ -181,9 +181,10 @@ object FramePlanner {
             null
         }
         // The look at this moment, keyframes evaluated (KF-01) and stabilization applied (VID-16): the one place pictures get their animation.
-        val look = clip.shownAt(timeUs)
-        val geometry = if (width != null && height != null && width > 0 && height > 0) {
-            val (uw, uh) = VisualGeometry.upright(width, height, m.rotationDegrees)
+        val upright = if (width != null && height != null && width > 0 && height > 0) VisualGeometry.upright(width, height, m.rotationDegrees) else null
+        val look = clip.shownAt(timeUs, upright?.let { (uw, uh) -> uw.toDouble() / uh })
+        val geometry = if (upright != null) {
+            val (uw, uh) = upright
             VisualGeometry.layer(uw, uh, canvas.width, canvas.height, look)
         } else {
             null

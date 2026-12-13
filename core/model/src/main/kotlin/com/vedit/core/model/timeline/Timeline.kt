@@ -166,13 +166,16 @@ data class Clip(
         if (keyframes.isEmpty()) visual else motion.valuesAt(timeUs - startUs)!!.applyTo(visual)
 
     /**
-     * What the renderer draws at [timeUs]: [visualAt] plus stabilization (VID-16), which moves the crop window, turns and
-     * zooms for the source frame shown then. Edits work on [visualAt], so the correction is never baked into the look.
+     * What the renderer draws at [timeUs]: [visualAt] plus stabilization (VID-16), which moves and shrinks the crop
+     * window and turns the picture inside the clip's box, for the source frame shown then. [pictureAspect] is the
+     * upright picture's width over its height; null when it is not known, and then only the window move applies.
+     * Edits work on [visualAt], so the correction is never baked into the look.
      */
-    fun shownAt(timeUs: Long): ClipVisual {
+    fun shownAt(timeUs: Long, pictureAspect: Double?): ClipVisual {
         val look = visualAt(timeUs)
         val s = stabilization ?: return look
-        return if (isMoving && kind == ClipKind.VIDEO) s.applyTo(look, sourceTimeAt(timeUs)) else look
+        if (!isMoving || kind != ClipKind.VIDEO) return look
+        return if (pictureAspect == null) s.shiftOnly(look, sourceTimeAt(timeUs)) else s.applyTo(look, sourceTimeAt(timeUs), pictureAspect)
     }
 
     /** The animated values at [timeUs]: the look's ([visualAt] without the rest of the look) and the volume. */

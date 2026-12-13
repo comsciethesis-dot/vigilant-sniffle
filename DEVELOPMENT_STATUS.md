@@ -17,6 +17,17 @@ Plan and design: DECISIONS.md 2026-12-13 "Backlog item 2 Part A".
   4. A fade from 0% to 100% opacity with Overshoot never flashes brighter than the clip; a zoom from 1.0 to 0.1 with a curve pulled below the square never flips the picture.
   5. Split a clip in the middle of an overshoot: the motion across the cut looks the same as before the split.
 
+## Stabilizer fix (VID-16, 0.10.2-stab)
+
+The owner's phone test (2026-12-13, two screen recordings, Off and High) showed that with Stabilize › High the picture tilted and moved inside the preview, spilling past the clip's box, with black wedges at its edges. The cause was that the turn was applied to the clip's whole box on the canvas. Now the box stays exactly where it is and only the picture inside turns and shifts, always kept inside the picture (details in HANDOFF.md). `:core:model` tests pass locally; Android modules build only on CI. CI run 49074569968 (commit d4d4667, 0.10.2-stab): unit 909 tests, 905 passed, 0 failed, 4 skipped; emulator 74 tests, 72 passed, 0 failed, 2 skipped.
+
+### Phone checks for the owner (GT 50 Pro, stabilizer fix)
+
+1. The same shaky clip from the recording › Stabilize › High: while it plays, the picture's box keeps straight, unmoving edges; no black corners or wedges appear anywhere in it.
+2. The same with Low and Medium; then Off returns the original.
+3. Export the High version and play it: no black edges and no tilted borders in the file either.
+4. A very shaky clip (camera swinging to another part of the room) stays steadier but may still drift: corrections larger than the margin are limited so that edges never show.
+
 ## Backlog item 1 (text animations, effects, transitions)
 
 Plan: DECISIONS.md 2026-12-12 "Post-Milestone 9 backlog item 1 in two parts, version code 32".
