@@ -60,6 +60,12 @@ data class KeyValues(
  * a frame counted from there (see `Keyframes.canonical`), so it can be compared with frame times exactly.
  * It may lie outside the clip's visible range after a trim; such keyframes still shape the motion.
  * [easing] (and [curve] for [Easing.CUSTOM]) shapes the motion from this keyframe to the next one.
+ *
+ * Per-property keyframes (KF-11, schema v20, Alight Motion-style): [only] lists the channels this keyframe keys, null for
+ * all of them (every keyframe before schema v20). Each channel moves between the keyframes that key it, so position and
+ * rotation can have their keyframes at different times; [values] of channels it doesn't key are ignored (they hold the
+ * animation's values when the keyframe was made). [channelEasing] gives a channel its own easing out of this keyframe;
+ * a channel without an entry uses [easing].
  */
 @Serializable
 data class Keyframe(
@@ -67,8 +73,48 @@ data class Keyframe(
     val values: KeyValues,
     val easing: Easing = Easing.LINEAR,
     val curve: BezierCurve? = null,
+    val only: Set<KeyChannel>? = null,
+    val channelEasing: Map<KeyChannel, ChannelEasing> = emptyMap(),
 ) {
     val timing: BezierCurve get() = easing.curve(curve)
+
+    /** True if this keyframe keys [c]. */
+    fun keys(c: KeyChannel): Boolean = only == null || c in only
+
+    /** The channels this keyframe keys. */
+    val channels: Set<KeyChannel> get() = only ?: KeyChannel.entries.toSet()
+
+    /** The easing [c] leaves this keyframe with, and its curve. */
+    fun easingFor(c: KeyChannel): ChannelEasing = channelEasing[c] ?: ChannelEasing(easing, curve)
+    fun timingFor(c: KeyChannel): BezierCurve = channelEasing[c]?.timing ?: timing
+
+    /** This keyframe also keying [add], with their values from [from]. */
+    fun withChannels(add: Set<KeyChannel>, from: KeyValues): Keyframe {
+        var v = values
+        for (c in add) v = c.copy(from, v)
+        val o = only?.let { it + add }?.takeIf { it.size < KeyChannel.entries.size }
+        return copy(values = v, only = o)
+    }
+
+    /**
+     * The same keyframe written simply: channel easings equal to [easing] dropped, and when every channel it keys has
+     * the same own easing, that becomes [easing]. The motion is unchanged.
+     */
+    fun normalized(): Keyframe {
+        if (channelEasing.isEmpty()) return this
+        val chs = channels
+        val all = chs.map { channelEasing[it] }
+        val first = all.first()
+        val k = if (first != null && all.all { it == first }) copy(easing = first.easing, curve = first.curve, channelEasing = emptyMap()) else this
+        val general = ChannelEasing(k.easing, k.curve)
+        return k.copy(channelEasing = k.channelEasing.filter { (c, e) -> c in chs && e.timing != general.timing })
+    }
+
+    /** This keyframe without [c], or null when it keyed nothing else. */
+    fun without(c: KeyChannel): Keyframe? {
+        val rest = channels - c
+        return if (rest.isEmpty()) null else copy(only = rest, channelEasing = channelEasing - c)
+    }
 }
 
 /** Keyframe interpolation (KF-01), pure and shared by preview and export through `Clip.visualAt`. */
@@ -76,39 +122,38 @@ object Keyframes {
 
     /**
      * The animated values at [localUs] (time since the clip's start) for [keyframes] sorted by offset, or
-     * null when there are none. Exactly a keyframe's values at its offset; held before the first and after
-     * the last; between two keyframes, the first one's easing gives the progress and every value moves by
-     * that progress. Rotation moves by its raw values (M3 Part C2): 0 to 1080 is three full turns, CapCut-style.
+     * null when there are none. Each channel is exactly its keyframe's value at that keyframe; held before its first
+     * and after its last; between two keyframes that key it, the first one's easing for it gives the progress. A channel
+     * no keyframe keys takes [base]'s value. Rotation moves by its raw values (M3 Part C2): 0 to 1080 is three full turns.
      * Evaluated by the animation engine (KF-09, [com.vedit.core.model.animation.LayerTracks]); a clip keeps its tracks
      * built ([com.vedit.core.model.timeline.Clip.motion]), so drawing a frame doesn't rebuild them.
      */
-    fun valuesAt(keyframes: List<Keyframe>, localUs: Long): KeyValues? =
-        com.vedit.core.model.animation.LayerTracks.of(keyframes).valuesAt(localUs)
+    fun valuesAt(keyframes: List<Keyframe>, localUs: Long, base: KeyValues = KeyValues()): KeyValues? =
+        com.vedit.core.model.animation.LayerTracks.of(keyframes, base).valuesAt(localUs)
 
     /**
      * Only the volume of [valuesAt] (KF-04), without building the other values: the mixer calls this every 64 samples
-     * on the audio thread, where nothing may be allocated (M4 Part B).
+     * on the audio thread, where nothing may be allocated (M4 Part B). [base] is the volume when no keyframe keys it.
      */
-    fun volumeAt(keyframes: List<Keyframe>, localUs: Long): Double {
-        val first = keyframes.first()
-        if (localUs <= first.offsetUs) return first.values.volume
-        val last = keyframes.last()
-        if (localUs >= last.offsetUs) return last.values.volume
-        var i = keyframes.size - 1
-        while (keyframes[i].offsetUs > localUs) i--
-        val a = keyframes[i]
-        val b = keyframes[i + 1]
-        if (localUs == a.offsetUs) return a.values.volume
+    fun volumeAt(keyframes: List<Keyframe>, localUs: Long, base: Double = 1.0): Double {
+        var a: Keyframe? = null
+        var b: Keyframe? = null
+        for (k in keyframes) {
+            if (!k.keys(KeyChannel.VOLUME)) continue
+            if (k.offsetUs <= localUs) a = k else { b = k; break }
+        }
+        if (a == null) return b?.values?.volume ?: base
+        if (b == null || localUs == a.offsetUs) return a.values.volume
         val f = (localUs - a.offsetUs).toDouble() / (b.offsetUs - a.offsetUs)
         // The same progress as the picture's, overshoot included (KF-09); allocation-free.
-        return AudioGain.lerpDbOver(a.values.volume, b.values.volume, a.timing.progress(f))
+        return AudioGain.lerpDbOver(a.values.volume, b.values.volume, a.timingFor(KeyChannel.VOLUME).progress(f))
     }
 
     /**
-     * Cuts [keyframes] at [atUs] (time since the clip's start) into the part before and the part after, each
-     * with a keyframe exactly at the cut holding the values there, and the eased segment that crosses the cut
-     * split into two curves that together trace the same motion ([BezierCurve.part]). The second list's
-     * offsets are measured from the cut.
+     * Cuts [keyframes] at [atUs] (time since the clip's start) into the part before and the part after, each with a
+     * keyframe exactly at the cut holding the values there for every channel the keyframes key, and each channel's eased
+     * segment that crosses the cut split into two curves that together trace the same motion ([BezierCurve.part]), kept as
+     * that channel's own easing. The second list's offsets are measured from the cut.
      */
     fun cut(keyframes: List<Keyframe>, atUs: Long): Pair<List<Keyframe>, List<Keyframe>> {
         if (keyframes.isEmpty()) return emptyList<Keyframe>() to emptyList()
@@ -118,23 +163,27 @@ object Keyframes {
         val before = keyframes.filter { it.offsetUs < atUs }.toMutableList()
         val after = keyframes.filter { it.offsetUs > atUs }.map { it.copy(offsetUs = it.offsetUs - atUs) }
         val exact = keyframes.firstOrNull { it.offsetUs == atUs }
-        val i = before.lastIndex
-        // The cut keyframe of the second part carries on with the motion that was under way.
-        var boundaryAfter = exact?.copy(offsetUs = 0) ?: Keyframe(0, values)
-        if (exact == null && i >= 0 && after.isNotEmpty()) {
+        val present = KeyChannel.entries.filter { c -> keyframes.any { it.keys(c) } }
+        val afterEasing = LinkedHashMap<KeyChannel, ChannelEasing>()
+        for (c in present) {
+            if (exact != null && exact.keys(c)) { afterEasing[c] = exact.easingFor(c); continue }
+            // The channel's segment across the cut: its last keyframe before and its first after.
+            val i = before.indexOfLast { it.keys(c) }
+            val next = keyframes.firstOrNull { it.offsetUs > atUs && it.keys(c) }
+            if (i < 0 || next == null) continue
             val a = before[i]
-            val nextOffset = after.first().offsetUs + atUs
-            val f = (atUs - a.offsetUs).toDouble() / (nextOffset - a.offsetUs)
-            val timing = a.timing
-            if (!timing.isLinear) {
-                before[i] = a.withCurve(timing.part(f, first = true))
-                boundaryAfter = boundaryAfter.withCurve(timing.part(f, first = false))
-            }
+            val timing = a.timingFor(c)
+            if (timing.isLinear) continue
+            val f = (atUs - a.offsetUs).toDouble() / (next.offsetUs - a.offsetUs)
+            before[i] = a.copy(channelEasing = a.channelEasing + (c to easingOf(timing.part(f, first = true)))).normalized()
+            afterEasing[c] = easingOf(timing.part(f, first = false))
         }
-        val boundaryBefore = (exact ?: Keyframe(atUs, values)).copy(offsetUs = atUs, easing = Easing.LINEAR, curve = null)
+        val only = present.toSet().takeIf { it.size < KeyChannel.entries.size }
+        val boundaryBefore = Keyframe(atUs, values, only = only)
+        val boundaryAfter = Keyframe(0, values, only = only, channelEasing = afterEasing).normalized()
         return (before + boundaryBefore) to (listOf(boundaryAfter) + after)
     }
 
-    private fun Keyframe.withCurve(c: BezierCurve?): Keyframe =
-        if (c == null || c.isLinear) copy(easing = Easing.LINEAR, curve = null) else copy(easing = Easing.CUSTOM, curve = c)
+    private fun easingOf(c: BezierCurve?): ChannelEasing =
+        if (c == null || c.isLinear) ChannelEasing(Easing.LINEAR) else ChannelEasing(Easing.CUSTOM, c)
 }

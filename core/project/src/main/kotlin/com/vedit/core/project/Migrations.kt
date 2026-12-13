@@ -30,7 +30,31 @@ object Migrations {
         Migration(16, ::v16ToV17),
         Migration(17, ::v17ToV18),
         Migration(18, ::v18ToV19),
+        Migration(19, ::v19ToV20),
     )
+
+    /**
+     * Backlog item 2 Part B (KF-11): v19 → v20 lets a keyframe key only some properties, each with its own easing: every
+     * keyframe gets `only` null (it keys everything, as before) and `channelEasing` empty (every property uses its easing).
+     * A v19 project opens exactly as it was. A v19 file whose keyframes already have either field is refused.
+     */
+    fun v19ToV20(v19: JsonObject): JsonObject {
+        val tl = v19["timeline"] as? JsonObject ?: error("a format 19 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                val kfs = (c["keyframes"] as? JsonArray ?: JsonArray(emptyList())).map { k ->
+                    val kf = k as JsonObject
+                    require("only" !in kf && "channelEasing" !in kf) { "a format 19 keyframe already keys single properties" }
+                    JsonObject(kf + ("only" to JsonNull) + ("channelEasing" to JsonObject(emptyMap())))
+                }
+                JsonObject(c + ("keyframes" to JsonArray(kfs)))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v19 + ("schemaVersion" to JsonPrimitive(20)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * Backlog item 2 (KF-09): v18 → v19 lets keyframes overshoot: the easing `OVERSHOOT` and custom curves whose control

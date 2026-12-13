@@ -284,7 +284,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.DeleteSweep, "Ripple delete", onClick = a::rippleDelete)
                     if (!linked && view.selection.size >= 2) Tool(Icons.Outlined.Link, "Link", onClick = a::toggleLink)
                 }
-                ToolbarMode.Keyframe -> KeyframeTools(vm)
+                ToolbarMode.Keyframe -> KeyframeTools(vm, view, timeline)
                 ToolbarMode.Marker -> {
                     val id = view.selectedMarkerId!!
                     Tool(Icons.Outlined.Edit, "Name marker") { h.onRenameMarker(id) }

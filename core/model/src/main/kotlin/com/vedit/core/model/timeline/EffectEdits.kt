@@ -96,7 +96,7 @@ object EffectEdits {
         val fx = clip.videoEffect ?: return emptyMap()
         val def = fx.def ?: return fx.values
         if (clip.keyframes.isEmpty()) return def.normalized(fx.values)
-        KeyframeEdits.keyframeNear(fm, clip, atUs)?.let { return def.normalized(it.values.params) }
+        KeyframeEdits.keyframeNear(fm, clip, atUs)?.let { return def.normalized(clip.valuesAt(clip.startUs + it.offsetUs).params) }
         val offset = KeyframeEdits.offsetNear(fm, clip, atUs) ?: return def.normalized(clip.valuesAt(atUs).params)
         return def.normalized(clip.valuesAt(clip.startUs + offset).params)
     }
@@ -112,14 +112,14 @@ object EffectEdits {
         t.lockedReason(t.trackIdsOf(listOf(clipId)))?.let { return rejected(it) }
         val fx = clip.videoEffect!!
         val def = fx.def ?: return rejected("This effect isn't known to this version of the app, so it can't be adjusted.")
-        val updated = if (clip.keyframes.isEmpty()) {
+        // Without settings keyframes the settings are one set of values (KF-11: only an animated channel gets keyframes).
+        val updated = if (!KeyframeEdits.animated(clip, com.vedit.core.model.keyframe.KeyChannel.SETTINGS)) {
             clip.copy(videoEffect = fx.copy(values = def.normalized(fx.values + changes)))
         } else {
             val offset = KeyframeEdits.keyframeNear(fm, clip, atUs)?.offsetUs ?: KeyframeEdits.offsetNear(fm, clip, atUs) ?: return rejected(OUTSIDE_ANIMATED)
-            val existing = clip.keyframes.firstOrNull { it.offsetUs == offset }
-            val now = def.normalized((existing?.values?.params ?: clip.valuesAt(clip.startUs + offset).params) + changes)
-            val kfs = if (existing != null) clip.keyframes.map { if (it === existing) it.copy(values = it.values.copy(params = now)) else it }
-            else (clip.keyframes + Keyframe(offset, clip.valuesAt(clip.startUs + offset).copy(params = now))).sortedBy { it.offsetUs }
+            val at = clip.valuesAt(clip.startUs + offset)
+            val now = def.normalized(at.params + changes)
+            val kfs = KeyframeEdits.keyInto(clip.keyframes, offset, setOf(com.vedit.core.model.keyframe.KeyChannel.SETTINGS), at.copy(params = now))
             clip.copy(keyframes = kfs, videoEffect = fx.copy(values = now))
         }
         return if (updated == clip) applied(t) else applied(ClipEdits.mapClips(t, setOf(clipId)) { updated })

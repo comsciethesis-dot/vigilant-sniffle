@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.keyframe.BezierCurve
 import com.vedit.core.model.keyframe.Easing
 import kotlin.math.hypot
@@ -73,16 +74,30 @@ object KeyframeIcons {
 
 const val CURVE_EDITOR_TAG = "curve-editor"
 
+/** The keyframe tools' choice of every property (KF-11). */
+const val ALL_PROPERTIES = "All properties"
+
 /** The toolbar level of a selected keyframe (KF-06, KF-07, KF-08): easing, curve, delete, copy and paste. */
 @Composable
-internal fun KeyframeTools(vm: EditorViewModel) {
+internal fun KeyframeTools(vm: EditorViewModel, view: EditorView, timeline: Timeline) {
+    // view and timeline are parameters so a picked property or a changed keyframe recomposes these tools;
+    // with only vm (which never changes) Compose would skip them and keep stale labels.
     val k = vm.keyframes
-    val kf = k.selected() ?: return
-    for (e in Easing.PRESETS) {
-        Tool(Icons.Outlined.ShowChart, e.label, selected = kf.easing == e) { k.setEasing(e) }
+    val ref = view.selectedKeyframe ?: return
+    val kf = timeline.clip(ref.clipId)?.keyframes?.firstOrNull { it.offsetUs == ref.offsetUs } ?: return
+    // KF-11: a keyframe keying several properties lets its tools work on one of them (Alight Motion-style).
+    val channels = k.selectedChannels()
+    val picked = view.keyframeChannel?.takeIf { it in channels && channels.size > 1 }
+    if (channels.size > 1) {
+        Tool(KeyframeIcons.On, ALL_PROPERTIES, selected = picked == null) { k.pickChannel(null) }
+        for (c in channels) Tool(KeyframeIcons.On, c.label, selected = picked == c) { k.pickChannel(c) }
     }
-    Tool(Icons.Outlined.ShowChart, "Custom curve", selected = kf.easing == Easing.CUSTOM, onClick = k::openCurve)
-    Tool(Icons.Outlined.Delete, "Delete keyframe", onClick = k::deleteSelected)
+    val shown = k.shownEasing(kf)
+    for (e in Easing.PRESETS) {
+        Tool(Icons.Outlined.ShowChart, e.label, selected = shown == e) { k.setEasing(e) }
+    }
+    Tool(Icons.Outlined.ShowChart, "Custom curve", selected = shown == Easing.CUSTOM, onClick = k::openCurve)
+    Tool(Icons.Outlined.Delete, picked?.let { "Delete ${it.label.lowercase()} key" } ?: "Delete keyframe", onClick = k::deleteSelected)
     KeyframeClipTools(vm)
 }
 
@@ -110,7 +125,7 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
     session.manifest.collectAsState().value
     val kf = k.selected() ?: return
     val next = k.nextAfterSelected()
-    val stored = kf.timing
+    val stored = k.shownTiming(kf)
     // The gesture handler outlives recompositions: it reads the latest curve, not the one it started with.
     val latest by rememberUpdatedState(stored)
     var dragging by remember(kf) { mutableStateOf<BezierCurve?>(null) }
@@ -121,7 +136,8 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Custom curve", style = MaterialTheme.typography.titleSmall)
+                Text(k.channel?.let { "Custom curve · ${it.label}" } ?: "Custom curve", style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
                     if (next == null) "Last keyframe: the curve shapes the motion to a keyframe added after it"
                     else "To the next keyframe, %.2f s later".format(java.util.Locale.ROOT, (next.offsetUs - kf.offsetUs) / 1_000_000.0),
