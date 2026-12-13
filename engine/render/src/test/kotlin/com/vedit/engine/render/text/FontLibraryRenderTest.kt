@@ -43,14 +43,18 @@ class FontLibraryRenderTest {
 
     @Test fun everyBundledFontLaysOutInItsOwnShapes() {
         val r = renderer()
-        val widths = HashMap<Float, MutableList<String>>()
+        val pictures = HashMap<Int, MutableList<String>>()
         for (f in BundledFonts.ALL) {
-            val b = r.block(TextSpec("Quick Fox 123", TextStyle(fontId = f.id, size = 80.0), wrap))
-            assertTrue("${f.name} has a width", b.width > 0f)
-            widths.getOrPut(b.width) { mutableListOf() } += f.name
+            val spec = TextSpec("Quick Fox 123", TextStyle(fontId = f.id, size = 80.0), wrap)
+            assertTrue("${f.name} has a width", r.block(spec).width > 0f)
+            val bmp = r.render(spec, 1f)
+            val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+            pictures.getOrPut(31 * px.contentHashCode() + bmp.width) { mutableListOf() } += f.name
+            bmp.recycle()
         }
-        // Different fonts give different shapes: no font is a renamed copy of another (most widths are unique).
-        assertTrue("distinct widths: ${widths.size}", widths.size > 120)
+        // Every font draws its own picture: none is a renamed copy of another, none fell back to a system font.
+        val same = pictures.values.filter { it.size > 1 }
+        assertTrue("fonts drawing the same picture: $same", same.isEmpty())
     }
 
     @Test fun aVariableFontGetsHeavierWithWeightAndAStaticOneUsesItsBoldFile() {
