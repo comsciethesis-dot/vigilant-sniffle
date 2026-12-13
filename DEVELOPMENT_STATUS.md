@@ -9,7 +9,7 @@ _Last updated: 2026-12-13, backlog item 1 Part B (FX-12, FX-13), 0.10.1-b1b, on 
 Plan: DECISIONS.md 2026-12-12 "Post-Milestone 9 backlog item 1 in two parts, version code 32".
 
 - **Part A (TXT-13, 88 effect-heavy text animations), 0.10.0-b1a.** Builds: `:core:model` compiles and all its tests pass locally (JVM); the Android modules build only on CI (no Android SDK here). CI run 49040934330 (ccbc1cc): unit 906 tests, 902 passed, 0 failed, 4 skipped; emulator 71 tests, 69 passed, 0 failed, 2 skipped. Merged in PR #32.
-- **Part B (FX-12: 11 effects; FX-13: 14 transitions), 0.10.1-b1b.** `:core:model` tests pass locally; shaders compile with glslangValidator. CI: pending. Next step: push run, emulator run, PR, merge.
+- **Part B (FX-12: 11 effects; FX-13: 14 transitions), 0.10.1-b1b.** `:core:model` tests pass locally; shaders compile with glslangValidator. CI run 49055099569 (commit 0601f44, 0.10.1-b1b): unit 906 tests, 902 passed, 0 failed, 4 skipped; emulator (rerun) 73 tests, 71 passed, 0 failed, 2 skipped (first attempt: 1 unrelated proxy-frame failure, see HANDOFF.md). Next step: merge, then backlog item 2 in its own thread.
 - **Phone checks (owner, GT 50 Pro), pending (Part A items 1 to 4, Part B items 5 and 6):**
   1. Text sheet › Animations: In, Out and Loop each end with the new presets (In from Glitch In, Out from Glitch Out, Loop from Glitch); every tile moves; search "glitch", "neon", "rainbow" finds them.
   2. Apply Glitch In, Pixel In, RGB In, Rainbow In, TV On to a title: preview plays smoothly (no stutter compared with Fade In), and the export looks the same as the preview.
