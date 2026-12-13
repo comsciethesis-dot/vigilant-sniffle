@@ -87,8 +87,14 @@ import com.vedit.core.model.visual.BlendMode
 import com.vedit.core.model.visual.FitMode
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.vedit.core.model.CanvasColor
+import androidx.compose.material.icons.outlined.Palette
 
 /** Background colours offered in the Canvas level (VID-06), ARGB. */
+/** PRJ-23: the colour clip tools: Colour on a selected colour clip, and the main bar's button that adds one. */
+const val COLOUR_TOOL = "Colour"
+const val COLOUR_CLIP_TOOL = "Colour clip"
+
 val BACKGROUND_COLOURS: List<Pair<String, Long>> = listOf(
     "Black" to 0xFF000000, "White" to 0xFFFFFFFF, "Grey" to 0xFF808080, "Red" to 0xFFD32F2F,
     "Blue" to 0xFF1976D2, "Green" to 0xFF388E3C, "Yellow" to 0xFFFBC02D, "Purple" to 0xFF7B1FA2,
@@ -102,13 +108,16 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     fun open(level: ClipLevel) = v.open(level)
     // FX-14: the clip's Style panel (Video effects).
     if (vm.style.picture() != null) Tool(Icons.Outlined.Style, STYLE_TOOL, onClick = vm.style::open)
+    // A colour clip (PRJ-23) is one even colour: flipping it or giving it a canvas fill would change nothing.
+    val colour = visual?.isColor == true
+    if (colour) Tool(Icons.Outlined.Palette, COLOUR_TOOL) { open(ClipLevel.CLIP_COLOUR) }
     if (visual != null) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
         Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.Crop, "Crop") { open(ClipLevel.CROP) }
-        Tool(Icons.Outlined.Flip, "Flip") { open(ClipLevel.FLIP) }
+        if (!colour) Tool(Icons.Outlined.Flip, "Flip") { open(ClipLevel.FLIP) }
         Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
-        Tool(Icons.Outlined.Wallpaper, "Canvas") { open(ClipLevel.CANVAS) }
+        if (!colour) Tool(Icons.Outlined.Wallpaper, "Canvas") { open(ClipLevel.CANVAS) }
     }
     if (v.selectedMoving() != null) Tool(Icons.Outlined.Speed, "Speed") { open(ClipLevel.SPEED) }
     if (view.selection.any { timeline.clip(it)?.let { c -> c.kind == ClipKind.VIDEO && !c.frozen } == true }) Tool(Icons.Outlined.PauseCircle, "Freeze", onClick = v::freeze)
@@ -126,10 +135,10 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
         Tool(Icons.Outlined.FindReplace, "Replace") { h.onReplace(visual.id) }
         // FX-01: an effect clip spanning this clip, applied to this clip's layer.
         Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
-        // COL-01..COL-07, VID-11: this clip's own colour clips, on its layer only.
-        Tool(Icons.Outlined.Gradient, FILTERS_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.FILTERS) }
-        Tool(Icons.Outlined.Tonality, ADJUST_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.ADJUST) }
-        Tool(Icons.Outlined.Colorize, CHROMA_TOOL) { vm.color.openOnClip(ColorDefs.CHROMA_ID) }
+        // COL-01..COL-07, VID-11: this clip's own colour clips, on its layer only (not on a colour clip, PRJ-23).
+        if (!colour) Tool(Icons.Outlined.Gradient, FILTERS_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.FILTERS) }
+        if (!colour) Tool(Icons.Outlined.Tonality, ADJUST_TOOL) { vm.color.openOnClip(ColorDefs.ADJUST_ID, ColorTab.ADJUST) }
+        if (!colour) Tool(Icons.Outlined.Colorize, CHROMA_TOOL) { vm.color.openOnClip(ColorDefs.CHROMA_ID) }
     }
     // FX-08: the transition at this clip's end, shown only when a clip touches that end on its track.
     if (vm.transitions.selectedCutClip() != null) Tool(Icons.Outlined.Compare, TRANSITION_TOOL, onClick = vm.transitions::open)
@@ -222,6 +231,10 @@ internal fun ClipLevelTools(vm: EditorViewModel, view: EditorView, level: ClipLe
             for (mode in BlendMode.entries) Tool(Icons.Outlined.Filter, mode.label, selected = clip.visual.blend == mode) { v.setBlend(mode) }
         }
         ClipLevel.LAYER -> if (clip != null) LayerTools(vm)
+        // PRJ-23: a colour clip's colour, from the same swatches as the new-project sheet.
+        ClipLevel.CLIP_COLOUR -> if (clip != null && clip.isColor) {
+            for (sw in CanvasColor.SWATCHES) Swatch(sw.name, Color(sw.argb), clip.color == sw.argb) { v.setClipColour(sw.argb) }
+        }
         else -> Unit // text levels: TextLevelTools
     }
 }

@@ -34,7 +34,70 @@ object Migrations {
         Migration(20, ::v20ToV21),
         Migration(21, ::v21ToV22),
         Migration(22, ::v22ToV23),
+        Migration(23, ::v23ToV24),
     )
+
+    /**
+     * PRJ-23: v23 → v24 turns the project's canvas colour (`settings.backgroundColor`, PRJ-22) into a colour clip, so it
+     * shows on the timeline and can be trimmed or deleted, and sets the canvas back to opaque black. A black canvas
+     * (every project before PRJ-22, and most after) changes nothing but the version. Otherwise the project keeps its
+     * look exactly:
+     * - no clip on any video track: a 5 s colour clip (snapped to the project's frames) on the bottom video track,
+     *   made first when there is none;
+     * - otherwise: a new video track below the bottom one ("Video N"), holding one colour clip from 0 to the end of the
+     *   last clip, so the colour is still behind everything, as it was.
+     * A v23 file that already has a clip of kind COLOR is refused.
+     */
+    fun v23ToV24(v23: JsonObject): JsonObject {
+        val settings = v23["settings"] as? JsonObject ?: error("a format 23 project has no settings")
+        val bg = (settings["backgroundColor"] as? JsonPrimitive)?.content?.toLongOrNull()?.toInt() ?: BLACK
+        val tl = v23["timeline"] as? JsonObject ?: error("a format 23 project has no timeline")
+        fun clipsOf(t: JsonObject): JsonArray = (t["clips"] as? JsonArray).orEmpty()
+        val old = (tl["tracks"] as? JsonArray).orEmpty().map { it as JsonObject }
+        require(old.none { t -> clipsOf(t).any { ((it as JsonObject)["kind"] as? JsonPrimitive)?.content == "COLOR" } }) {
+            "a format 23 project already has a colour clip"
+        }
+        // Every clip gets `color`, null: only colour clips have one.
+        val tracks = old.map { t -> JsonObject(t + ("clips" to JsonArray(clipsOf(t).map { JsonObject((it as JsonObject) + ("color" to JsonNull)) }))) }
+        val bumped = v23 + ("schemaVersion" to JsonPrimitive(24))
+        if ((bg or BLACK) == BLACK) return JsonObject(bumped + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+        val rate = settings["frameRate"] as? JsonObject ?: error("a format 23 project has no frame rate")
+        val fm = com.vedit.core.model.FrameMath(com.vedit.core.model.FrameRate(
+            (rate["numerator"] as JsonPrimitive).content.toInt(), (rate["denominator"] as JsonPrimitive).content.toInt()))
+        var next = (tl["nextId"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 1L
+        fun colourClip(endUs: Long) = JsonObject(mapOf(
+            "id" to JsonPrimitive("c${next++}"), "mediaId" to JsonPrimitive(""), "kind" to JsonPrimitive("COLOR"),
+            "startUs" to JsonPrimitive(0L), "endUs" to JsonPrimitive(endUs), "color" to JsonPrimitive(bg or BLACK),
+        ))
+        val video = tracks.withIndex().filter { (it.value["kind"] as? JsonPrimitive)?.content == "VIDEO" }
+        val pictures = video.sumOf { clipsOf(it.value).size }
+        val end = tracks.maxOfOrNull { t -> clipsOf(t).maxOfOrNull { ((it as JsonObject)["endUs"] as JsonPrimitive).content.toLong() } ?: 0L } ?: 0L
+        val fiveSecondsOrMore = fm.timeOf(fm.nearestFrame(maxOf(end, FIVE_SECONDS_US)).coerceAtLeast(1))
+        val newTracks: List<JsonObject> = if (pictures == 0 && video.isNotEmpty()) {
+            val bottom = video.last().index
+            val c = colourClip(fiveSecondsOrMore)
+            tracks.mapIndexed { i, t -> if (i == bottom) JsonObject(t + ("clips" to JsonArray(listOf(c)))) else t }
+        } else {
+            val names = tracks.mapNotNull { (it["name"] as? JsonPrimitive)?.content }.toSet()
+            var n = video.size + 1
+            while ("Video $n" in names) n++
+            val trackId = "t${next++}"
+            val track = JsonObject(mapOf(
+                "id" to JsonPrimitive(trackId), "kind" to JsonPrimitive("VIDEO"), "name" to JsonPrimitive("Video $n"),
+                "clips" to JsonArray(listOf(colourClip(if (pictures == 0) fiveSecondsOrMore else end))),
+            ))
+            // Below the bottom video track; with none, above the first audio track (or last).
+            val firstAudio = tracks.indexOfFirst { (it["kind"] as? JsonPrimitive)?.content == "AUDIO" }
+            val at = video.lastOrNull()?.index?.plus(1) ?: if (firstAudio >= 0) firstAudio else tracks.size
+            tracks.take(at) + track + tracks.drop(at)
+        }
+        return JsonObject(bumped + ("settings" to JsonObject(settings + ("backgroundColor" to JsonPrimitive(BLACK)))) +
+            ("timeline" to JsonObject(tl + ("tracks" to JsonArray(newTracks)) + ("nextId" to JsonPrimitive(next)))))
+    }
+
+    private const val BLACK: Int = 0xFF000000.toInt()
+    private const val FIVE_SECONDS_US = 5_000_000L
+    private fun JsonArray?.orEmpty(): JsonArray = this ?: JsonArray(emptyList())
 
     /**
      * TXT-15: v22 → v23 adds to every text style (a text clip's own, a subtitle track's) the font weight, strikethrough,

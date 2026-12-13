@@ -24,9 +24,10 @@ The bar never opens a pop-up: a group button swaps the same bar to its tools, wi
 
 | Selected | Buttons |
 |---|---|
-| Nothing | **Add media**, **Audio** (group: Add audio, Extract, Record), **Overlay**, **Text**, **Effects**, **Filters**, **Adjust**, **Subtitles** (group: Import SRT, Add cue, Export), **Add track** (group: Video track, Audio track), **Aspect ratio** (group: Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9), **Split all**, **Paste** (after Copy), **Playhead** (group: Previous edit, Next edit, Back one frame, Forward one frame), **Markers** (group: Add marker, Previous and Next marker), **In/Out** (group: Set in, Set out, Clear in/out), **Edit options** (group: Snapping, Ripple mode, Loop playback, Safe area) |
+| Nothing | **Add media**, **Audio** (group: Add audio, Extract, Record), **Overlay**, **Colour clip**, **Text**, **Effects**, **Filters**, **Adjust**, **Subtitles** (group: Import SRT, Add cue, Export), **Add track** (group: Video track, Audio track), **Aspect ratio** (group: Original, 9:16, 16:9, 1:1, 4:5, 4:3, 21:9), **Split all**, **Paste** (after Copy), **Playhead** (group: Previous edit, Next edit, Back one frame, Forward one frame), **Markers** (group: Add marker, Previous and Next marker), **In/Out** (group: Set in, Set out, Clear in/out), **Edit options** (group: Snapping, Ripple mode, Loop playback, Safe area) |
 | A video clip | **Split**, **Delete**, **Duplicate**, **Style**, the look tools (**Transform**, **Stretch**, **Crop**, **Flip**, **Opacity**, **Canvas**), **Speed**, **Freeze**, **Reverse**, **Scenes**, **Stabilize**, **Highlights**, **Auto enhance**, **Layer**, **Blend**, **Mask**, **Replace**, **Effects**, **Filters**, **Adjust**, **Chroma key**, the sound tools (**Volume**, **Fade**, **Channels**, **Voice effects**, **Audio effects**, **Extract audio**, **Beats**), **Unlink**, **Copy**, **Ripple delete**. AI tools appear here only when their model is imported (AI.md) |
 | A photo | As a video, without the speed and sound tools, with **Duration** |
+| A colour clip | **Colour** (40 swatches), **Split**, **Delete**, **Duplicate**, **Transform**, **Stretch**, **Crop**, **Opacity**, **Layer**, **Blend**, **Replace**, **Effects**, **Duration**, **Copy**, **Ripple delete** (and **Transition** at a cut) |
 | A sound clip | **Split**, **Delete**, **Duplicate**, the sound tools, **Line up** (two clips), **Copy**, **Ripple delete** |
 | A text or subtitle | **Edit text**, **Style** (or **Track style**), **Animation** (or **Track animation**), **Presets**, and for titles **Transform**, **Stretch**, **Layer**, **Opacity**, **Blend**; then **Split**, **Delete**, **Duplicate**, **Copy**, **Ripple delete** |
 | Two or more clips | **Link** (or **Unlink** when linked) besides the tools they share |
@@ -96,13 +97,14 @@ Everything works with the phone's font size up to the largest (200%): the toolba
 
 ## New project (Part D)
 
-**New project** on the Projects screen opens the **New project** sheet (since 0.11.3-bg, PRJ-22):
+**New project** on the Projects screen opens the **New project** sheet (since 0.11.3-bg, PRJ-22; colour clips since 0.12.4-colourclip, PRJ-23):
 - **Shape**: Original (the canvas takes the shape of the first video or photo) or a fixed shape such as **9:16 portrait**. A fixed shape starts at 1080p (9:16 is 1080 × 1920); a first video sets the size class (720p to 4K) and frame rate.
-- **Background colour**: tap one of 40 swatches, or type a hex colour (`#RRGGBB`) or its red, green and blue values (0 to 255). The preview at the top shows the canvas in that shape and colour. The colour shows wherever the canvas is empty (no clip, a gap, a clip made smaller or moved), in the preview and in the export.
-- **Add videos and photos** opens the system photo picker. Pick videos and photos (in the order you want them) and tap **Add**: the project is created as "Project <date> <time>", the clips go on the main video track in that order with their sound linked, and the editor opens. **Cancel** creates nothing.
-- **Start with just the colour** (needs a fixed shape) creates an empty project on that colour and opens the editor, ready for overlays, text, stickers and so on. Its length is what you add.
+- **Add videos and photos** opens the system photo picker. Pick videos and photos (in the order you want them) and tap **Add**: the project is created as "Project <date> <time>", the clips go on the main video track in that order with their sound linked, and the editor opens. **Cancel** creates nothing. No colour is used: the empty canvas is black.
+- **Or start with a colour**: tap one of 40 swatches, or type a hex colour (`#RRGGBB`) or its red, green and blue values (0 to 255); the preview at the top shows it in the chosen shape. **Start with this colour** (needs a fixed shape) creates the project with a 5-second **colour clip** of that colour on the main track and opens the editor.
 
-The sheet starts from the last shape and colour you used; the back arrow closes it and creates nothing. Change a project's colour later in the project menu › Project settings › **Background colour** (undoable). Projects made before 0.11.3-bg keep their black canvas. Rename the project by tapping its name in the editor's top bar, or from the project list.
+The sheet starts from the last shape and colour you used; the back arrow closes it and creates nothing. Rename the project by tapping its name in the editor's top bar, or from the project list.
+
+**Colour clips** (PRJ-23) are clips like photos: tap one to select it, drag its ends to trim or stretch it, use **Duration** for an exact length, **Colour** to change its colour, **Delete** to remove it. Videos and photos added with **Add media** while the playhead is on a colour clip go on the main track right after it, so the colour is never behind them. For a colour behind a photo or video, add the picture with **Overlay** (it goes on a track above the colour clip). **Colour clip** on the main bar adds a new one at the playhead in the last colour you chose. The canvas itself is always black. A project made with 0.11.3-bg to 0.12.3 on a coloured canvas opens with that colour as a colour clip: on its own track under everything (from the start to the end of the video), so it looks exactly as before; delete that clip to get rid of the colour.
 
 ## Export
 

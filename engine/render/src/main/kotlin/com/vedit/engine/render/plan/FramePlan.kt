@@ -5,6 +5,7 @@ import com.vedit.core.model.MediaType
 import com.vedit.core.model.Resolution
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
+import com.vedit.core.model.timeline.ColorClips
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
 import com.vedit.core.model.transition.ActiveTransition
@@ -38,6 +39,8 @@ data class VisualLayer(
     val geometry: LayerGeometry? = null,
     /** Set while the clip is one side of a transition under the playhead (FX-08). */
     val transition: TransitionSide? = null,
+    /** A colour clip's colour (PRJ-23), opaque ARGB; null for media. */
+    val color: Int? = null,
 ) {
     /**
      * True if nothing below this layer can show: a background fills the canvas, or the picture is opaque,
@@ -108,7 +111,7 @@ object FramePlanner {
                     continue
                 }
                 for ((clip, incoming) in listOf(tr.placed.to to true, tr.placed.from to false)) {
-                    val item = media[clip.mediaId]
+                    val item = pictureOf(clip, media, canvas)
                     val reason = if (item == null) null else unavailable[item.id]
                     when {
                         item == null -> problems += LayerProblem(clip.id, "Unknown media", "The clip refers to media that is not in this project.")
@@ -124,7 +127,7 @@ object FramePlanner {
                 covered += clip.id
                 continue
             }
-            val item = media[clip.mediaId]
+            val item = pictureOf(clip, media, canvas)
             if (item == null) {
                 problems += LayerProblem(clip.id, "Unknown media", "The clip refers to media that is not in this project.")
                 continue
@@ -156,7 +159,7 @@ object FramePlanner {
         .filter { it.kind == TrackKind.VIDEO && !it.hidden }
         .flatMap { track -> track.clips.asSequence().map { track to it }.filter { (tr, c) -> Transitions.visibleFromUs(tr, c) in (fromUs + 1)..untilUs } }
         .mapNotNull { (track, clip) ->
-            val item = media[clip.mediaId]?.takeIf { it.id !in unavailable } ?: return@mapNotNull null
+            val item = pictureOf(clip, media, canvas)?.takeIf { it.id !in unavailable } ?: return@mapNotNull null
             val from = Transitions.visibleFromUs(track, clip)
             val layer = layerFor(track.id, clip, item, canvas, from)
             // The frame the transition into it starts on (a split's incoming side starts on its own first frame).
@@ -164,9 +167,13 @@ object FramePlanner {
         }
         .toList()
 
+    /** The media [clip] shows: its project media item, or for a colour clip (PRJ-23) its canvas-sized picture. */
+    private fun pictureOf(clip: Clip, media: Map<String, MediaItem>, canvas: Resolution): MediaItem? =
+        if (clip.kind == ClipKind.COLOR) ColorClips.pictureOf(clip, canvas) else media[clip.mediaId]
+
     private fun layerFor(trackId: String, clip: Clip, item: MediaItem, canvas: Resolution, timeUs: Long): VisualLayer {
         val m = item.metadata
-        val isPhoto = clip.kind == ClipKind.IMAGE
+        val isPhoto = clip.kind == ClipKind.IMAGE || clip.kind == ClipKind.COLOR
         val width = m.width
         val height = m.height
         val placement = if (width != null && height != null && width > 0 && height > 0) {
@@ -200,9 +207,12 @@ object FramePlanner {
             clipEndUs = clip.endUs,
             placement = placement,
             // A mask (VID-12) or a packed alpha (AI-06) lets what is below show through.
-            opaque = look.mask == null && ((item.type == MediaType.VIDEO && m.packedAlpha == null) || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS),
+            // A colour clip is always opaque (PRJ-23).
+            opaque = look.mask == null && ((item.type == MediaType.VIDEO && m.packedAlpha == null) || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS ||
+                clip.kind == ClipKind.COLOR),
             visual = look,
             geometry = geometry,
+            color = clip.color,
         )
     }
 

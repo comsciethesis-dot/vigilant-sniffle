@@ -419,8 +419,16 @@ class EditorViewModel @Inject constructor(
             } else if (items.isNotEmpty()) {
                 val sources = items.map { MediaSource(it.id, it.type, it.metadata.durationUs, it.hasUsableAudio) }
                 val at = _view.value.playheadUs
-                if (edit { t, fm -> ClipPlacement.addSequence(t, fm, sources, fm.timeOf(fm.frameOf(at))) }) {
-                    showInfo(if (items.size == 1) "Added \"${items[0].displayName}\" at the playhead." else "Added ${items.size} clips at the playhead, in the order picked.")
+                // PRJ-23: media added at a colour clip on the main track goes after it, never on top of it.
+                var afterColour = false
+                if (edit { t, fm ->
+                        val playhead = fm.timeOf(fm.frameOf(at))
+                        val start = com.vedit.core.model.timeline.ColorClips.startAfterColor(t, playhead)
+                        afterColour = start != playhead
+                        ClipPlacement.addSequence(t, fm, sources, start)
+                    }) {
+                    val where = if (afterColour) "after the colour clip" else "at the playhead"
+                    showInfo(if (items.size == 1) "Added \"${items[0].displayName}\" $where." else "Added ${items.size} clips $where, in the order picked.")
                 }
             }
             if (report.failures.isNotEmpty()) _importReport.value = report.copy(duplicates = emptyList())

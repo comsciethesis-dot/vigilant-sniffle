@@ -24,19 +24,19 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 | Status | Features |
 |---|---|
 | VERIFIED | 86 |
-| TESTED | 96 |
+| TESTED | 97 |
 | IMPLEMENTED | 34 |
 | IN PROGRESS | 3 |
 | NOT STARTED | 4 |
 | BLOCKED | 5 |
 | DROPPED | 1 |
-| **Total** | **229** |
+| **Total** | **230** |
 
 | Milestone | VERIFIED | TESTED | IMPLEMENTED | IN PROGRESS | NOT STARTED | BLOCKED | DROPPED |
 |---|---|---|---|---|---|---|---|
 | 1 | 22 | 6 | 22 | 0 | 0 | 0 | 0 |
 | 2 | 21 | 19 | 4 | 1 | 0 | 0 | 0 |
-| 3 | 21 | 16 | 1 | 0 | 3 | 0 | 0 |
+| 3 | 21 | 17 | 1 | 0 | 3 | 0 | 0 |
 | 4 | 10 | 4 | 0 | 0 | 0 | 0 | 0 |
 | 5 | 12 | 13 | 1 | 0 | 0 | 0 | 0 |
 | 6 | 0 | 13 | 3 | 2 | 0 | 0 | 0 |
@@ -61,7 +61,6 @@ What the statuses mean is in [CLAUDE.md](../CLAUDE.md) ("Statuses"). In short: *
 | TL-06 | Collapse tracks | 3 | SHOULD | NOT STARTED |
 | TL-15 | Group and ungroup clips | 3 | SHOULD | NOT STARTED |
 | SET-08 | Language | 9 | SHOULD | DROPPED |
-
 ## What is still open, and why
 
 - **BLOCKED (5):** VID-17 optical-flow interpolation, AI-11 voice isolation, AI-15 subtitle translation, AI-16 script assistance: the allowed AI runtimes (sherpa-onnx, MediaPipe Tasks) have no model for them; each needs the owner to choose another runtime or model. EXP-15 MOV: MediaMuxer can't write MOV and MOV export is out of scope under the locked rendering decisions.

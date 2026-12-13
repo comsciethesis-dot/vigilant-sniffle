@@ -11,6 +11,7 @@ android {
     defaultConfig {
         applicationId = "com.vedit.studio"
         versionCode = 44
+        versionCode = 45
         versionName = "0.13.0-style"
         // The phone is arm64 (DEVICE_REPORT.txt). The AI libraries ship native code for four ABIs; only arm64 goes in
         // the APK (the emulator tests run the library modules' own test APKs, which keep x86_64).

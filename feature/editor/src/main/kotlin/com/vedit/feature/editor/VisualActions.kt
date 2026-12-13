@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 enum class ClipLevel(val parent: ClipLevel? = null) {
     /** Rotate, Mirror and Advanced (M3 Part C2); Advanced opens [TransformPanel]. */
     TRANSFORM,
+    /** A colour clip's colour (PRJ-23): the swatches. */
+    CLIP_COLOUR,
     /** Scale X and Scale Y (KF-03), moved out of Transform in M3 Part C2. */
     STRETCH,
     CROP, FLIP, OPACITY, CANVAS, SPEED, BLEND,
@@ -195,6 +197,21 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
     fun setBackground(kind: BackgroundKind, color: Long? = null) = change { it.copy(background = kind, backgroundColor = color ?: it.backgroundColor) }
     fun setBlend(mode: BlendMode) = change { it.copy(blend = mode) }
 
+    /** PRJ-23: the selected colour clip's colour; remembered as the colour of the next new colour clip or project. */
+    fun setClipColour(argb: Int) {
+        val clip = selectedVisual()?.takeIf { it.isColor } ?: return
+        if (vm.edit { t, _ -> com.vedit.core.model.timeline.ColorClips.setColor(t, listOf(clip.id), argb) }) {
+            vm.launch { vm.settingsRepository.setDefaultBackground(argb) }
+        }
+    }
+
+    /** PRJ-23: a 5 s colour clip at the playhead (on the main track when it is free there), in the last colour chosen. */
+    fun addColourClip() = vm.launch {
+        val argb = vm.settingsRepository.current().defaultBackground
+        val at = view.playheadUs
+        vm.edit { t, fm -> com.vedit.core.model.timeline.ColorClips.add(t, fm, argb, fm.timeOf(fm.frameOf(at))) }
+    }
+
     /** A crop shape: the largest crop of that shape centred on the current one (Free: the whole picture). */
     fun chooseCropAspect(aspect: CropAspect) {
         vm.updateView { it.copy(cropAspect = aspect) }
@@ -292,6 +309,8 @@ class VisualActions internal constructor(private val vm: EditorViewModel) {
 
     /** Upright picture size of [clip]'s media, or null when unknown. */
     fun pictureSize(clip: Clip): Pair<Int, Int>? {
+        // A colour clip (PRJ-23) is a canvas-sized picture.
+        if (clip.isColor) return manifest?.settings?.resolution?.let { it.width to it.height }
         val m = manifest?.media?.firstOrNull { it.id == clip.mediaId }?.metadata ?: return null
         val w = m.width ?: return null
         val h = m.height ?: return null
