@@ -88,11 +88,10 @@ class EditorStyleTest {
     }
 
     private fun tile(name: String): SemanticsNodeInteraction {
+        // Always scrolled into view: a tile still composed but scrolled off would take the tap meant for another.
         val d = "Effect $name"
-        if (compose.onAllNodesWithContentDescription(d).fetchSemanticsNodes().isEmpty()) {
-            runCatching { node(STYLE_GRID).performScrollToNode(hasContentDescription(d)) }
-            compose.waitForIdle()
-        }
+        node(STYLE_GRID).performScrollToNode(hasContentDescription(d))
+        compose.waitForIdle()
         return node(d)
     }
 
