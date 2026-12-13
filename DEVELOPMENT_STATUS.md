@@ -1,8 +1,17 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, TXT-15 font library, 0.12.0-fonts, on `claude/project-thread-msr6yy` (built on `main` with PR #39)._
+_Last updated: 2026-12-13, app icon Iso Stack, 0.12.1-icon, on `claude/project-thread-id204l` (built on `main` with PR #40)._
 
 ## Where milestone work stopped
+
+## App icon (Iso Stack), 0.12.1-icon
+
+The owner picked Iso Stack on 2026-12-13. Adaptive icon (background, foreground, monochrome), round icon, manifest entries; art in docs/brand/. No Android SDK in this session: the build result comes from CI.
+
+Phone checks for the owner (GT 50 Pro):
+1. After updating, the home screen and app drawer show three stacked layers (blue, purple, cyan-green) with a dark play triangle on the top one, on a dark navy background, not the default Android icon.
+2. Turn on themed icons (XOS wallpaper and style settings, if offered): the icon turns one colour and stays readable.
+3. Recent apps and Settings › Apps show the same icon.
 
 ## Font library (TXT-15), 0.12.0-fonts
 
