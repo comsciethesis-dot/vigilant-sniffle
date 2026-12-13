@@ -96,13 +96,13 @@ Everything works with the phone's font size up to the largest (200%): the toolba
 
 ## New project (Part D)
 
-**New project** on the Projects screen opens the **New project** sheet (since 0.11.2-bg, PRJ-22):
+**New project** on the Projects screen opens the **New project** sheet (since 0.11.3-bg, PRJ-22):
 - **Shape**: Original (the canvas takes the shape of the first video or photo) or a fixed shape such as **9:16 portrait**. A fixed shape starts at 1080p (9:16 is 1080 × 1920); a first video sets the size class (720p to 4K) and frame rate.
 - **Background colour**: tap one of 40 swatches, or type a hex colour (`#RRGGBB`) or its red, green and blue values (0 to 255). The preview at the top shows the canvas in that shape and colour. The colour shows wherever the canvas is empty (no clip, a gap, a clip made smaller or moved), in the preview and in the export.
 - **Add videos and photos** opens the system photo picker. Pick videos and photos (in the order you want them) and tap **Add**: the project is created as "Project <date> <time>", the clips go on the main video track in that order with their sound linked, and the editor opens. **Cancel** creates nothing.
 - **Start with just the colour** (needs a fixed shape) creates an empty project on that colour and opens the editor, ready for overlays, text, stickers and so on. Its length is what you add.
 
-The sheet starts from the last shape and colour you used; the back arrow closes it and creates nothing. Change a project's colour later in the project menu › Project settings › **Background colour** (undoable). Projects made before 0.11.2-bg keep their black canvas. Rename the project by tapping its name in the editor's top bar, or from the project list.
+The sheet starts from the last shape and colour you used; the back arrow closes it and creates nothing. Change a project's colour later in the project menu › Project settings › **Background colour** (undoable). Projects made before 0.11.3-bg keep their black canvas. Rename the project by tapping its name in the editor's top bar, or from the project list.
 
 ## Export
 

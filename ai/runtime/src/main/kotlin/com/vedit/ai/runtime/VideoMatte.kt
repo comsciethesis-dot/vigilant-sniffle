@@ -13,6 +13,7 @@ import android.media.MediaMuxer
 import android.net.Uri
 import com.vedit.core.model.PackedAlpha
 import com.vedit.core.model.ai.AiImageInput
+import com.vedit.core.model.ai.MatteRefiner
 import com.vedit.core.model.ai.PackedAlphaMath
 import com.vedit.core.model.ai.PackedSize
 import com.vedit.core.model.ai.VideoCutout
@@ -25,7 +26,8 @@ import java.io.IOException
  * [segment] (upright, at most 512 px on its longer side), and encodes a packed-alpha H.264 MP4 to [out] whose frames
  * hold the picture (copied in YUV, so its colours are the decoder's own) and beside it the alpha as limited-range grey
  * ([PackedAlphaMath]). Frame times are those of the source minus the first kept frame's, so frame 0 is the first
- * frame shown at [fromUs]. No sound: the clip's own linked sound keeps playing from the original file.
+ * frame shown at [fromUs]. The model's matte is cleaned up against the frame's own luma ([MatteRefiner]: steadier over
+ * time, no faint halo or stray specks, edges that follow the picture) before it is stored. No sound: the clip's own linked sound keeps playing from the original file.
  * Written through a temporary file renamed at the end; a cancel or failure leaves nothing behind.
  */
 class VideoMatte(
@@ -142,6 +144,8 @@ class VideoMatte(
         private val info = MediaCodec.BufferInfo()
         private var analysis: Bitmap? = null
         private var pixels = IntArray(0)
+        private val refiner = MatteRefiner(overTime = true)
+        private var guide = FloatArray(0)
 
         fun run() {
             var inputDone = false
@@ -252,11 +256,16 @@ class VideoMatte(
             }
             YuvPack.uprightRgb(src, rotation, aw, ah, pixels)
             bmp.setPixels(pixels, 0, aw, 0, 0, aw, ah)
-            analysisW = aw
-            analysisH = ah
             val a = segment(bmp)
             if (a.size != aw * ah) fail("the segmenter returned ${a.size} values for a ${aw}×$ah picture.")
-            return a
+            // Refined at the stored picture's upright size, at most WORK_SIDE on the longer side.
+            val (pw, ph) = PackedAlphaMath.uprightSize(size.pictureWidth, size.pictureHeight, rotation)
+            val (gw, gh) = PackedAlphaMath.analysisSize(pw, ph, MatteRefiner.WORK_SIDE)
+            if (guide.size != gw * gh) guide = FloatArray(gw * gh)
+            YuvPack.uprightLuma(src, rotation, gw, gh, guide)
+            analysisW = gw
+            analysisH = gh
+            return refiner.refine(a, aw, ah, guide, gw, gh)
         }
     }
 
@@ -289,6 +298,29 @@ internal object YuvPack {
             val g = (l - 0.2132 * u - 0.5329 * v).toInt().coerceIn(0, 255)
             val b = (l + 2.1124 * u).toInt().coerceIn(0, 255)
             out[y * w + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
+
+    /** Fills [out] ([w] × [h]) with the upright frame's luma, 0..1 (limited range), sampled at the nearest pixel. */
+    fun uprightLuma(src: Image, rotation: Int, w: Int, h: Int, out: FloatArray) {
+        val crop = src.cropRect
+        val yp = src.planes[0]
+        val buf = yp.buffer
+        val cw = crop.width()
+        val ch = crop.height()
+        val r = ((rotation % 360) + 360) % 360
+        for (y in 0 until h) {
+            val uy = (y + 0.5) / h
+            for (x in 0 until w) {
+                val ux = (x + 0.5) / w
+                // As PackedAlphaMath.uprightToCoded, without a Pair per pixel.
+                val cx = when (r) { 90 -> uy; 180 -> 1 - ux; 270 -> 1 - uy; else -> ux }
+                val cy = when (r) { 90 -> 1 - ux; 180 -> 1 - uy; 270 -> ux; else -> uy }
+                val px = crop.left + (cx * cw).toInt().coerceIn(0, cw - 1)
+                val py = crop.top + (cy * ch).toInt().coerceIn(0, ch - 1)
+                val l = (buf.get(py * yp.rowStride + px * yp.pixelStride).toInt() and 0xFF) - 16
+                out[y * w + x] = (l / 219f).coerceIn(0f, 1f)
+            }
         }
     }
 

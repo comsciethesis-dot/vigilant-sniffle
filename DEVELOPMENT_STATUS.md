@@ -1,12 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, PRJ-22 project background colour, 0.11.2-bg, on `claude/project-thread-vhb6or`._
+_Last updated: 2026-12-13, PRJ-22 project background colour, 0.11.3-bg, on `claude/project-thread-vhb6or`._
 
 ## Where milestone work stopped
 
-## Project background colour (PRJ-22), 0.11.2-bg
+## Project background colour (PRJ-22), 0.11.3-bg
 
-Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49098017609 (commit 9902ec1, 0.11.2-bg): unit 943 tests, 939 passed, 0 failed, 4 skipped; emulator 77 tests, 75 passed, 0 failed, 2 skipped. Exact next step: merge PR #38, then the owner's phone checks below.
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Project background colour (PRJ-22)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (586, JVM, through a side settings file; no Android SDK here). Android modules build only on CI. CI run 49098017609 (commit 9902ec1, 0.11.3-bg): unit 943 tests, 939 passed, 0 failed, 4 skipped; emulator 77 tests, 75 passed, 0 failed, 2 skipped. Exact next step: merge PR #38, then the owner's phone checks below.
 
 Phone checks for the owner (GT 50 Pro):
 1. Projects › New project: the sheet shows Shape, a canvas preview and 40 colour swatches; tapping a swatch, typing a hex value (for example `#FF5500`) or R, G, B values changes the preview.
@@ -15,6 +15,16 @@ Phone checks for the owner (GT 50 Pro):
 4. In a project with a video, pinch the main clip smaller: the colour shows around it in the preview and the export.
 5. Project menu › Project settings › Background colour: change it; the preview follows; Undo brings the old colour back.
 6. An older project (made before this version) still shows black around a smaller clip.
+
+## Cleaner background removal edges (AI-05, AI-06), 0.11.2-edges
+
+Design: DECISIONS.md 2026-12-13 "Cleaner background removal edges". Local JVM (side settings file, no Android SDK here): `MatteRefinerTest` 8/8 and all `:core:model` tests. Android modules (`VideoMatte`, `VisionJobs`) build only on CI. CI run 49090675675 (commit eecf9fa, 0.11.2-edges): unit 942 tests, 938 passed, 0 failed, 4 skipped; emulator 76 tests, 74 passed, 0 failed, 2 skipped. Emulator video cut-out (30 frames, 360×448): 3.97 s, was 1.69 s before the refinement (cut-out job only).
+
+Phone checks (GT 50 Pro), pending for the owner:
+1. Run Remove background again on the same talking-head clip: the shirt edge should be smooth, with no blue patches by the hair or the hand.
+2. Edges should not shimmer during playback, and a fast hand movement should not leave a trail.
+3. Note how long the cut-out job takes compared with before (it does a little more work per frame); playback and export speed should be the same.
+4. Remove background on a photo: same clean edge.
 
 ## Backlog item 2 (Alight Motion-style keyframes with easing curves)
 
