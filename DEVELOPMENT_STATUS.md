@@ -8,7 +8,7 @@ _Last updated: 2026-12-12, post-Milestone 9 backlog item 1 Part A (TXT-13), 0.10
 
 Plan: DECISIONS.md 2026-12-12 "Post-Milestone 9 backlog item 1 in two parts, version code 32".
 
-- **Part A (TXT-13, 88 effect-heavy text animations), 0.10.0-b1a.** Builds: `:core:model` compiles and all its tests pass locally (JVM); the Android modules build only on CI (no Android SDK here). CI: pending. Next step: push run, emulator run, PR, merge; then Part B (more effects and transitions).
+- **Part A (TXT-13, 88 effect-heavy text animations), 0.10.0-b1a.** Builds: `:core:model` compiles and all its tests pass locally (JVM); the Android modules build only on CI (no Android SDK here). CI run 49040934330 (ccbc1cc): unit 906 tests, 902 passed, 0 failed, 4 skipped; emulator 71 tests, 69 passed, 0 failed, 2 skipped. Next step: merge; then Part B (more effects and transitions).
 - **Phone checks (owner, GT 50 Pro), pending:**
   1. Text sheet › Animations: In, Out and Loop each end with the new presets (In from Glitch In, Out from Glitch Out, Loop from Glitch); every tile moves; search "glitch", "neon", "rainbow" finds them.
   2. Apply Glitch In, Pixel In, RGB In, Rainbow In, TV On to a title: preview plays smoothly (no stutter compared with Fade In), and the export looks the same as the preview.
