@@ -28,6 +28,9 @@ private class FxProgram(fragment: String) {
     val uSeed = loc("uSeed")
     val uEdge = loc("uEdge")
     val uDir = loc("uDir")
+    val uPose = loc("uPose")
+    val uPoseB = loc("uPoseB")
+    val uPoseC = loc("uPoseC")
 }
 
 /**
@@ -52,18 +55,20 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
      * Draws [fx] applied to [input] into [output]. [aspect] is the canvas width / height; [opaqueEdge] is true for
      * the whole canvas (a moved picture leaves black behind) and false for one layer (transparent, so the layers
      * below show). [mask] is the person matte of the layer a body effect (FX-15) is on, drawn like the layer; a body
-     * effect without one is refused with the reason, and the caller reports it.
+     * effect without one is refused with the reason, and the caller reports it. [pose] is that layer's tracked body
+     * points for a pose effect (FX-16; [com.vedit.engine.render.plan.PoseUniforms]), refused the same way when missing.
      */
-    fun apply(fx: ActiveEffect, input: RenderTexture, output: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture? = null) {
+    fun apply(fx: ActiveEffect, input: RenderTexture, output: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture? = null, pose: FloatArray? = null) {
         if (ColorDefs.isColorTool(fx.def.id)) return color.apply(fx, input, output, lutOf)
         if (fx.def.needsBody && mask == null) throw IllegalStateException(NO_MATTE)
+        if (fx.def.needsPose && pose == null) throw IllegalStateException(NO_POSE)
         val passes = EffectPasses.of(fx.def.id)
         GLES30.glDisable(GLES30.GL_BLEND)
         if (passes.isEmpty()) copy(input, output)
         var src = input
         for ((i, pass) in passes.withIndex()) {
             val dst = if (i == passes.lastIndex) output else pool.acquire(input.width, input.height)
-            draw(pass, fx, src, input, dst, aspect, opaqueEdge, mask)
+            draw(pass, fx, src, input, dst, aspect, opaqueEdge, mask, pose)
             if (src !== input) pool.release(src)
             src = dst
         }
@@ -74,7 +79,7 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         particles.draw(particleData, n, aspect)
     }
 
-    private fun draw(pass: FxPass, fx: ActiveEffect, src: RenderTexture, orig: RenderTexture, dst: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture?) {
+    private fun draw(pass: FxPass, fx: ActiveEffect, src: RenderTexture, orig: RenderTexture, dst: RenderTexture, aspect: Float, opaqueEdge: Boolean, mask: RenderTexture?, pose: FloatArray?) {
         val prog = when (pass) {
             is FxPass.Frag -> program(EffectGlsl.fragment(pass.body))
             is FxPass.Blur -> program(EffectGlsl.BLUR)
@@ -99,6 +104,12 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
         GLES30.glUniform1i(prog.uStep, fx.drive.step)
         GLES30.glUniform1i(prog.uSeed, fx.seed)
         GLES30.glUniform4f(prog.uEdge, 0f, 0f, 0f, if (opaqueEdge) 1f else 0f)
+        if (pose != null && prog.uPose >= 0) {
+            val n = com.vedit.core.model.ai.PoseLandmarks.COUNT
+            GLES30.glUniform3fv(prog.uPose, n, pose, 0)
+            if (prog.uPoseB >= 0) GLES30.glUniform3fv(prog.uPoseB, n, pose, n * 3)
+            if (prog.uPoseC >= 0) GLES30.glUniform3fv(prog.uPoseC, n, pose, n * 6)
+        }
         if (pass is FxPass.Blur) {
             val step = pass.radius(fx.drive.p) / 12f
             if (pass.horizontal) GLES30.glUniform2f(prog.uDir, step / aspect, 0f) else GLES30.glUniform2f(prog.uDir, 0f, step)
@@ -138,6 +149,9 @@ internal class EffectRenderer(private val pool: FramebufferPool) {
     companion object {
         /** Why a body effect drew nothing: its layer has no person matte. */
         const val NO_MATTE = "Body effects need the person found first: apply them from the video clip's Style › Body effects."
+
+        /** Why a pose effect drew nothing: its layer has no tracked pose. */
+        const val NO_POSE = "Pose effects need the person's arms and legs tracked first: apply them from the video clip's Style › Body effects."
 
         private val QUAD: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }

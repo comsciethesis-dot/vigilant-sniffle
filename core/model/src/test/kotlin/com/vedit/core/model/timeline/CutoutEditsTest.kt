@@ -73,4 +73,15 @@ class CutoutEditsTest {
         assertEquals(false, CutoutEdits.show(t2, fm25, v.id, "cut2", 0, 4_600_000).ok().valid().clip(v.id)!!.bodyMatte)
         assertTrue(CutoutEdits.showForBody(t, fm25, v.id, "cut", f(50), 1_000_000).refusal().startsWith("The cut-out is too short"))
     }
+
+    /** FX-16: a tracked pose keeps pointing at the same moments when the clip switches to its cut-out. */
+    @Test fun aTrackedPoseFollowsTheClipOntoItsCutout() {
+        val (t0, v0) = trimmedVideo()
+        val t = ClipEdits.mapClips(t0, setOf(v0.id)) { it.copy(pose = PoseRef("file:///p/pose.vpose", 0)) }
+        val v = t.clip(v0.id)!!
+        val shown = CutoutEdits.showForBody(t, fm25, v.id, "cut", 1_980_000, 4_600_000).ok().valid().clip(v.id)!!
+        assertEquals(PoseRef("file:///p/pose.vpose", 1_980_000), shown.pose)
+        // The same pose time at the same timeline time.
+        assertEquals(v.sourceTimeAt(f(10)), shown.sourceTimeAt(f(10)) + shown.pose!!.offsetUs)
+    }
 }

@@ -64,7 +64,7 @@ data class VideoEffect(
 /**
  * The registry of every video effect (FX-01..FX-07, FX-12, FX-14), group by group: the owner's 52 effects in 9 groups,
  * each group followed by its new effects of the second set ([EffectCatalogD]), then the 20 Style effects
- * ([EffectCatalogE]) and the 12 body effects ([EffectCatalogF]): 95 in all. The library lists [LIBRARY] (83).
+ * ([EffectCatalogE]) the 12 body effects ([EffectCatalogF]) and the 8 pose effects ([EffectCatalogG]): 103 in all. The library lists [LIBRARY] (83).
  */
 object EffectRegistry {
     private val FIRST: List<List<EffectDef>> = listOf(
@@ -73,7 +73,7 @@ object EffectRegistry {
         EffectCatalogC.SPLIT, EffectCatalogC.LIGHT, EffectCatalogC.PARTY,
     )
 
-    val ALL: List<EffectDef> = FIRST.flatMap { list -> list + EffectCatalogD.of(list.first().group) } + EffectCatalogE.ALL + EffectCatalogF.ALL
+    val ALL: List<EffectDef> = FIRST.flatMap { list -> list + EffectCatalogD.of(list.first().group) } + EffectCatalogE.ALL + EffectCatalogF.ALL + EffectCatalogG.ALL
 
     private val byId: Map<String, EffectDef> = (ALL + ColorDefs.ALL).associateBy { it.id }
 
@@ -87,7 +87,7 @@ object EffectRegistry {
     fun inGroup(group: EffectGroup): List<EffectDef> = ALL.filter { it.group == group }
 
     /** The Effects library's effects: all but the body effects, which only a video clip's Style tab offers. */
-    val LIBRARY: List<EffectDef> = ALL.filter { !it.needsBody }
+    val LIBRARY: List<EffectDef> = ALL.filter { it.group != EffectGroup.BODY }
 
     /** Effects whose name contains [query] (case and spaces ignored), in registry order; all for a blank query. */
     fun search(query: String): List<EffectDef> {

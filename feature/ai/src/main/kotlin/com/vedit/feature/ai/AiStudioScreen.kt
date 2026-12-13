@@ -110,7 +110,7 @@ fun AiStudioContent(state: AiStudioState, jobs: List<AiJobState>, actions: AiStu
             jobs.forEach { j -> JobCard(j, actions) }
             state.trial?.let { DetectionTrialCard(it, actions::closeTrial) }
             SectionHeader("Models")
-            Note("AI runs on this phone only. Models are imported from files you have; the app never downloads anything. Speech models are sherpa-onnx models: import their .tar.bz2 archive as it is, or all of a model's files together. Picture models are MediaPipe .tflite files.")
+            Note("AI runs on this phone only. Models are imported from files you have; the app never downloads anything. Speech models are sherpa-onnx models: import their .tar.bz2 archive as it is, or all of a model's files together. Picture models are MediaPipe .tflite files; the body pose model is MediaPipe's pose_landmarker .task file.")
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = actions::pickFiles, enabled = !busy) {
                     Icon(Icons.Outlined.FileOpen, contentDescription = null)
@@ -121,7 +121,7 @@ fun AiStudioContent(state: AiStudioState, jobs: List<AiJobState>, actions: AiStu
             if (!state.loading && state.models.isEmpty()) {
                 EmptyState(
                     Icons.Outlined.Memory, "No models yet",
-                    "Supported: Silero or TEN voice activity, GTCRN or DPDFNet noise reduction, Whisper, Moonshine, SenseVoice, Paraformer, NeMo CTC and offline Zipformer speech to text, Piper (VITS), Kokoro or Kitten text to speech, and MediaPipe .tflite models: image segmenters (background removal), object and face detectors.",
+                    "Supported: Silero or TEN voice activity, GTCRN or DPDFNet noise reduction, Whisper, Moonshine, SenseVoice, Paraformer, NeMo CTC and offline Zipformer speech to text, Piper (VITS), Kokoro or Kitten text to speech, and MediaPipe .tflite models: image segmenters (background removal), object and face detectors, and the MediaPipe Pose Landmarker (.task) for arm and leg effects.",
                     Modifier.padding(16.dp),
                 )
             }

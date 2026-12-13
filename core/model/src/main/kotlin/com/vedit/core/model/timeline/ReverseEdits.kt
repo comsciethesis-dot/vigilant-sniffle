@@ -48,6 +48,8 @@ object ReverseEdits {
                 mediaId = toMediaId, sourceInUs = newIn, sourceDurationUs = toDurationUs,
                 speedCurve = c.speedCurve?.let { mirrored(it, c.durationUs) },
                 stabilization = null,
+                // A tracked pose (FX-16) runs forwards in time; the reversed copy would need its own.
+                pose = null,
             )
             fm.maxFramesFrom(swapped)?.let { max ->
                 if (fm.frames(swapped) > max) return rejected("The other file is too short: the clip needs ${seconds(newIn + swapped.sourceNeedFor(c.durationUs))} of it, it has ${seconds(toDurationUs ?: 0)}.")

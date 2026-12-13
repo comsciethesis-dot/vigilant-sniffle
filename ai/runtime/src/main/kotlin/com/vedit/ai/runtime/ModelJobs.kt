@@ -75,7 +75,7 @@ class ModelJobs(private val resolver: ContentResolver, private val store: ModelS
         is AiJob.SampleColors -> analysis.sampleColors(job, ctx)
         is AiJob.FindBeats -> sound.findBeats(job, ctx)
         is AiJob.AlignSound -> sound.align(job, ctx)
-        is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator, is AiJob.FindSubject -> {
+        is AiJob.RemoveBackground, is AiJob.RemoveVideoBackground, is AiJob.Detect, is AiJob.SetAccelerator, is AiJob.FindSubject, is AiJob.TrackPose -> {
             host.busy = true
             try { vision.run(job, ctx) } finally { host.busy = false }
         }

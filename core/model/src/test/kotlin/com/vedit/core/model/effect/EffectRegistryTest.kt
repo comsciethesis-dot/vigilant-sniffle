@@ -23,15 +23,16 @@ class EffectRegistryTest {
         EffectGroup.BODY to listOf(
             "Neon Outline", "Glow Aura", "Shadow Clone", "Color Pop", "Background Blur", "Spotlight", "Fire Edge", "Sparkle Edge",
             "Electric Edge", "Hologram", "Rainbow Body", "Background Colour",
+            "Lightning Hands", "Fire Hands", "Neon Skeleton", "Light Trails", "Energy Orb", "Power Fists", "Sparkle Steps", "Laser Eyes",
         ),
     )
 
-    @Test fun holdsAll95EffectsWithExactNamesGroupsAndOrder() {
-        assertEquals(95, EffectRegistry.ALL.size)
+    @Test fun holdsAll103EffectsWithExactNamesGroupsAndOrder() {
+        assertEquals(103, EffectRegistry.ALL.size)
         assertEquals(expected.keys.toList(), EffectGroup.entries.toList())
         assertEquals(expected.values.flatten(), EffectRegistry.ALL.map { it.name })
         for ((group, names) in expected) assertEquals(group.label, names, EffectRegistry.inGroup(group).map { it.name })
-        assertEquals("ids are unique", 95, EffectRegistry.ALL.map { it.id }.toSet().size)
+        assertEquals("ids are unique", 103, EffectRegistry.ALL.map { it.id }.toSet().size)
         EffectRegistry.ALL.forEach { assertTrue("${it.name} has a description", it.description.length in 20..140) }
     }
 
@@ -84,16 +85,19 @@ class EffectRegistryTest {
         }
     }
 
-    /** FX-15: twelve body effects, only in a video clip's Style tab: not in the library, its groups or its search. */
+    /** FX-15, FX-16: twenty body effects (twelve from the matte, eight from the pose), only in a video clip's Style tab: not in the library, its groups or its search. */
     @Test fun bodyEffectsAreOnlyInTheStyleTab() {
         val body = EffectRegistry.inGroup(EffectGroup.BODY)
-        assertEquals(12, body.size)
-        assertTrue(body.all { it.needsBody } && EffectRegistry.ALL.filter { it.needsBody } == body)
+        assertEquals(20, body.size)
+        // FX-15: the first twelve read the person matte; FX-16: the last eight read the tracked pose.
+        assertTrue(body.take(12).all { it.needsBody && !it.needsPose } && EffectRegistry.ALL.filter { it.needsBody } == body.take(12))
+        assertTrue(body.drop(12).all { it.needsPose && !it.needsBody } && EffectRegistry.ALL.filter { it.needsPose } == body.drop(12))
         assertEquals(EffectGroup.entries - EffectGroup.BODY, EffectGroup.LIBRARY)
         assertEquals(83, EffectRegistry.LIBRARY.size)
-        assertTrue(EffectRegistry.LIBRARY.none { it.needsBody })
+        assertTrue(EffectRegistry.LIBRARY.none { it.needsBody || it.needsPose })
         assertTrue(EffectRegistry.search("glow").none { it.needsBody })
         assertTrue(EffectRegistry.search("neon outline").isEmpty())
+        assertTrue(EffectRegistry.search("lightning hands").isEmpty())
     }
 
     @Test fun searchMatchesNamesIgnoringCaseAndSpaces() {

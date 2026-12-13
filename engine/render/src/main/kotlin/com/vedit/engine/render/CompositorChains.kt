@@ -32,6 +32,7 @@ import com.vedit.engine.render.plan.DecodeLoads
 import com.vedit.engine.render.plan.FramePlanner
 import com.vedit.engine.render.plan.LayerProblem
 import com.vedit.engine.render.plan.PixelRect
+import com.vedit.engine.render.plan.PoseUniforms
 import com.vedit.engine.render.plan.TexCoords
 import com.vedit.engine.render.plan.DrawItem
 import com.vedit.engine.render.plan.DrawOrder
@@ -71,12 +72,14 @@ internal fun Compositor.drawWithEffects(item: DrawItem, chain: List<ActiveEffect
     val ok = try { drawItem(item, p, scale, problems, neutral = true) } finally { home = null }
     // FX-15: body effects read the layer's person matte, drawn the same way into a buffer of its own.
     val mask = if (ok && chain.any { it.def.needsBody }) matteOf(item, p, scale, problems) else null
+    // FX-16: pose effects read the layer's tracked body points, placed where the layer shows them.
+    val pose = if (ok && chain.any { it.def.needsPose }) poseOf(item, p, problems) else null
     if (ok) {
         for (fx in chain) {
             var out: RenderTexture? = null
             try {
                 out = pool.acquire(c.width, c.height)
-                effects.apply(fx, buf, out, aspect, opaqueEdge = false, mask = mask)
+                effects.apply(fx, buf, out, aspect, opaqueEdge = false, mask = mask, pose = pose)
             } catch (e: RuntimeException) {
                 problems += effectProblem(fx, e)
                 out?.let(pool::release)
@@ -178,4 +181,21 @@ private fun Compositor.matteOf(item: DrawItem, p: RenderProject, scale: Float, p
         return null
     }
     return buf
+}
+
+/**
+ * FX-16: [item]'s tracked body points at this moment for pose effects ([PoseUniforms]), or null when the layer has no
+ * tracked pose or its file can't be read (the reason is reported, and pose effects report theirs).
+ */
+private fun Compositor.poseOf(item: DrawItem, p: RenderProject, problems: MutableList<LayerProblem>): FloatArray? {
+    val layer = (item as? DrawItem.Picture)?.layer ?: return null
+    val ref = layer.pose ?: return null
+    val geometry = layer.geometry ?: return null
+    val track = poses.of(ref.uri).getOrElse { e ->
+        problems += LayerProblem(layer.clipId, "Pose effects", e.message ?: "The tracked body points can't be read.")
+        return null
+    }
+    val out = FloatArray(3 * PoseUniforms.FLOATS)
+    PoseUniforms.fill(track, ref, layer.sourceUs, geometry, p.canvas.width, p.canvas.height, out)
+    return out
 }

@@ -92,10 +92,10 @@ AI test models (CI only, never in the app): Silero VAD, GTCRN and Moonshine tiny
 
 | Dependency | Version | License | Why |
 |---|---|---|---|
-| MediaPipe Tasks vision (`com.google.mediapipe:tasks-vision`) | 1.3.0 | Apache-2.0 | Background removal (ImageSegmenter), face and object detection (CLAUDE.md "AI"), in `:ai:vision`. Brings `tasks-core` 1.3.0 (native MediaPipe and TensorFlow Lite runtime), `litertlm-android`, Flogger, Guava, protobuf-javalite (all Apache-2.0 or BSD-3). Their manifests request no permissions. |
+| MediaPipe Tasks vision (`com.google.mediapipe:tasks-vision`) | 1.3.0 | Apache-2.0 | Background removal (ImageSegmenter), face and object detection, and body pose (PoseLandmarker, FX-16) (CLAUDE.md "AI"), in `:ai:vision`. Brings `tasks-core` 1.3.0 (native MediaPipe and TensorFlow Lite runtime), `litertlm-android`, Flogger, Guava, protobuf-javalite (all Apache-2.0 or BSD-3). Their manifests request no permissions. |
 | Google datatransport (`transport-api`, `transport-runtime`, `transport-backend-cct`) | 3.x, via MediaPipe | Apache-2.0 | Not wanted: MediaPipe's usage-logging path. `transport-backend-cct` asks for INTERNET and ACCESS_NETWORK_STATE; the app manifest removes both with `tools:node="remove"` (CLAUDE.md rule 5), so it can't send anything. Left in because MediaPipe's classes reference it. |
 
-AI test files (CI only, never in the app): `selfie_segmenter.tflite`, `blaze_face_short_range.tflite`, `efficientdet_lite0.tflite` (int8) from MediaPipe's model storage, and the test photos `portrait.jpg` and `cats_and_dogs.jpg` from MediaPipe's test assets, each checked by SHA-256 in the workflow.
+AI test files (CI only, never in the app): `selfie_segmenter.tflite`, `blaze_face_short_range.tflite`, `efficientdet_lite0.tflite` (int8), `pose_landmarker_lite.task` (FX-16) from MediaPipe's model storage, and the test photos `portrait.jpg` and `cats_and_dogs.jpg` from MediaPipe's test assets, each checked by SHA-256 in the workflow.
 
 
 ## Licences (QA-07, Milestone 9 Part B)

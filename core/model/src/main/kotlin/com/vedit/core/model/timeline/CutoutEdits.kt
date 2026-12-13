@@ -33,7 +33,9 @@ object CutoutEdits {
         val lateUs = firstFrameUs - clip.sourceInUs
         val inUs = if (lateUs in 1 until frameUs) 0L else clip.sourceInUs - firstFrameUs
         if (inUs < 0) return rejected("The cut-out starts after the clip does (at ${seconds(firstFrameUs)} of the source).")
-        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null, bodyMatte = false)
+        // A tracked pose (FX-16) keeps pointing at the same moments: the cut-out's time 0 is the source's firstFrameUs.
+        val pose = clip.pose?.let { it.copy(offsetUs = it.offsetUs + firstFrameUs) }
+        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null, bodyMatte = false, pose = pose)
         fm.maxFramesFrom(shown)?.let { max ->
             if (fm.frames(shown) > max) {
                 return rejected("The cut-out is too short: the clip needs ${seconds(inUs + clip.sourceNeedFor(clip.durationUs))} of it, it has ${seconds(durationUs)}.")

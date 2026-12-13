@@ -39,4 +39,19 @@ class VisionModelsTest {
         assertTrue(two is Detection.NotRecognised)
         assertTrue(ModelDetector.detect(listOf(ImportedFile("m.task", 1)), "m.task", ModelPrecision.SMALLER) is Detection.NotRecognised)
     }
+
+    /** FX-16: a Pose Landmarker `.task` bundle is recognised by its entries and kept whole. */
+    @Test
+    fun poseBundlesAreFoundByTheirEntries() {
+        assertEquals(TfliteKind.POSE_BUNDLE, VisionModels.sniffTask(listOf("pose_detector.tflite", "pose_landmarks_detector.tflite")))
+        assertEquals(TfliteKind.UNKNOWN, VisionModels.sniffTask(listOf("hand_detector.tflite", "hand_landmarks_detector.tflite")))
+        val heavy = ModelDetector.detect(listOf(ImportedFile("pose_landmarker_heavy.task", 30_664_242, TfliteKind.POSE_BUNDLE)), "pose_landmarker_heavy.task", ModelPrecision.SMALLER) as Detection.Found
+        assertEquals(AiTask.POSE_LANDMARKS, heavy.task)
+        assertEquals("pose_heavy", heavy.architecture)
+        assertEquals(listOf(ModelRoles.MODEL to "pose_landmarker_heavy.task"), heavy.roles)
+        val renamed = ModelDetector.detect(listOf(ImportedFile("body.task", 5, TfliteKind.POSE_BUNDLE)), "body.task", ModelPrecision.SMALLER) as Detection.Found
+        assertEquals("pose_landmarker", renamed.architecture)
+        val other = ModelDetector.detect(listOf(ImportedFile("hand_landmarker.task", 5, TfliteKind.UNKNOWN)), "hand_landmarker.task", ModelPrecision.SMALLER)
+        assertTrue(other is Detection.NotRecognised && "Pose Landmarker" in other.reason)
+    }
 }

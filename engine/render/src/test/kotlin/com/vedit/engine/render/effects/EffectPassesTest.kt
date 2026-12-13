@@ -14,7 +14,7 @@ class EffectPassesTest {
     @Test fun everyRegistryEffectHasPassesAndNoneIsExtra() {
         assertEquals(emptyList<String>(), EffectPasses.missing())
         assertEquals(EffectRegistry.ALL.map { it.id }.toSet(), EffectPasses.ALL.keys)
-        assertEquals(95, EffectPasses.ALL.size)
+        assertEquals(103, EffectPasses.ALL.size)
     }
 
     @Test fun everyFragmentPassDefinesTheEffectFunction() {

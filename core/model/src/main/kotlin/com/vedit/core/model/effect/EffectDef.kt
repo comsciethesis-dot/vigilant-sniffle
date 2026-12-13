@@ -107,6 +107,8 @@ class EffectDef(
      * than three; they are not in the effects library ([EffectRegistry.ALL]).
      */
     val manySettings: Boolean = false,
+    /** FX-16: a pose effect, drawn from the clip's tracked body points (`Clip.pose`) rather than its person matte. */
+    val pose: Boolean = false,
     private val driver: DriveBuilder.(DriveInput) -> Unit,
 ) {
     init {
@@ -117,7 +119,10 @@ class EffectDef(
     fun setting(id: String): EffectSetting? = settings.firstOrNull { it.id == id }
 
     /** A body effect (FX-15): draws only with the person matte of the clip it is on. */
-    val needsBody: Boolean get() = group == EffectGroup.BODY
+    val needsBody: Boolean get() = group == EffectGroup.BODY && !pose
+
+    /** A pose effect (FX-16): draws only with the tracked pose of the clip it is on. */
+    val needsPose: Boolean get() = pose
 
     /** Every storage key of every setting with its default. */
     val defaults: Map<String, Double> by lazy { settings.fold(emptyMap()) { m, s -> m + s.defaults } }

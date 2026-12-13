@@ -22,7 +22,7 @@ internal fun frag(body: String): FxPass = FxPass.Frag(body)
  * effects that only add particles) copies its input; the particle system draws on top.
  */
 internal object EffectPasses {
-    val ALL: Map<String, List<FxPass>> = PassesBasicLens.ALL + PassesRetroGlitch.ALL + PassesMotionDistort.ALL + PassesSplitLightParty.ALL + PassesExtra.ALL + PassesStyle.ALL + PassesBody.ALL
+    val ALL: Map<String, List<FxPass>> = PassesBasicLens.ALL + PassesRetroGlitch.ALL + PassesMotionDistort.ALL + PassesSplitLightParty.ALL + PassesExtra.ALL + PassesStyle.ALL + PassesBody.ALL + PassesPose.ALL
 
     fun of(id: String): List<FxPass> = ALL[id] ?: error("No shader passes for effect $id")
 

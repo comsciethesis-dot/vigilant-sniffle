@@ -24,7 +24,7 @@ class ManifestV25Test {
         assertTrue(clips.none { it.bodyMatte })
         val v25Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v25 field is added", v24Json, stripV25(v25Json))
-        assertEquals("the migration writes exactly what the v25 code writes", v25Json, Migrations.v24ToV25(v24Json))
+        assertEquals("the migration writes exactly what the v25 code writes", stripV26(v25Json), Migrations.v24ToV25(v24Json))
     }
 
     @Test fun aV24FileWithBodyMatteIsRefused() {

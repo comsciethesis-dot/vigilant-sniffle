@@ -86,7 +86,14 @@ class ModelImport(
             val sourceName = sources.joinToString("\n") { it.name }
             // A picture model (.tflite) says what it is in its own metadata; read it from the staged copy.
             val detection = ModelDetector.detect(staged.values.map { st ->
-                val kind = if (st.path.lowercase().endsWith(".tflite")) File(staging, st.path).inputStream().buffered().use { VisionModels.sniff(it) } else null
+                val lower = st.path.lowercase()
+                val kind = when {
+                    lower.endsWith(".tflite") -> File(staging, st.path).inputStream().buffered().use { VisionModels.sniff(it) }
+                    // FX-16: a MediaPipe .task bundle is a zip that MediaPipe reads whole; only its entry names are looked at.
+                    lower.endsWith(".task") -> runCatching { java.util.zip.ZipFile(File(staging, st.path)).use { z -> VisionModels.sniffTask(z.entries().asSequence().map { it.name }.toList()) } }
+                        .getOrDefault(com.vedit.core.model.ai.TfliteKind.UNKNOWN)
+                    else -> null
+                }
                 ImportedFile(st.path, st.bytes, kind)
             }, sourceName, precision)
             val found = when (detection) {
@@ -136,7 +143,9 @@ class ModelImport(
         val head = ByteArray(HEAD)
         val n = input.readNBytes(head, 0, HEAD)
         input.reset()
-        return when (kindOf(head, n)) {
+        // FX-16: a MediaPipe .task bundle is a zip, but MediaPipe needs it whole: keep it as one file.
+        val kind = if (name.lowercase().endsWith(".task")) Kind.FILE else kindOf(head, n)
+        return when (kind) {
             Kind.BZIP2 -> tar(BufferedInputStream(BZip2CompressorInputStream(input, true), 1 shl 16), staging, staged, cancelled, report)
             Kind.GZIP -> tar(BufferedInputStream(GzipCompressorInputStream(input, true), 1 shl 16), staging, staged, cancelled, report)
             Kind.TAR -> tar(input, staging, staged, cancelled, report)

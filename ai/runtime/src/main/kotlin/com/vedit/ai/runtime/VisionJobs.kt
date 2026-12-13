@@ -36,6 +36,7 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
         is AiJob.Detect -> detect(job, ctx)
         is AiJob.SetAccelerator -> setAccelerator(job, ctx)
         is AiJob.FindSubject -> findSubject(job, ctx)
+        is AiJob.TrackPose -> trackPose(job, ctx)
         else -> throw IllegalArgumentException("Not a picture job")
     }
 
@@ -179,6 +180,16 @@ class VisionJobs(private val resolver: ContentResolver, private val store: Model
         if (path.found == 0) throw JobFailure("${m.name} found no ${if (m.task == AiTask.FACE_DETECTION) "face" else "subject"} in ${path.looked} frames of \"${job.input.name}\", so nothing was changed.")
         MotionJobs.writeResult(job.resultPath, AiWire.json.encodeToString(com.vedit.core.model.ai.SpotPath.serializer(), path))
         return AiEvent.Finished(job.id, "Found the subject in ${path.found} of ${path.looked} frames.", m.id, job.resultPath)
+    }
+
+    /** FX-16: [PoseTracker] with the chosen pose model; writes the pose file and a [com.vedit.core.model.ai.PoseTracked]. */
+    private fun trackPose(job: AiJob.TrackPose, ctx: JobContext): AiEvent.Finished {
+        val m = model(job.modelId, AiTask.POSE_LANDMARKS)
+        val pose = loaded<LoadedVision.Pose>(m, ctx)
+        val found = PoseTracker(resolver, pose, ctx).run(job)
+        if (found.found == 0) throw JobFailure("${m.name} found no person in ${found.looked} frames of \"${job.input.name}\", so nothing was changed.")
+        MotionJobs.writeResult(job.resultPath, AiWire.json.encodeToString(com.vedit.core.model.ai.PoseTracked.serializer(), found))
+        return AiEvent.Finished(job.id, "Tracked arms and legs in ${found.found} of ${found.looked} frames with ${m.name}.", m.id, job.outPath)
     }
 
     /** Switches a picture model to [AiJob.SetAccelerator.accelerator] only if it loads and runs there. */

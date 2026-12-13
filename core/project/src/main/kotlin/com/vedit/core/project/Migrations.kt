@@ -36,7 +36,26 @@ object Migrations {
         Migration(22, ::v22ToV23),
         Migration(23, ::v23ToV24),
         Migration(24, ::v24ToV25),
+        Migration(25, ::v25ToV26),
     )
+
+    /**
+     * FX-16: v25 → v26 adds `pose` to every clip, null: no clip of a v25 project has a tracked pose, so it opens exactly
+     * as it was. A v25 file whose clips already have the field is refused.
+     */
+    fun v25ToV26(v25: JsonObject): JsonObject {
+        val tl = v25["timeline"] as? JsonObject ?: error("a format 25 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("pose" !in c) { "a format 25 clip already has pose" }
+                JsonObject(c + ("pose" to JsonNull))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v25 + ("schemaVersion" to JsonPrimitive(26)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * FX-15: v24 → v25 adds `bodyMatte` to every clip, false: no clip of a v24 project is set up for body effects, so it

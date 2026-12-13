@@ -19,6 +19,8 @@ enum class AiTask(val label: String, val runtime: AiRuntime) {
     IMAGE_SEGMENTATION("Subject segmentation", AiRuntime.MEDIAPIPE),
     FACE_DETECTION("Face detection", AiRuntime.MEDIAPIPE),
     OBJECT_DETECTION("Object detection", AiRuntime.MEDIAPIPE),
+    /** FX-16: MediaPipe Pose Landmarker (`pose_landmarker_*.task`), 33 body points per frame for arm and leg effects. */
+    POSE_LANDMARKS("Body pose", AiRuntime.MEDIAPIPE),
 }
 
 /** Where a model runs (AI-09). Every model runs on the CPU; GPU is offered only where its library can report a failure. */

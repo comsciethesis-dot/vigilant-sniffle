@@ -127,6 +127,7 @@ class Compositor(
     internal val buffers = CanvasBuffers()
     internal val pool = FramebufferPool(effectMemoryBytes)
     internal val effects = EffectRenderer(pool).also { it.lutOf = { id -> LutFiles.read(project.lutDir, id) } }
+    internal val poses = PoseTracks(resolver)
     internal val transitions = TransitionRenderer()
     /** Where layers are drawn: the canvas, or a buffer of their own while a layer gets effects (FX-02). */
     internal var home: RenderTexture? = null

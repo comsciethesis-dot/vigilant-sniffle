@@ -1,6 +1,6 @@
 # Video effects (Milestone 5 Part A)
 
-VEDIT Studio has 95 video effects: 83 in 10 groups in the Effects library (the owner's 52, then 11 more in the second set, listed last in their groups, then the 20 Style effects), and 12 Body effects that are only in a video clip's Style tab, because they need the person found first. Every effect is drawn inside `Compositor.renderFrame`, the one function
+VEDIT Studio has 103 video effects: 83 in 10 groups in the Effects library (the owner's 52, then 11 more in the second set, listed last in their groups, then the 20 Style effects), and 20 Body effects that are only in a video clip's Style tab, because they need the person found first (12 from the person matte, 8 from the tracked arms and legs). 103 in all. Every effect is drawn inside `Compositor.renderFrame`, the one function
 that draws both the preview and the export, so an effect always looks the same in both.
 
 ## Using effects in the editor
@@ -35,6 +35,12 @@ that draws both the preview and the export, so an effect always looks the same i
   AI Studio (a progress card while it runs); the clip keeps its whole picture, and the original file is not changed.
   A clip has at most one body effect and one video effect; None on each tab removes that one. Undo takes the effect
   and the person matte off together. Photos and freeze frames have no Body tab.
+- **Arm and leg effects** (FX-16), the last eight tiles of **Body effects**: Lightning Hands, Fire Hands, Neon
+  Skeleton, Light Trails, Energy Orb, Power Fists, Sparkle Steps and Laser Eyes. The first one on a clip tracks the
+  person's 33 body points in every frame of the clip (up to 30 a second) with the MediaPipe Pose Landmarker imported
+  in AI Studio (Heavy is the most accurate); a progress card shows while it runs, and the points are kept in a small
+  file beside the project, so later arm and leg effects on that clip start at once. Frames where nobody is found get
+  no effect. The tracking runs once: a clip made longer later has no effect where it wasn't tracked.
 - **Settings › Preview › Show preview speed** shows the preview's frames per second in its top-right corner while
   playing ("Paused" otherwise). It is off by default and is never drawn into an export.
 
@@ -214,6 +220,14 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Hologram | The person turns into a flickering see-through hologram with scan lines. | Colour: any colour (default #40E0FF) · Strength: 0 to 100% (default 80%) |
 | Rainbow Body | Rainbow colours flow over the person while the background stays as it is. | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 40%) |
 | Background Colour | The background is replaced by one flat colour behind the person. | Colour: any colour (default #1E88E5) · Strength: 0 to 100% (default 100%) |
+| Lightning Hands | Crackling lightning runs down both forearms and leaps between the hands. | Colour: any colour (default #9FD8FF) · Size: 0 to 100% (default 50%) · Strength: 0 to 100% (default 80%) |
+| Fire Hands | Flames burn on both hands and follow every move. | Size: 0 to 100% (default 50%) · Strength: 0 to 100% (default 80%) |
+| Neon Skeleton | Glowing neon lines trace the arms, legs and body like a light-up skeleton. | Colour: any colour (default #39FF14) · Width: 0 to 100% (default 40%) · Glow: 0 to 100% (default 60%) |
+| Light Trails | Hands and feet leave glowing streaks of light as they move. | Colour: any colour (default #FF4FD8) · Width: 0 to 100% (default 50%) · Strength: 0 to 100% (default 80%) |
+| Energy Orb | A swirling ball of energy floats between the hands and grows as they part. | Colour: any colour (default #7C4DFF) · Size: 0 to 100% (default 50%) · Strength: 0 to 100% (default 80%) |
+| Power Fists | The fists glow with power and send out rings when they move fast. | Colour: any colour (default #FFB300) · Size: 0 to 100% (default 50%) · Strength: 0 to 100% (default 80%) |
+| Sparkle Steps | Sparkles burst from the feet with every step. | Amount: 0 to 100% (default 60%) · Size: 0 to 100% (default 50%) |
+| Laser Eyes | Bright laser beams shoot from the eyes the way the face is turned. | Colour: any colour (default #FF1744) · Width: 0 to 100% (default 40%) · Strength: 0 to 100% (default 80%) |
 
 ## Memory and speed
 
