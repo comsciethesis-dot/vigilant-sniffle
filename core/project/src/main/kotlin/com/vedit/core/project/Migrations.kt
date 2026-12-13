@@ -32,7 +32,26 @@ object Migrations {
         Migration(18, ::v18ToV19),
         Migration(19, ::v19ToV20),
         Migration(20, ::v20ToV21),
+        Migration(21, ::v21ToV22),
     )
+
+    /**
+     * TXT-14: v21 → v22 lets a text clip last the whole video: every clip gets `lasting` false, so a v21 project opens
+     * exactly as it was. A v21 file whose clips already have the field is refused.
+     */
+    fun v21ToV22(v21: JsonObject): JsonObject {
+        val tl = v21["timeline"] as? JsonObject ?: error("a format 21 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("lasting" !in c) { "a format 21 clip already has lasting text" }
+                JsonObject(c + ("lasting" to JsonPrimitive(false)))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v21 + ("schemaVersion" to JsonPrimitive(22)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * PRJ-22: v20 → v21 gives the project a canvas colour: `settings.backgroundColor`, opaque black (-16777216), the

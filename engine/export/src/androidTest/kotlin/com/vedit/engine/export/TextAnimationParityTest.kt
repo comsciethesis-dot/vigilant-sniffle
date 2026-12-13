@@ -26,6 +26,7 @@ import com.vedit.core.model.text.anim.TextAnimation
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.LastingText
 import com.vedit.core.model.timeline.TextAnimEdits
 import com.vedit.core.model.timeline.TextEdits
 import com.vedit.core.model.timeline.Timeline
@@ -143,6 +144,35 @@ class TextAnimationParityTest {
             }
         }
         Log.i(TAG, "Lowest PSNR over ${times.size} frames: %.2f dB".format(worst))
+    }
+
+    /**
+     * TXT-14: a lasting text (In, Loop and Out animations) set on a 1 s text over a 3 s video runs from the first to the
+     * last frame, and the export shows what renderFrame draws at its start, middle and end.
+     */
+    @Test fun lastingTextExportsForTheWholeVideo() {
+        val media = background()
+        val anim = TextAnimation(inId = "in.fade_in", inUs = 500_000, loopId = "loop.heartbeat", outId = "out.fade_out", outUs = 500_000)
+        var t = timeline(listOf("Lasting 🎬" to anim), 3)
+        val id = t.allClips().single { it.second.kind == ClipKind.TEXT }.second.id
+        t = LastingText.settle(t, t.applied(LastingText.setLasting(t, fm, id, true)), fm)
+        val clip = t.clip(id)!!
+        assertEquals(0L, clip.startUs)
+        assertEquals(3_000_000L, clip.endUs)
+        val out = File(dir, "lasting.mp4")
+        export(t, media, out)
+        val times = listOf(10L, 45L, 80L).map { fm.timeOf(it) }
+        val expected = ParityHarness.render(context, media, settings.resolution, t, times)
+        val withoutText = ParityHarness.render(context, media, settings.resolution, timeline(emptyList(), 3), times)
+        MediaMetadataRetriever().apply { setDataSource(out.path) }.use { r ->
+            times.forEachIndexed { i, time ->
+                val got = r.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST)!!.copy(Bitmap.Config.ARGB_8888, false)
+                val psnr = ParityHarness.psnr(expected[i], got)
+                Log.i(TAG, "Lasting text PSNR at $time µs: %.2f dB".format(psnr))
+                assertTrue("lasting text: PSNR at $time µs is $psnr dB", psnr >= 30.0)
+                assertTrue("the text shows at $time µs", ParityHarness.psnr(withoutText[i], got) < 40.0)
+            }
+        }
     }
 
     @Test fun everyPresetDrawsThroughRenderFrameAndMoves() {

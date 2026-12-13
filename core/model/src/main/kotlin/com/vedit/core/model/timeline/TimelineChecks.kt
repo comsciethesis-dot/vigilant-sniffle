@@ -42,6 +42,7 @@ object TimelineValidator {
                 if (c.keyframes.zipWithNext().any { (a, b) -> a.offsetUs >= b.offsetUs }) add("${c.id} has keyframes out of order or on one frame")
                 if (c.keyframes.any { !fm.isBoundary(c.startUs + it.offsetUs) }) add("${c.id} has a keyframe off the frame grid")
                 if (c.keyframes.isNotEmpty() && c.kind == ClipKind.SUBTITLE) add("${c.id} is a subtitle cue with keyframes")
+                if (c.lasting && c.kind != ClipKind.TEXT) add("${c.id} lasts the whole video but is not a text clip")
                 if (c.isEffect != (c.videoEffect != null)) add("${c.id} is an effect clip without an effect, or the other way round")
                 c.stabilization?.let { st ->
                     if (c.kind != ClipKind.VIDEO || c.frozen) add("${c.id} is stabilized but is not a playing video clip")

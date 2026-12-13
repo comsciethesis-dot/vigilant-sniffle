@@ -196,7 +196,9 @@ The sheet replaces the timeline and toolbar; the preview stays above it with the
 - **Presets**: built-in looks (they keep the size and alignment), **Save current style** (kept in the app for all projects), and your saved styles with a ✕ to delete.
 - **Animations** (next to Styles): see "Text animations" below.
 
-With a text clip selected the toolbar has **Edit text**, **Style** (opens the sheet on the tab you used last, Fonts included), **Animation**, **Presets**, then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
+With a text clip selected the toolbar has **Edit text**, **Style** (opens the sheet on the tab you used last, Fonts included), **Animation**, **Presets**, **Lasting text**, then **Transform**, **Layer**, **Opacity**, **Blend** as for pictures.
+
+**Lasting text** (TXT-14, after Presets) is an On/Off switch. On: the text shows for the whole video, from the first frame to the last, and keeps doing so when you add, delete or trim other clips. If other texts share its track, it gets a track of its own just above, so nothing is covered. Its animations (In, Out, Loop) play at the start and end of the video, and its keyframes stay where they were on the timeline. Off: the text stays where it is now, as normal timed text. Trimming, moving or splitting a lasting text yourself turns the switch off, so your edit stands; copies and duplicates are normal text. Undo brings it back.
 
 Trim and move text clips on the timeline like any clip. Emoji work.
 

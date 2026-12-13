@@ -163,7 +163,21 @@ fun stripV6(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization
 /** A v14 (or later) manifest's JSON without the v14 fields (masks, packed alpha), as format 13. */
 /** A v18 (or later) manifest's JSON without the v18 field (clip stabilization, VID-16), as format 17. */
 /** A v21 (or later) manifest as v20 wrote it: settings without `backgroundColor`, format 20 (PRJ-22). */
-fun stripV21(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+/** A v22 manifest as v21 wrote it: clips without `lasting`, format 21 (TXT-14). */
+fun stripV22(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(newer.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c -> kotlinx.serialization.json.JsonObject(obj(c) - "lasting") }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(newer + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(21)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+
+fun stripV21(newer0: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    val newer = if ((newer0["schemaVersion"] as kotlinx.serialization.json.JsonPrimitive).content.toInt() > 21) stripV22(newer0) else newer0
     val settings = kotlinx.serialization.json.JsonObject(newer.getValue("settings") as kotlinx.serialization.json.JsonObject - "backgroundColor")
     return kotlinx.serialization.json.JsonObject(newer + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(20)) + ("settings" to settings))
 }

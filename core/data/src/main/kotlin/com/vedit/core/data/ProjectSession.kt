@@ -7,6 +7,7 @@ import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.ProjectState
 import com.vedit.core.model.timeline.Conform
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.LastingText
 import com.vedit.core.model.transition.Transitions
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.UndoHistory
@@ -70,8 +71,11 @@ class ProjectSession internal constructor(
     fun edit(op: (Timeline) -> EditResult): EditResult = synchronized(editLock) {
         val m = _manifest.value
         val current = m.timeline
-        // Transitions whose clips no longer touch are dropped here, once for every kind of edit (FX-08).
-        val result = op(current).let { r -> if (r is EditResult.Applied) r.copy(timeline = Transitions.prune(r.timeline)) else r }
+        // Transitions whose clips no longer touch are dropped here, once for every kind of edit (FX-08), and lasting
+        // text is kept over the whole video (TXT-14).
+        val result = op(current).let { r ->
+            if (r is EditResult.Applied) r.copy(timeline = LastingText.settle(current, Transitions.prune(r.timeline), FrameMath(m.settings.frameRate))) else r
+        }
         if (result is EditResult.Applied && result.timeline != current) {
             val settings = CanvasRules.afterEdit(m.settings, current, result.timeline, m.media.associateBy { it.id })
             _history.value = _history.value.record(ProjectState(result.timeline, settings))
@@ -119,7 +123,9 @@ class ProjectSession internal constructor(
         val settings = if (requested.originalAspect) CanvasRules.choose(requested, null, m.timeline, m.media.associateBy { it.id }) else requested
         val from = FrameMath(m.settings.frameRate)
         val to = FrameMath(settings.frameRate)
-        val result = Conform.toFrameRate(m.timeline, from, to)
+        val result = Conform.toFrameRate(m.timeline, from, to).let { r ->
+            if (r is EditResult.Applied) r.copy(timeline = LastingText.settle(null, r.timeline, to)) else r
+        }
         if (result is EditResult.Applied) {
             val state = ProjectState(result.timeline, settings)
             _history.value = if (from != to) _history.value.reset(state) else _history.value.record(state)

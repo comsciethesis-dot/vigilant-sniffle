@@ -10,6 +10,7 @@ import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.timeline.Clip
 import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.EditResult
+import com.vedit.core.model.timeline.LastingText
 import com.vedit.core.model.timeline.TextEdits
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.Track
@@ -69,6 +70,14 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
     /** TXT-01: "Text" at the playhead, 3 s, centred, on a text track above the video; opens the text field. */
     fun addText() {
         if (vm.edit { t, fm -> TextEdits.addText(t, fm, view.playheadUs) }) openSheet(keyboard = true)
+    }
+
+    /** TXT-14: the selected text clip shown for the whole video, or back to normal timed text. */
+    fun setLasting(on: Boolean) {
+        val clip = selected()?.takeIf { it.kind == ClipKind.TEXT } ?: return
+        if (vm.edit { t, fm -> LastingText.setLasting(t, fm, clip.id, on) }) {
+            vm.showInfo(if (on) "This text now shows for the whole video." else "This text is normal timed text again.")
+        }
     }
 
     fun setText(text: String) {
