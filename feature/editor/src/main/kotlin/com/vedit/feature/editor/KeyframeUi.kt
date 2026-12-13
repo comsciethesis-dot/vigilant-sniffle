@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +108,8 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
     val kf = k.selected() ?: return
     val next = k.nextAfterSelected()
     val stored = kf.timing
+    // The gesture handler outlives recompositions: it reads the latest curve, not the one it started with.
+    val latest by rememberUpdatedState(stored)
     var dragging by remember(kf) { mutableStateOf<BezierCurve?>(null) }
     val curve = dragging ?: stored
     val colors = MaterialTheme.colorScheme
@@ -132,7 +135,7 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                         var which = 0
                         detectDragGestures(
                             onDragStart = { p ->
-                                val c = dragging ?: stored
+                                val c = dragging ?: latest
                                 fun dist(x: Double, y: Double) = hypot(p.x - x.toFloat() * size.width, p.y - curveViewY(y) * size.height)
                                 which = if (dist(c.x1, c.y1) <= dist(c.x2, c.y2)) 1 else 2
                                 dragging = c
@@ -142,7 +145,7 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                         ) { change, _ ->
                             change.consume()
                             val (x, y) = curvePointAt(change.position.x / size.width, change.position.y / size.height)
-                            val c = dragging ?: stored
+                            val c = dragging ?: latest
                             dragging = if (which == 1) c.copy(x1 = x, y1 = y) else c.copy(x2 = x, y2 = y)
                         }
                     },
