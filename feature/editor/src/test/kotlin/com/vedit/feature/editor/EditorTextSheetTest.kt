@@ -58,6 +58,7 @@ class EditorTextSheetTest {
     @Before fun setUp() {
         preloadClassesForNativeGraphics()
         File(context.filesDir, TextPresetStore.FILE_NAME).delete()
+        File(context.filesDir, FontLibraryStore.FILE_NAME).delete()
         graph = EditorTestGraph(context)
         vm = graph.viewModel(graph.sampleProject())
         compose.setContent { VeditTheme { EditorScreen({}, {}, {}, vm) } }
@@ -147,17 +148,17 @@ class EditorTextSheetTest {
         tab("Fonts")
         assertEquals(TextTab.FONTS, vm.view.value.textTab)
         exists("Import font")
-        for (f in BundledFonts.ALL) exists("Font ${f.name}")
-        for (chip in listOf("All", "Imported", "Sans", "Serif", "Handwriting", "Display")) exists("Fonts $chip")
-        // Three columns: the import tile and the first two fonts share a row.
+        for (f in FontFilter.entries) exists("Fonts ${f.label}")
+        exists("Sort fonts A to Z")
+        // Two columns: the import tile and the first font share a row; the second font is on the next row.
         val import = node("Import font").fetchSemanticsNode().boundsInRoot
         val first = node("Font ${BundledFonts.ALL[0].name}").fetchSemanticsNode().boundsInRoot
-        val third = node("Font ${BundledFonts.ALL[2].name}").fetchSemanticsNode().boundsInRoot
+        val second = node("Font ${BundledFonts.ALL[1].name}").fetchSemanticsNode().boundsInRoot
         assertEquals(import.top, first.top, 1f)
-        assertTrue("third font on the next row", third.top > import.bottom)
+        assertTrue("second font on the next row", second.top > import.bottom)
 
-        click("Fonts Display")
-        exists("Font Anton"); exists("Font Bebas Neue")
+        click("Fonts Handwritten & Signature")
+        exists("Font Pacifico"); exists("Font Dancing Script")
         compose.onAllNodesWithContentDescription("Font Lato").assertCountEquals(0)
         click("Fonts All")
         node("Search fonts").performTextReplacement("paci")
@@ -168,6 +169,34 @@ class EditorTextSheetTest {
         assertEquals("pacifico", style().fontId)
     }
 
+    @Test fun favouritesAndRecentFontsAreKeptAndChangingTheFontKeepsTheRestOfTheStyle() {
+        vm.text.changeStyle { it.copy(strokeWidth = 0.1, shadow = true, weight = 700, gradient = true) }
+        compose.waitForIdle()
+        dragHandle(-1500f)
+        tab("Fonts")
+        node("Search fonts").performTextReplacement("orbit")
+        compose.waitForIdle()
+        click("Add Orbitron to favourites")
+        click("Font Orbitron")
+        val s = style()
+        assertEquals("orbitron", s.fontId)
+        assertEquals(0.1, s.strokeWidth, 1e-9)
+        assertTrue(s.shadow && s.gradient)
+        assertEquals(700, s.weight)
+        node("Search fonts").performTextReplacement("")
+        compose.waitForIdle()
+        click("Fonts Favourites")
+        exists("Font Orbitron")
+        compose.onAllNodesWithContentDescription("Font Lato").assertCountEquals(0)
+        click("Fonts Recent")
+        exists("Font Orbitron")
+        waitFor { compose.waitForIdle(); vm.text.fontLibrary.state.value.let { "orbitron" in it.favorites && it.recent.firstOrNull() == "orbitron" } }
+        // A new store reads the same file: favourites and recent fonts survive the session.
+        val again = FontLibraryStore(java.io.File(context.filesDir, FontLibraryStore.FILE_NAME)).load()
+        assertEquals(listOf("orbitron"), again.favorites)
+        assertEquals("orbitron", again.recent.first())
+    }
+
     @Test fun everyStylesSubTabShowsItsControlsAndChangesTheClip() {
         dragHandle(-1500f)
         tab("Styles")
@@ -175,12 +204,13 @@ class EditorTextSheetTest {
         exists("Quick style Neon")
         val controls = mapOf(
             StyleTab.TEXT to listOf("Colour Yellow", "Custom colour", "Text size", "Text opacity"),
-            StyleTab.STROKE to listOf("Colour Black", "Stroke width"),
+            StyleTab.GRADIENT to listOf("Gradient", "Gradient Sunset", "Gradient colour 1", "Add gradient colour", "Gradient angle"),
+            StyleTab.STROKE to listOf("Colour Black", "Stroke width", "Outline Thin", "Outline Extra thick"),
             StyleTab.GLOW to listOf("Glow", "Colour Pink", "Glow intensity", "Glow size"),
             StyleTab.BACKGROUND to listOf("Background", "Colour White", "Background opacity", "Corner radius", "Background padding"),
             StyleTab.SHADOW to listOf("Shadow", "Colour Black", "Shadow opacity", "Shadow blur", "Shadow distance", "Shadow angle"),
-            StyleTab.SPACING to listOf("Letter spacing", "Line spacing", "Align Left", "Align Centre", "Align Right"),
-            StyleTab.BOLD_ITALIC to listOf("Bold", "Italic", "Underline"),
+            StyleTab.SPACING to listOf("Letter spacing", "Line spacing", "Align Left", "Align Centre", "Align Right", "Direction Right to left"),
+            StyleTab.BOLD_ITALIC to listOf("Bold", "Italic", "Underline", "Strikethrough", "Font weight"),
             StyleTab.CASE to TextCase.entries.map { "Case ${it.label}" },
         )
         for ((sub, wanted) in controls) {

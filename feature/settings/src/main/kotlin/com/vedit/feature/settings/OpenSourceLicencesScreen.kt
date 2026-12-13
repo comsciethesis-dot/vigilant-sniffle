@@ -58,7 +58,7 @@ fun OpenSourceLicencesScreen(onBack: () -> Unit) {
                 items(s.groups, key = { it.licence }) { g ->
                     LicenceSection(g.title, g.libraries.map { lib -> lib.name + (lib.notice?.let { "\n$it" } ?: "") }, g.text)
                 }
-                if (s.fonts.isNotEmpty()) item { Explain("Fonts, each under the SIL Open Font License 1.1:") }
+                if (s.fonts.isNotEmpty()) item { Explain("Fonts (150 built in), each under the licence named with it. Antonio, Arimo and Hanken Grotesk are open look-alikes standing in for Impact, Arial and Helvetica, which can't be shipped:") }
                 items(s.fonts, key = { "font:" + it.font }) { f -> LicenceSection(f.font, emptyList(), f.text) }
             }
         }

@@ -69,16 +69,7 @@ No new library. Text layout is Android's own `StaticLayout`; SRT reading and wri
 
 ### Bundled fonts
 
-Shipped in `engine/render/src/main/assets/fonts/`, each with its licence text next to it. All are SIL Open Font License 1.1, from the Google Fonts repository (`github.com/google/fonts`, `ofl/` folder). The OFL lets us bundle them in the app; they are not sold on their own and keep their names.
-
-| Font | Files | Licence file | Size | SHA-256 (first 16) | Why |
-|---|---|---|---|---|---|
-| Lato | Lato-Regular.ttf, Lato-Bold.ttf | OFL-lato.txt | 656,568 / 656,544 B | d636e4683231f931 / 8a0aace75d33794e | Default text and subtitle font: clean, readable, with a real bold |
-| Anton | Anton-Regular.ttf | OFL-anton.txt | 170,812 B | a4ba3a92350ebb03 | Condensed headline |
-| Bebas Neue | BebasNeue-Regular.ttf | OFL-bebasneue.txt | 61,400 B | 08e4623805102d81 | All-caps title |
-| Abril Fatface | AbrilFatface-Regular.ttf | OFL-abrilfatface.txt | 67,364 B | 5971d4a3758a922a | Display serif |
-| Pacifico | Pacifico-Regular.ttf | OFL-pacifico.txt | 329,380 B | 5b6c0d5334a7bf77 | Script / handwriting |
-| Space Mono | SpaceMono-Regular.ttf, SpaceMono-Bold.ttf | OFL-spacemono.txt | 99,356 / 98,232 B | 95837e182baeeada / 405e73d41afb7e59 | Monospace |
+Shipped in `engine/render/src/main/assets/fonts/`, each with its licence text next to it (`OFL-<id>.txt`, `Apache-<id>.txt`). The owner's 150 fonts (TXT-15, 2026-12-13), unmodified from the Google Fonts repository (`github.com/google/fonts`): 145 under the SIL Open Font License 1.1, five under the Apache License 2.0 (Satisfy, Yellowtail, Permanent Marker, Special Elite, Roboto Slab). Both allow bundling in the app; the fonts are not sold on their own and keep their names. Impact, Arial and Helvetica are proprietary and not shipped: Antonio, Arimo and Hanken Grotesk (all OFL) stand in for them, named "(Impact style)" and so on. 48.3 MB of font files. Every file with its size and SHA-256: [docs/FONTS.md](docs/FONTS.md). Why: the owner's font list for titles, captions and subtitles, all usable offline.
 
 Emoji and scripts these fonts lack come from the phone's own system fonts (fallback to `sans-serif`, which includes Noto Color Emoji); nothing is downloaded.
 
@@ -111,7 +102,7 @@ AI test files (CI only, never in the app): `selfie_segmenter.tflite`, `blaze_fac
 
 Reviewed 2026-12-12. Every library that goes into the APK (Gradle's `debugRuntimeClasspath` of `:app`, including transitive ones) is listed in [`feature/settings/src/main/assets/licences/libraries.tsv`](feature/settings/src/main/assets/licences/libraries.tsv) with its licence. That file is the single list:
 
-- The app shows it in **Settings › About › Open-source licences**, with the full text of each licence (from the SPDX licence list) and the copyright notice that MIT and BSD require, plus the bundled fonts' OFL files.
+- The app shows it in **Settings › About › Open-source licences**, with the full text of each licence (from the SPDX licence list) and the copyright notice that MIT and BSD require, plus the bundled fonts' licence files (OFL 1.1 or Apache 2.0).
 - CI runs `:app:dependencies --configuration debugRuntimeClasspath` on every push and `.github/scripts/check_licences.py` fails the build if any library has no row. The full table of libraries, versions and licences is in each run's summary.
 
-Result of the review (CI run 49033265008: 195 libraries in `debugRuntimeClasspath`): 191 are under Apache-2.0, one under BSD-3-Clause (protobuf-javalite), the Checker Framework annotations under MIT, sherpa-onnx under Apache-2.0 with ONNX Runtime inside it under MIT, and the fonts under OFL-1.1. `checker-compat-qual` 2.5.3 (annotations only) is offered under either GPL-2.0 with the Classpath exception or MIT; it is used under MIT. All allow use and redistribution in a personal app; nothing in the APK is used under a copyleft licence. The first run found four libraries without a row (Okio, Commons Codec, Jakarta Inject, and the dual licence above), each checked against its Maven POM and added; the check had also passed despite them because the step lacked `pipefail`, now fixed. Test-only libraries (JUnit under EPL-1.0, Robolectric under MIT, and the rest above) are not in the APK. CI-only test models are downloaded by the workflow and never shipped.
+Result of the review (CI run 49033265008: 195 libraries in `debugRuntimeClasspath`): 191 are under Apache-2.0, one under BSD-3-Clause (protobuf-javalite), the Checker Framework annotations under MIT, sherpa-onnx under Apache-2.0 with ONNX Runtime inside it under MIT, and the fonts under OFL-1.1 (five under Apache-2.0 since TXT-15). `checker-compat-qual` 2.5.3 (annotations only) is offered under either GPL-2.0 with the Classpath exception or MIT; it is used under MIT. All allow use and redistribution in a personal app; nothing in the APK is used under a copyleft licence. The first run found four libraries without a row (Okio, Commons Codec, Jakarta Inject, and the dual licence above), each checked against its Maven POM and added; the check had also passed despite them because the step lacked `pipefail`, now fixed. Test-only libraries (JUnit under EPL-1.0, Robolectric under MIT, and the rest above) are not in the APK. CI-only test models are downloaded by the workflow and never shipped.

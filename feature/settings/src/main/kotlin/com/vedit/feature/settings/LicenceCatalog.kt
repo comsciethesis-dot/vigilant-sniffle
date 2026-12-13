@@ -1,6 +1,7 @@
 package com.vedit.feature.settings
 
 import android.content.res.AssetManager
+import com.vedit.core.model.text.BundledFonts
 
 /** One row of `assets/licences/libraries.tsv`: the Maven [match] it covers, a readable [name], its SPDX [licence] and [notice]. */
 data class LicensedLibrary(val match: String, val name: String, val licence: String, val notice: String?)
@@ -42,13 +43,10 @@ object LicenceCatalog {
     fun load(assets: AssetManager): Pair<List<LicenceGroup>, List<FontLicence>> {
         fun read(path: String) = assets.open(path).bufferedReader().use { it.readText() }
         val groups = groups(parse(read(TABLE))) { read("$DIR/$it.txt") }
-        val fonts = (assets.list(FONTS) ?: emptyArray()).filter { it.startsWith("OFL-") && it.endsWith(".txt") }.sorted()
-            .map { FontLicence(fontName(it), read("$FONTS/$it")) }
+        // Every bundled font with its own licence file (TXT-15): OFL 1.1 or Apache 2.0, in the owner's order.
+        val present = (assets.list(FONTS) ?: emptyArray()).toSet()
+        val fonts = BundledFonts.ALL.filter { it.licenceFile in present }
+            .map { FontLicence("${it.name} (${it.licence.title})", read("$FONTS/${it.licenceFile}")) }
         return groups to fonts
-    }
-
-    private fun fontName(file: String): String = when (val id = file.removePrefix("OFL-").removeSuffix(".txt")) {
-        "lato" -> "Lato"; "anton" -> "Anton"; "bebasneue" -> "Bebas Neue"; "abrilfatface" -> "Abril Fatface"
-        "pacifico" -> "Pacifico"; "spacemono" -> "Space Mono"; else -> id
     }
 }

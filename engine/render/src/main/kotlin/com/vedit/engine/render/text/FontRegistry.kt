@@ -4,38 +4,62 @@ import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
+import android.util.LruCache
 import com.vedit.core.model.text.BundledFonts
+import com.vedit.core.model.text.FontFace
 import com.vedit.core.model.text.ProjectFont
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 
 /** A font that can't be used, with the reason shown to the owner (never replaced by another silently). */
 class FontUnavailable(message: String) : IOException(message)
 
-/** A typeface ready for layout, and whether bold has to be drawn synthetically (no bold face). */
+/** A typeface ready for layout, and whether bold has to be drawn synthetically (no bold face or weight). */
 class FontChoice(val typeface: Typeface, val syntheticBold: Boolean)
 
+/** An import's result: the font, and whether the same file was already imported (nothing was copied). */
+class FontImport(val font: ProjectFont, val duplicate: Boolean)
+
 /**
- * The fonts text can use (TXT-02): the bundled OFL fonts in the APK's assets, and fonts the owner
- * imported, which are copied into app storage ([dir]) as `<id>.ttf` or `<id>.otf` with their name in
- * `<id>.name`, so projects keep working after the original file is gone. Every typeface falls back to
- * the system fonts for characters it doesn't have, so emoji and other scripts render (Noto Color Emoji).
- * Thread-safe.
+ * The fonts text can use (TXT-02, TXT-15): the 150 bundled fonts in the APK's assets ([BundledFonts]), and fonts the
+ * owner imported, which are copied into app storage ([dir]) as `<id>.ttf` or `<id>.otf` with their shown name in
+ * `<id>.name`, so projects keep working after the original file is gone. Every typeface falls back to the system fonts
+ * for characters it doesn't have, so emoji and other scripts render (Noto Color Emoji).
+ *
+ * Memory: nothing is loaded until a font is used. Font files are read once into direct buffers kept in a small LRU
+ * ([MAX_BUFFER_BYTES]); each weight of a variable font is a [Font] over the same buffer; typefaces are kept in an LRU
+ * of [MAX_TYPEFACES]. A font that drops out is freed by the garbage collector once no layout uses it. Thread-safe.
  */
 class FontRegistry(private val assets: AssetManager, val dir: File) {
-    private val cache = HashMap<Pair<String, Boolean>, FontChoice>()
+    private data class Key(val fontId: String, val face: FontFace)
 
-    /** The typeface for [fontId] (bold face if [bold] and one exists); throws [FontUnavailable]. */
+    private val cache = object : LruCache<Key, FontChoice>(MAX_TYPEFACES) {}
+    private val buffers = object : LruCache<String, ByteBuffer>(MAX_BUFFER_BYTES) {
+        override fun sizeOf(key: String, value: ByteBuffer): Int = value.capacity()
+    }
+
+    /** The typeface for [fontId] at [weight] (100..1000), with Bold on top if [bold]; throws [FontUnavailable]. */
     @Synchronized
-    fun choose(fontId: String, bold: Boolean): FontChoice = cache.getOrPut(fontId to bold) {
+    fun choose(fontId: String, bold: Boolean, weight: Int = 400): FontChoice {
         val bundled = BundledFonts.byId(fontId)
+        val face = when {
+            bundled != null -> FontFace.of(bundled, weight, bold)
+            else -> FontFace.imported(weight, bold)
+        }
+        val key = Key(fontId, face)
+        cache.get(key)?.let { return it }
         val font = when {
             bundled != null -> {
-                val file = if (bold && bundled.bold != null) bundled.bold!! else bundled.regular
+                val file = if (face.useBoldFile) bundled.bold!! else bundled.regular
                 try {
-                    Font.Builder(assets, "$ASSET_DIR/$file").build()
+                    val b = Font.Builder(assetBuffer(file))
+                    face.axisWeight?.let { b.setFontVariationSettings("'wght' $it").setWeight(it.coerceIn(1, 1000)) }
+                    if (face.useBoldFile) b.setWeight(700)
+                    b.build()
                 } catch (e: Exception) {
                     throw FontUnavailable("The built-in font ${bundled.name} could not be loaded: ${e.message ?: e.javaClass.simpleName}")
                 }
@@ -51,7 +75,24 @@ class FontRegistry(private val assets: AssetManager, val dir: File) {
             else -> throw FontUnavailable("The font \"$fontId\" is not known to this version of the app.")
         }
         val typeface = Typeface.CustomFallbackBuilder(FontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
-        FontChoice(typeface, syntheticBold = bold && (bundled == null || bundled.bold == null))
+        return FontChoice(typeface, face.syntheticBold).also { cache.put(key, it) }
+    }
+
+    /** The asset [file] as a direct buffer, read once and shared by every weight drawn from it. */
+    private fun assetBuffer(file: String): ByteBuffer {
+        buffers.get(file)?.let { return it.duplicate() }
+        val bytes = assets.open("$ASSET_DIR/$file").use { it.readBytes() }
+        val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+        buf.put(bytes).flip()
+        buffers.put(file, buf)
+        return buf.duplicate()
+    }
+
+    /** Forgets every loaded font (memory pressure); fonts load again when next used. */
+    @Synchronized
+    fun trim() {
+        cache.evictAll()
+        buffers.evictAll()
     }
 
     /** Fonts imported on this phone (any project), by name. */
@@ -69,7 +110,7 @@ class FontRegistry(private val assets: AssetManager, val dir: File) {
      * that Android can use it. [displayName] is the picked file's name. The same file imported twice
      * gives the same id. Throws [FontUnavailable] with the reason for files that are not usable fonts.
      */
-    fun import(input: InputStream, displayName: String): ProjectFont {
+    fun import(input: InputStream, displayName: String): FontImport {
         dir.mkdirs()
         val temp = File.createTempFile("import", ".tmp", dir)
         try {
@@ -96,13 +137,53 @@ class FontRegistry(private val assets: AssetManager, val dir: File) {
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
             val id = BundledFonts.IMPORTED_PREFIX + sha.take(16)
             val name = displayName.substringBeforeLast('.').ifBlank { "Imported font" }
+            fileOf(id)?.let { return FontImport(ProjectFont(id, nameOf(id) ?: name, sha, it.extension), duplicate = true) }
             val target = File(dir, "$id.$ext")
-            if (!target.exists() && !temp.renameTo(target)) throw FontUnavailable("\"$displayName\" could not be saved in the app's storage.")
-            File(dir, "$id.name").writeText(name)
-            synchronized(this) { cache.keys.removeAll { it.first == id } }
-            return ProjectFont(id, name, sha, ext)
+            if (!temp.renameTo(target)) throw FontUnavailable("\"$displayName\" could not be saved in the app's storage.")
+            writeName(id, name)
+            forget(id)
+            return FontImport(ProjectFont(id, name, sha, ext), duplicate = false)
         } finally {
             temp.delete()
+        }
+    }
+
+    /**
+     * Changes the name an imported font is shown with (TXT-15). Only the label file changes; the font file is untouched.
+     * Returns false if the font isn't there or the name is blank.
+     */
+    fun rename(id: String, name: String): Boolean {
+        val clean = name.trim().take(MAX_NAME)
+        if (clean.isEmpty() || fileOf(id) == null) return false
+        writeName(id, clean)
+        return true
+    }
+
+    /**
+     * Removes an imported font from the app's storage (TXT-15). Projects that use it then report it missing until it is
+     * imported again; the original file the owner picked was never touched. Returns false if nothing was removed.
+     */
+    fun delete(id: String): Boolean {
+        if (!BundledFonts.isImported(id)) return false
+        val file = fileOf(id) ?: return false
+        forget(id)
+        val ok = file.delete()
+        File(dir, "$id.name").delete()
+        return ok
+    }
+
+    @Synchronized
+    private fun forget(id: String) {
+        cache.snapshot().keys.filter { it.fontId == id }.forEach { cache.remove(it) }
+    }
+
+    /** Writes the shown name atomically (temp file, sync, rename). */
+    private fun writeName(id: String, name: String) {
+        val tmp = File(dir, "$id.name.tmp")
+        tmp.outputStream().use { it.write(name.toByteArray()); it.fd.sync() }
+        if (!tmp.renameTo(File(dir, "$id.name"))) {
+            tmp.delete()
+            throw FontUnavailable("The font's name could not be saved in the app's storage.")
         }
     }
 
@@ -122,5 +203,10 @@ class FontRegistry(private val assets: AssetManager, val dir: File) {
     companion object {
         const val ASSET_DIR = "fonts"
         const val MAX_BYTES = 30L * 1024 * 1024
+        /** Typefaces kept ready (a typeface per font and weight). */
+        const val MAX_TYPEFACES = 48
+        /** Bundled font files kept in memory at once. */
+        const val MAX_BUFFER_BYTES = 24 * 1024 * 1024
+        const val MAX_NAME = 60
     }
 }

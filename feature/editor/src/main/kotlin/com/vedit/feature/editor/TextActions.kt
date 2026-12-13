@@ -161,19 +161,74 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
         vm.launch { withContext(Dispatchers.IO) { presets.load() } }
     }
 
-    // ---- Fonts (TXT-02) -----------------------------------------------------------------------------
+    // ---- Fonts (TXT-02, TXT-15) ---------------------------------------------------------------------
+
+    /** Favourite and recent fonts, shared by every project. */
+    val fontLibrary: FontLibraryStore by lazy { FontLibraryStore(java.io.File(vm.context.filesDir, FontLibraryStore.FILE_NAME)) }
+
+    fun loadFontLibrary() {
+        vm.launch { withContext(Dispatchers.IO) { fontLibrary.load() } }
+    }
 
     /** Fonts to choose from: the bundled ones, then fonts imported on this phone. */
     fun fontChoices(): List<Pair<String, String>> = fontEntries().map { it.id to it.name }
 
-    /** The Fonts tab's fonts with their groups: bundled first, then the imported ones. */
-    fun fontEntries(): List<FontEntry> =
-        BundledFonts.ALL.map { FontEntry(it.id, it.name, it.category, imported = false) } +
-            renderer.fonts.imported().map { FontEntry(it.id, it.name, null, imported = true) }
+    /** Imported fonts listed from the app's storage; refreshed after an import, rename or delete. */
+    private var importedCache: List<FontEntry>? = null
+    val fontsVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
 
+    /** The Fonts tab's fonts with their groups: bundled first (the owner's order), then the imported ones. */
+    fun fontEntries(): List<FontEntry> {
+        val imported = importedCache ?: renderer.fonts.imported().map { FontEntry(it.id, it.name, null, imported = true) }.also { importedCache = it }
+        return BUNDLED_ENTRIES + imported
+    }
+
+    private fun fontsChanged() {
+        importedCache = null
+        fontsVersion.value++
+    }
+
+    /** Applies [id] to the selection, keeping every other style setting (one undo step), and records it as recent. */
     fun chooseFont(id: String) {
         recordFont(id)
         changeStyle { it.copy(fontId = id) }
+        vm.launch { withContext(Dispatchers.IO) { fontLibrary.used(id) } }
+    }
+
+    fun toggleFavorite(id: String) {
+        vm.launch {
+            val ok = withContext(Dispatchers.IO) { fontLibrary.toggleFavorite(id) }
+            if (!ok) vm.showMessage("The favourite fonts could not be saved: the app's storage could not be written.")
+        }
+    }
+
+    /** Renames an imported font's label; the font file is not changed. */
+    fun renameFont(id: String, name: String) {
+        vm.launch {
+            val ok = withContext(Dispatchers.IO) { try { renderer.fonts.rename(id, name) } catch (e: FontUnavailable) { false } }
+            if (ok) {
+                fontsChanged()
+                val s = vm.session
+                if (s != null && s.manifest.value.fonts.any { it.id == id }) {
+                    s.update { m -> m.copy(fonts = m.fonts.map { if (it.id == id) it.copy(name = name.trim()) else it }) }
+                }
+            } else {
+                vm.showMessage("The font could not be renamed: the app's storage could not be written.")
+            }
+        }
+    }
+
+    /**
+     * Removes an imported font from the app's storage. Projects that use it report it missing (never replaced by
+     * another font) until it is imported again.
+     */
+    fun deleteFont(id: String) {
+        vm.launch {
+            val name = renderer.fonts.nameOf(id) ?: id
+            val ok = withContext(Dispatchers.IO) { renderer.fonts.delete(id).also { if (it) fontLibrary.forget(id) } }
+            fontsChanged()
+            if (ok) vm.showInfo("Deleted the font \"$name\" from the app.") else vm.showMessage("The font \"$name\" could not be deleted.")
+        }
     }
 
     /** Imported fonts used by the project are listed in its manifest. */
@@ -187,7 +242,7 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
         s.update { m -> if (m.fonts.any { it.id == id }) m else m.copy(fonts = m.fonts + font) }
     }
 
-    /** Copies a picked TTF/OTF into app storage and applies it to the selection (if any). */
+    /** Copies a picked TTF/OTF into app storage (in the background) and applies it to the selection (if any). */
     fun importFont(uri: Uri) {
         vm.busy.value = "Importing font…"
         vm.launch {
@@ -204,9 +259,12 @@ class TextActions internal constructor(private val vm: EditorViewModel) {
             }
             vm.busy.value = null
             result.fold(
-                onSuccess = { font ->
+                onSuccess = { r ->
+                    fontsChanged()
+                    val font = r.font
                     if (selected()?.kind == ClipKind.TEXT || styleTarget() != null) chooseFont(font.id) else recordFont(font.id)
-                    vm.showInfo("Imported the font \"${font.name}\".")
+                    if (r.duplicate) vm.showInfo("\"${font.name}\" is already in My Fonts, so it was not imported again.")
+                    else vm.showInfo("Imported the font \"${font.name}\".")
                 },
                 onFailure = { vm.showMessage(it.message ?: "The font could not be imported.") },
             )

@@ -33,7 +33,44 @@ object Migrations {
         Migration(19, ::v19ToV20),
         Migration(20, ::v20ToV21),
         Migration(21, ::v21ToV22),
+        Migration(22, ::v22ToV23),
     )
+
+    /**
+     * TXT-15: v22 → v23 adds to every text style (a text clip's own, a subtitle track's) the font weight, strikethrough,
+     * text direction and gradient fill, written out as the values v22 drew: weight 400 (with Bold on top, as before),
+     * no strikethrough, direction from the text, no gradient. A v22 project opens exactly as it was. A v22 file whose
+     * styles already have any of the fields is refused.
+     */
+    fun v22ToV23(v22: JsonObject): JsonObject {
+        val tl = v22["timeline"] as? JsonObject ?: error("a format 22 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                if ("textStyle" in c) JsonObject(c + ("textStyle" to styleV23(c["textStyle"]))) else c
+            }
+            val withClips = t + ("clips" to JsonArray(clips))
+            JsonObject(if ("textStyle" in t) withClips + ("textStyle" to styleV23(t["textStyle"])) else withClips)
+        }
+        return JsonObject(v22 + ("schemaVersion" to JsonPrimitive(23)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
+
+    private fun styleV23(style: kotlinx.serialization.json.JsonElement?): kotlinx.serialization.json.JsonElement {
+        if (style == null || style is JsonNull) return JsonNull
+        val s = style as? JsonObject ?: error("a text style is not an object")
+        require(V23_STYLE_FIELDS.none { it in s }) { "a format 22 text style already has format 23 fields" }
+        return JsonObject(s + mapOf(
+            "weight" to JsonPrimitive(400),
+            "strikethrough" to JsonPrimitive(false),
+            "direction" to JsonPrimitive("AUTO"),
+            "gradient" to JsonPrimitive(false),
+            "gradientColors" to JsonArray(listOf(JsonPrimitive(0xFFFFEB3B), JsonPrimitive(0xFFFF4081))),
+            "gradientAngle" to JsonPrimitive(0.0),
+        ))
+    }
+
+    private val V23_STYLE_FIELDS = listOf("weight", "strikethrough", "direction", "gradient", "gradientColors", "gradientAngle")
 
     /**
      * TXT-14: v21 → v22 lets a text clip last the whole video: every clip gets `lasting` false, so a v21 project opens

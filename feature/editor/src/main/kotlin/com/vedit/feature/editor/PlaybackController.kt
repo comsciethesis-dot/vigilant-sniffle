@@ -88,10 +88,15 @@ class PlaybackController(context: Context, private val scope: CoroutineScope) {
     private val audio = AudioPlayer(context)
     private val choreographer by lazy { Choreographer.getInstance() }
     private val trim = object : ComponentCallbacks2 {
-        override fun onTrimMemory(level: Int) = renderer.onTrimMemory(level)
+        override fun onTrimMemory(level: Int) {
+            renderer.onTrimMemory(level)
+            // Fonts not used by a laid-out text load again when next needed (TXT-15).
+            @Suppress("DEPRECATION")
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) com.vedit.engine.render.text.TextRenderer.get(appContext).fonts.trim()
+        }
         override fun onConfigurationChanged(newConfig: Configuration) = Unit
         @Deprecated("Deprecated in Java")
-        override fun onLowMemory() = renderer.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+        override fun onLowMemory() = onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
     }
     private val appContext = context.applicationContext
 

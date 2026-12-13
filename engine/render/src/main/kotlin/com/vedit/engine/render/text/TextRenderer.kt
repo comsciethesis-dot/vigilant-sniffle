@@ -4,27 +4,33 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.text.Layout
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.util.LruCache
 import com.vedit.core.model.text.TextAlign
+import com.vedit.core.model.text.TextDirection
 import com.vedit.core.model.text.TextStyle
 import com.vedit.core.model.text.anim.PieceUnit
 import com.vedit.core.model.text.anim.TextPieces
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * What to lay out: the words, their style, and the width at which lines wrap, all in reference units
@@ -117,6 +123,7 @@ class TextBlock internal constructor(
         c.translate(textLeft, textLeft)
         val stroke = (s.strokeWidth * size).toFloat()
         paint.isUnderlineText = s.underline
+        paint.isStrikeThruText = s.strikethrough
         if (s.glow && s.glowSize > 0 && s.glowIntensity > 0) {
             // A blurred, coloured copy of the outlined letters behind everything else (M3 Part B2). The blur
             // radius is in reference units and follows the canvas scale, as every other length here.
@@ -154,15 +161,24 @@ class TextBlock internal constructor(
         c.restore()
     }
 
-    /** The letters themselves (and their underline), on a canvas in block reference units. */
+    /**
+     * The letters themselves (and their underline and strikethrough), on a canvas in block reference units: in the
+     * text colour, or the gradient across the text's own box (TXT-15), so preview, export and animated pieces share it.
+     */
     internal fun drawFront(c: Canvas) {
         val s = spec.style
         c.save()
         c.translate(textLeft, textLeft)
         paint.isUnderlineText = s.underline
+        paint.isStrikeThruText = s.strikethrough
         paint.style = Paint.Style.FILL
-        paint.color = withAlpha(s.color, s.textOpacity)
-        layout.draw(c)
+        if (s.gradient && s.gradientColors.size >= 2) {
+            paint.color = withAlpha(0xFFFFFFFF, s.textOpacity)
+            paint.shader = gradient(s, layout.width.toFloat(), layout.height.toFloat())
+        } else {
+            paint.color = withAlpha(s.color, s.textOpacity)
+        }
+        try { layout.draw(c) } finally { paint.shader = null }
         c.restore()
     }
 
@@ -171,6 +187,18 @@ class TextBlock internal constructor(
         const val GLOW_SPREAD = 0.5f
         /** BlurMaskFilter needs a radius above 0. */
         const val MIN_BLUR = 0.01f
+    }
+
+    /** A linear gradient through the centre of a [w]×[h] box at the style's angle, reaching its corners. */
+    private fun gradient(s: TextStyle, w: Float, h: Float): LinearGradient {
+        val a = Math.toRadians(s.gradientAngle)
+        val dx = cos(a).toFloat()
+        val dy = sin(a).toFloat()
+        val half = (abs(w * dx) + abs(h * dy)) / 2f
+        val cx = w / 2f
+        val cy = h / 2f
+        val colours = IntArray(s.gradientColors.size) { s.gradientColors[it].toInt() }
+        return LinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half, colours, null, Shader.TileMode.CLAMP)
     }
 
     private fun withAlpha(argb: Long, opacity: Double): Int {
@@ -202,7 +230,7 @@ class TextRenderer(val fonts: FontRegistry) {
     fun block(spec: TextSpec): TextBlock {
         blocks.get(spec)?.let { return it }
         val s = spec.style
-        val font = fonts.choose(s.fontId, s.bold)
+        val font = fonts.choose(s.fontId, s.bold, s.weight)
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             typeface = font.typeface
             textSize = s.size.toFloat()
@@ -211,13 +239,15 @@ class TextRenderer(val fonts: FontRegistry) {
             textSkewX = if (s.italic) -0.22f else 0f
             hinting = Paint.HINTING_OFF
             isUnderlineText = s.underline
+            isStrikeThruText = s.strikethrough
         }
         // Always a Spannable, so animated pieces can hide the other characters without a new layout.
         val text = SpannableString(s.textCase.apply(spec.text))
         val desired = ceil(StaticLayout.getDesiredWidth(text, paint)).toInt()
         val width = max(1, min(desired, spec.wrapWidth))
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
-            .setAlignment(when (s.align) { TextAlign.LEFT -> Layout.Alignment.ALIGN_NORMAL; TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER; TextAlign.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE })
+            .setAlignment(alignmentOf(s))
+            .setTextDirection(when (s.direction) { TextDirection.AUTO -> TextDirectionHeuristics.FIRSTSTRONG_LTR; TextDirection.LTR -> TextDirectionHeuristics.LTR; TextDirection.RTL -> TextDirectionHeuristics.RTL })
             .setLineSpacing(0f, s.lineSpacing.toFloat())
             .setIncludePad(true)
             .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
@@ -234,6 +264,16 @@ class TextRenderer(val fonts: FontRegistry) {
         layoutsMade++
         blocks.put(spec, block)
         return block
+    }
+
+    /** Left and Right mean the screen's left and right in every direction (with right to left, "normal" is the right). */
+    private fun alignmentOf(s: TextStyle): Layout.Alignment {
+        val rtl = s.direction == TextDirection.RTL
+        return when (s.align) {
+            TextAlign.LEFT -> if (rtl) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
+            TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
+            TextAlign.RIGHT -> if (rtl) Layout.Alignment.ALIGN_NORMAL else Layout.Alignment.ALIGN_OPPOSITE
+        }
     }
 
     private data class PieceKey(val spec: TextSpec, val unit: PieceUnit, val canvasW: Double, val canvasH: Double)

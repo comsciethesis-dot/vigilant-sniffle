@@ -1,8 +1,22 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, TXT-14 lasting text, 0.11.4-lasting, on `claude/project-thread-8ajz3n` (built on PR #38's branch)._
+_Last updated: 2026-12-13, TXT-15 font library, 0.12.0-fonts, on `claude/project-thread-msr6yy` (built on `main` with PR #39)._
 
 ## Where milestone work stopped
+
+## Font library (TXT-15), 0.12.0-fonts
+
+Owner request 2026-12-13. Design: DECISIONS.md 2026-12-13 "Font library (TXT-15)"; the fonts: docs/FONTS.md. What builds: `:core:model` and `:core:project` compile and all their tests pass locally (489 and 123, JVM, through a side settings file; no Android SDK here), including `BundledFontsTest` 5/5 and `ManifestV23Test` 3/3. Android modules build only on CI: CI run 49119464593 (commit d3bdb54, 0.12.0-fonts): unit 979 tests, 975 passed, 0 failed, 4 skipped; emulator 80 tests, 78 passed, 0 failed, 2 skipped (both `FontParityTest` tests passed; their PSNR values were not in the log filter, added now); APK 80,942,681 bytes. Light theme: the owner chose to keep dark only (2026-12-13). Exact next step: merge the PR when the run on its last commit is green, then the phone checks below.
+
+Phone checks for the owner (GT 50 Pro):
+1. Add a text, open Style › Fonts: chips All, Favourites, Recent, My Fonts and the ten groups; every tile is drawn in its own font; scrolling the 150 fonts stays smooth.
+2. Tap a few fonts: the preview changes at once; colour, outline, shadow and size stay as they were. Undo goes back one font at a time.
+3. Star two fonts, close and reopen the app: they are under Favourites; the fonts you used are under Recent.
+4. Search "script", try A–Z, and **My text** (tiles show your words).
+5. Import a TTF and an OTF: they appear under My Fonts; import the same file again: "already in My Fonts". Rename one (⋮ › Rename), delete the other (⋮ › Delete).
+6. Styles › Bold italic: Weight slider on Montserrat (smooth from Thin to Black) and on Lato (switches to Bold at 600); Strikethrough. Styles › Gradient: pick Fire, change a colour, add a colour, turn the angle. Spacing › Direction Right to left with Arabic or Hebrew text.
+7. Export at 1080p and 4K (if offered) with several fonts, a gradient and an animated text: the video matches the preview, nothing clipped.
+8. Settings › About › Open-source licences lists the fonts with their licences. Note the APK size against the previous one.
 
 ## Lasting text (TXT-14), 0.11.4-lasting
 
