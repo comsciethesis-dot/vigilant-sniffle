@@ -1,5 +1,6 @@
 package com.vedit.feature.editor
 
+import com.vedit.core.ui.FitText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -201,9 +202,10 @@ private fun EffectTile(vm: EditorViewModel, def: EffectDef, selected: Boolean, b
             EffectMovingTile(vm, def)
             if (bookmarked) Icon(Icons.Outlined.Bookmark, contentDescription = null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(14.dp), tint = Color.White)
         }
-        Text(
+        // Fits without breaking a word at any font size (UI-09; long single words such as "Letterbox").
+        FitText(
             if (showGroup) "${def.name} · ${def.group.label}" else def.name, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            textAlign = TextAlign.Center,
             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
         )
     }
