@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PR #41)._
+_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PR #42)._
 
 ## Where milestone work stopped
 
@@ -15,6 +15,23 @@ Phone checks for the owner (GT 50 Pro):
 4. Tap None: the effect is gone and the clip is selected again.
 5. Export a short video with a few Style effects: the exported video looks like the preview (Light Rays, Bokeh, CRT TV, Watercolor are good ones to compare).
 6. Play a clip with Oil Paint or Light Rays at 1080p: playback stays smooth (no new stutter compared with other effects).
+
+## Caption languages and bigger Whisper models (AI-03, AI-01), 0.12.3-langs
+
+The owner's answer 2026-12-13. Design: DECISIONS.md 2026-12-13 "Caption languages and every Whisper size". What builds: nothing locally (Google's Maven is blocked in this session); CI run 49143654268 (commit 58ce500, 0.12.3-langs, with main's app icon merged in): unit 988 tests, 984 passed, 0 failed, 4 skipped; emulator 81 tests, 79 passed, 0 failed, 2 skipped (`SpeechJobsTest.whisperCaptionsKeepOneLanguage`: Whisper tiny in 1.87 s, both pieces English, the chosen-English run too). Exact next step: merge PR #42.
+
+Phone checks for the owner (GT 50 Pro):
+1. Select the song clip, tap **Auto captions**: the toolbar shows Auto, Filipino, English and more. Tap **Filipino**: captions come out in Filipino. Tap Auto captions again: Filipino is marked.
+2. Import `sherpa-onnx-whisper-small.tar.bz2` (from sherpa-onnx's GitHub releases, asr-models) in AI Studio: it imports and loads; captions on the same song are better than with tiny. Note how long they take.
+3. Optional: import medium or large-v3 (or turbo): the import message warns that it is slow. Caption a 10-second clip and note how long it takes and whether the phone gets warm.
+
+## Auto captions fix (AI-03), 0.12.2-captions
+
+The owner's report 2026-12-13 (captions on a Tagalog song looked wrong). Design: DECISIONS.md 2026-12-13 "Auto captions keep one language". What builds: CI only; green in run 49143654268 with the language work (PR #42). New tests: `SpeechCleanupTest` (JVM, 4), emulator `SpeechJobsTest.whisperCaptionsKeepOneLanguage`. Exact next step: merge PR #42.
+
+Phone checks for the owner (GT 50 Pro):
+1. Run Auto captions again on the same song clip with Whisper tiny: every caption is in Tagalog-looking words (no Japanese, Korean or Vietnamese pieces), no "[Music]", "*sad*" or "kong kong kong" captions. Expect the words themselves to still be wrong in places: that is the tiny model on singing.
+2. Run Auto captions on a clip of ordinary speech (English, then Tagalog): captions as good as before or better, and the timing still follows the voice.
 
 ## App icon (Iso Stack), 0.12.1-icon
 
