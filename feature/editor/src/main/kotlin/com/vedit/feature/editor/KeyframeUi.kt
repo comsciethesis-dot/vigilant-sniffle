@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,7 @@ const val CURVE_EDITOR_TAG = "curve-editor"
 internal fun KeyframeTools(vm: EditorViewModel) {
     val k = vm.keyframes
     val kf = k.selected() ?: return
-    for (e in listOf(Easing.LINEAR, Easing.EASE_IN, Easing.EASE_OUT, Easing.EASE_IN_OUT)) {
+    for (e in Easing.PRESETS) {
         Tool(Icons.Outlined.ShowChart, e.label, selected = kf.easing == e) { k.setEasing(e) }
     }
     Tool(Icons.Outlined.ShowChart, "Custom curve", selected = kf.easing == Easing.CUSTOM, onClick = k::openCurve)
@@ -96,15 +97,22 @@ internal fun KeyframeClipTools(vm: EditorViewModel) {
 }
 
 /**
- * The curve editor (KF-07), in place of the toolbar: the selected keyframe's timing curve from (0, 0) to (1, 1)
- * with its two control points to drag, preset chips, and ✓ to close. Time runs left to right, progress bottom to
- * top; both stay in the square, so the motion never overshoots. A drag shows live and is one undo step.
+ * The curve editor (KF-07, KF-10), in place of the toolbar: the timing curve of the selected keyframe's segment (from it
+ * to the next keyframe) with its two control points to drag, preset chips, and ✓ to close. Time runs left to right and
+ * stays in 0..1; progress runs bottom to top and may leave the square (the shaded band) by [CURVE_VIEW_MIN] below and up
+ * to [CURVE_VIEW_MAX] above, for overshoot and anticipation. A drag shows live and is one undo step.
  */
 @Composable
 internal fun CurveEditorPanel(vm: EditorViewModel) {
     val k = vm.keyframes
+    // Observed here, so a preset or a drag redraws the panel (it takes only the view model, so its caller skips it).
+    val session = vm.session ?: return
+    session.manifest.collectAsState().value
     val kf = k.selected() ?: return
+    val next = k.nextAfterSelected()
     val stored = kf.timing
+    // The gesture handler outlives recompositions: it reads the latest curve, not the one it started with.
+    val latest by rememberUpdatedState(stored)
     var dragging by remember(kf) { mutableStateOf<BezierCurve?>(null) }
     val curve = dragging ?: stored
     val colors = MaterialTheme.colorScheme
@@ -112,7 +120,14 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
         Modifier.testTag(CURVE_EDITOR_TAG).fillMaxWidth().height(CURVE_PANEL_HEIGHT).background(colors.surfaceContainerLow).padding(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Custom curve", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("Custom curve", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (next == null) "Last keyframe: the curve shapes the motion to a keyframe added after it"
+                    else "To the next keyframe, %.2f s later".format(java.util.Locale.ROOT, (next.offsetUs - kf.offsetUs) / 1_000_000.0),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
             IconButton(onClick = k::closeCurve) { Icon(Icons.Outlined.Check, contentDescription = "Done with the curve") }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -123,19 +138,17 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                         var which = 0
                         detectDragGestures(
                             onDragStart = { p ->
-                                val c = dragging ?: stored
-                                val d1 = hypot(p.x - c.x1.toFloat() * size.width, p.y - (1 - c.y1.toFloat()) * size.height)
-                                val d2 = hypot(p.x - c.x2.toFloat() * size.width, p.y - (1 - c.y2.toFloat()) * size.height)
-                                which = if (d1 <= d2) 1 else 2
+                                val c = dragging ?: latest
+                                fun dist(x: Double, y: Double) = hypot(p.x - x.toFloat() * size.width, p.y - curveViewY(y) * size.height)
+                                which = if (dist(c.x1, c.y1) <= dist(c.x2, c.y2)) 1 else 2
                                 dragging = c
                             },
                             onDragEnd = { dragging?.let { k.setEasing(Easing.CUSTOM, it) }; dragging = null },
                             onDragCancel = { dragging = null },
                         ) { change, _ ->
                             change.consume()
-                            val x = (change.position.x / size.width).toDouble().coerceIn(0.0, 1.0)
-                            val y = (1 - change.position.y / size.height).toDouble().coerceIn(0.0, 1.0)
-                            val c = dragging ?: stored
+                            val (x, y) = curvePointAt(change.position.x / size.width, change.position.y / size.height)
+                            val c = dragging ?: latest
                             dragging = if (which == 1) c.copy(x1 = x, y1 = y) else c.copy(x2 = x, y2 = y)
                         }
                     },
@@ -143,16 +156,20 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                 Canvas(Modifier.fillMaxHeight().aspectRatio(1f)) {
                     val w = size.width
                     val h = size.height
-                    fun pt(x: Double, y: Double) = Offset((x * w).toFloat(), ((1 - y) * h).toFloat())
-                    drawRect(colors.surfaceContainerHighest)
-                    for (i in 1..3) {
-                        drawLine(colors.outlineVariant, Offset(w * i / 4, 0f), Offset(w * i / 4, h), 1f)
-                        drawLine(colors.outlineVariant, Offset(0f, h * i / 4), Offset(w, h * i / 4), 1f)
+                    fun pt(x: Double, y: Double) = Offset((x * w).toFloat(), curveViewY(y) * h)
+                    drawRect(colors.surfaceContainer)
+                    // The unit square: progress from this keyframe's value (0) to the next one's (1).
+                    drawRect(colors.surfaceContainerHighest, topLeft = pt(0.0, 1.0), size = androidx.compose.ui.geometry.Size(w, curveViewY(0.0) * h - curveViewY(1.0) * h))
+                    for (i in 1..3) drawLine(colors.outlineVariant, Offset(w * i / 4, 0f), Offset(w * i / 4, h), 1f)
+                    for (i in -2..6) {
+                        val y = i / 4.0
+                        if (y < CURVE_VIEW_MIN || y > CURVE_VIEW_MAX) continue
+                        drawLine(if (i == 0 || i == 4) colors.outline else colors.outlineVariant, pt(0.0, y), pt(1.0, y), if (i == 0 || i == 4) 2f else 1f)
                     }
                     val path = Path()
-                    for (i in 0..48) {
-                        val x = i / 48.0
-                        val p = pt(x, curve.progress(x))
+                    for (i in 0..96) {
+                        val x = i / 96.0
+                        val p = pt(x, curve.progress(x).coerceIn(CURVE_VIEW_MIN, CURVE_VIEW_MAX))
                         if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
                     }
                     drawLine(colors.outline, pt(0.0, 0.0), pt(curve.x1, curve.y1), 2f)
@@ -162,7 +179,7 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
                     drawCircle(colors.tertiary, 9.dp.toPx(), pt(curve.x2, curve.y2))
                 }
             }
-            // Scrolls: five chips are taller than the panel.
+            // Scrolls: the chips are taller than the panel.
             Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for ((label, preset) in CURVE_PRESETS) {
                     FilterChip(selected = curve == preset, onClick = { k.setEasing(Easing.CUSTOM, preset) }, label = { Text(label) })
@@ -172,10 +189,24 @@ internal fun CurveEditorPanel(vm: EditorViewModel) {
     }
 }
 
-private val CURVE_PRESETS = listOf(
-    "Linear" to BezierCurve.LINEAR, "Ease in" to BezierCurve.EASE_IN, "Ease out" to BezierCurve.EASE_OUT,
-    "Ease in-out" to BezierCurve.EASE_IN_OUT, "Smooth" to BezierCurve(0.25, 0.1, 0.25, 1.0),
-)
+/** How far the curve editor shows (and lets a control point go) below 0 and above 1. */
+const val CURVE_VIEW_MIN = -0.6
+const val CURVE_VIEW_MAX = 1.6
+
+/** Progress [y] as a fraction of the editor's height from the top. */
+internal fun curveViewY(y: Double): Float = ((CURVE_VIEW_MAX - y) / (CURVE_VIEW_MAX - CURVE_VIEW_MIN)).toFloat()
+
+/**
+ * The control point under a touch at [fx], [fy] (fractions of the editor's width and height from the top-left): time
+ * clamped to 0..1, progress to the visible range, so overshoot is allowed but time never runs backwards.
+ */
+internal fun curvePointAt(fx: Float, fy: Float): Pair<Double, Double> {
+    val x = fx.toDouble().coerceIn(0.0, 1.0)
+    val y = (CURVE_VIEW_MAX - fy * (CURVE_VIEW_MAX - CURVE_VIEW_MIN)).coerceIn(CURVE_VIEW_MIN, CURVE_VIEW_MAX)
+    return x to y
+}
+
+private val CURVE_PRESETS = BezierCurve.PRESETS + ("Smooth" to BezierCurve(0.25, 0.1, 0.25, 1.0))
 
 private fun curveDescription(c: BezierCurve): String = "Control points %.2f, %.2f and %.2f, %.2f".format(java.util.Locale.ROOT, c.x1, c.y1, c.x2, c.y2)
 

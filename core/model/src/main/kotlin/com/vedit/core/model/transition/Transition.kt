@@ -31,7 +31,7 @@ data class Transition(
     fun settings(): Map<String, Double> = def?.normalized(values) ?: values
 
     /** Progress (0..1) after easing, for a raw time fraction [x]. */
-    fun eased(x: Double): Double = easing.curve(null).progress(x)
+    fun eased(x: Double): Double = easing.curve(null).progress(x).coerceIn(0.0, 1.0)
 
     /** A number that depends only on the transition's clips, for random patterns (dissolve, glitch). */
     val seed: Int get() = (fromClipId + "|" + toClipId).hashCode() and 0x7fffffff

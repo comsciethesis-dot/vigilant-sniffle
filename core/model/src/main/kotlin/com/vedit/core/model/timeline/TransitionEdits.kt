@@ -73,7 +73,7 @@ object TransitionEdits {
         change(t, fromClipId) { p -> p.transition.copy(durationUs = fit(fm, durationUs, Transitions.maxDurationUs(p.from, p.to))) }
 
     fun setEasing(t: Timeline, fromClipId: String, easing: Easing): EditResult {
-        if (easing == Easing.CUSTOM) return rejected("Transitions use the four preset curves.")
+        if (easing == Easing.CUSTOM || easing == Easing.OVERSHOOT) return rejected("Transitions use the four preset curves.")
         return change(t, fromClipId) { it.transition.copy(easing = easing) }
     }
 

@@ -79,20 +79,11 @@ object Keyframes {
      * null when there are none. Exactly a keyframe's values at its offset; held before the first and after
      * the last; between two keyframes, the first one's easing gives the progress and every value moves by
      * that progress. Rotation moves by its raw values (M3 Part C2): 0 to 1080 is three full turns, CapCut-style.
+     * Evaluated by the animation engine (KF-09, [com.vedit.core.model.animation.LayerTracks]); a clip keeps its tracks
+     * built ([com.vedit.core.model.timeline.Clip.motion]), so drawing a frame doesn't rebuild them.
      */
-    fun valuesAt(keyframes: List<Keyframe>, localUs: Long): KeyValues? {
-        if (keyframes.isEmpty()) return null
-        val first = keyframes.first()
-        if (localUs <= first.offsetUs) return first.values
-        val last = keyframes.last()
-        if (localUs >= last.offsetUs) return last.values
-        val i = keyframes.indexOfLast { it.offsetUs <= localUs }
-        val a = keyframes[i]
-        val b = keyframes[i + 1]
-        if (localUs == a.offsetUs) return a.values
-        val f = (localUs - a.offsetUs).toDouble() / (b.offsetUs - a.offsetUs)
-        return lerp(a.values, b.values, a.timing.progress(f))
-    }
+    fun valuesAt(keyframes: List<Keyframe>, localUs: Long): KeyValues? =
+        com.vedit.core.model.animation.LayerTracks.of(keyframes).valuesAt(localUs)
 
     /**
      * Only the volume of [valuesAt] (KF-04), without building the other values: the mixer calls this every 64 samples
@@ -109,23 +100,8 @@ object Keyframes {
         val b = keyframes[i + 1]
         if (localUs == a.offsetUs) return a.values.volume
         val f = (localUs - a.offsetUs).toDouble() / (b.offsetUs - a.offsetUs)
-        return AudioGain.lerpDb(a.values.volume, b.values.volume, a.timing.progress(f))
-    }
-
-    /** Values [p] of the way from [a] to [b]; the volume in decibels ([AudioGain.lerpDb]). */
-    fun lerp(a: KeyValues, b: KeyValues, p: Double): KeyValues {
-        if (p <= 0.0) return a
-        if (p >= 1.0) return b
-        fun l(u: Double, v: Double) = u + (v - u) * p
-        return KeyValues(
-            x = l(a.x, b.x), y = l(a.y, b.y), scale = l(a.scale, b.scale), scaleX = l(a.scaleX, b.scaleX), scaleY = l(a.scaleY, b.scaleY),
-            rotation = l(a.rotation, b.rotation),
-            opacity = l(a.opacity, b.opacity),
-            crop = CropRect(l(a.crop.left, b.crop.left), l(a.crop.top, b.crop.top), l(a.crop.right, b.crop.right), l(a.crop.bottom, b.crop.bottom)),
-            // Volume moves evenly in decibels, so a fade by keyframes sounds smooth and reaches true silence at 0% (KF-04).
-            volume = AudioGain.lerpDb(a.volume, b.volume, p),
-            params = KeyValues.lerpParams(a.params, b.params, p),
-        )
+        // The same progress as the picture's, overshoot included (KF-09); allocation-free.
+        return AudioGain.lerpDbOver(a.values.volume, b.values.volume, a.timing.progress(f))
     }
 
     /**
@@ -136,7 +112,9 @@ object Keyframes {
      */
     fun cut(keyframes: List<Keyframe>, atUs: Long): Pair<List<Keyframe>, List<Keyframe>> {
         if (keyframes.isEmpty()) return emptyList<Keyframe>() to emptyList()
-        val values = valuesAt(keyframes, atUs)!!
+        // Unclamped: with an overshooting curve the cut keyframe holds the value the motion passes through, even past
+        // a limit, so both halves trace exactly the same motion (the limits apply when drawing).
+        val values = com.vedit.core.model.animation.LayerTracks.of(keyframes).valuesAt(atUs, clampToLimits = false)!!
         val before = keyframes.filter { it.offsetUs < atUs }.toMutableList()
         val after = keyframes.filter { it.offsetUs > atUs }.map { it.copy(offsetUs = it.offsetUs - atUs) }
         val exact = keyframes.firstOrNull { it.offsetUs == atUs }

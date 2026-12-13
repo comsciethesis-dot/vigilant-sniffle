@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
@@ -125,6 +126,8 @@ class EditorKeyframeTest {
 
         tool("Ease out")
         assertEquals(Easing.EASE_OUT, video().keyframes.last().easing)
+        tool("Overshoot")
+        assertEquals(Easing.OVERSHOOT, video().keyframes.last().easing)
         tool("Ease in-out")
         assertEquals(Easing.EASE_IN_OUT, video().keyframes.last().easing)
 
@@ -154,6 +157,18 @@ class EditorKeyframeTest {
         val first = video().keyframes.first()
         assertEquals(Easing.CUSTOM, first.easing)
         assertEquals(BezierCurve(0.25, 0.1, 0.25, 1.0), first.curve)
+        // KF-10: bound to the segment to the next keyframe; the Overshoot preset and a drag above the square overshoot.
+        compose.onNodeWithText("To the next keyframe, 2.00 s later").assertExists()
+        compose.onNode(hasClickAction() and hasText("Overshoot")).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(BezierCurve.OVERSHOOT, video().keyframes.first().curve)
+        compose.onNodeWithContentDescription("Curve").performTouchInput {
+            swipe(Offset(0.64f * width, curveViewY(1.0) * height), Offset(0.7f * width, 0f), 300)
+        }
+        compose.waitForIdle()
+        val dragged = checkNotNull(video().keyframes.first().curve)
+        assertTrue("dragged above the square: $dragged", dragged.y2 > 1.5 && dragged.x2 in 0.0..1.0)
+        assertEquals("the other point stays", BezierCurve.OVERSHOOT.y1, dragged.y1, 0.0)
         compose.onNodeWithContentDescription("Done with the curve").performClick()
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodes(hasTestTag(CURVE_EDITOR_TAG)).fetchSemanticsNodes().size)

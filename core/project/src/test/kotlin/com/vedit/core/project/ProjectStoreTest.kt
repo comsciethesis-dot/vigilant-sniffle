@@ -120,7 +120,7 @@ class ProjectStoreTest {
     @Test fun newerManifestIsRefusedAndLeftUntouched() {
         val store = env.store()
         val p = store.create("Future", sampleSettings)
-        val newer = store.readManifestBytes(p.id).toString(Charsets.UTF_8).replace("\"schemaVersion\": 18", "\"schemaVersion\": 19")
+        val newer = store.readManifestBytes(p.id).toString(Charsets.UTF_8).replace("\"schemaVersion\": 19", "\"schemaVersion\": 20")
         store.manifestFile(p.id).writeText(newer)
         val r = store.load(p.id) as LoadResult.Failed
         assertTrue(r.error is ManifestException.NewerVersion)

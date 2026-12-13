@@ -123,6 +123,12 @@ data class Clip(
 ) {
     val durationUs: Long get() = endUs - startUs
 
+    /**
+     * [keyframes] as the animation engine's property tracks (KF-09), built once per clip (a clip is immutable) instead
+     * of once per frame. Not saved and not part of equality: it is derived from [keyframes].
+     */
+    val motion: com.vedit.core.model.animation.LayerTracks by lazy { com.vedit.core.model.animation.LayerTracks.of(keyframes) }
+
     /** The fade in that is heard: [fadeInUs], at most half the clip (a trim can make the clip shorter than its fades). */
     val fadeInHeardUs: Long get() = fadeInUs.coerceIn(0, durationUs / 2)
     val fadeOutHeardUs: Long get() = fadeOutUs.coerceIn(0, durationUs / 2)
@@ -157,7 +163,7 @@ data class Clip(
      * [visual] itself when the clip has no keyframes. The preview and the export both draw this.
      */
     fun visualAt(timeUs: Long): ClipVisual =
-        if (keyframes.isEmpty()) visual else Keyframes.valuesAt(keyframes, timeUs - startUs)!!.applyTo(visual)
+        if (keyframes.isEmpty()) visual else motion.valuesAt(timeUs - startUs)!!.applyTo(visual)
 
     /**
      * What the renderer draws at [timeUs]: [visualAt] plus stabilization (VID-16), which moves and shrinks the crop
@@ -174,7 +180,7 @@ data class Clip(
 
     /** The animated values at [timeUs]: the look's ([visualAt] without the rest of the look) and the volume. */
     fun valuesAt(timeUs: Long): KeyValues =
-        if (keyframes.isEmpty()) KeyValues.of(visual, volume, videoEffect?.values.orEmpty()) else Keyframes.valuesAt(keyframes, timeUs - startUs)!!
+        if (keyframes.isEmpty()) KeyValues.of(visual, volume, videoEffect?.values.orEmpty()) else motion.valuesAt(timeUs - startUs)!!
 
     /** An effect clip (FX-01). */
     val isEffect: Boolean get() = kind == ClipKind.EFFECT
