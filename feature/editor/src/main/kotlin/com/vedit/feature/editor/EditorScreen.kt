@@ -283,7 +283,7 @@ private fun Editor(vm: EditorViewModel, session: ProjectSession, onBack: () -> U
     photoDuration?.let { id ->
         val clip = manifest.timeline.clip(id)
         if (clip == null) photoDuration = null else TextInputDialog(
-            "Photo duration", "Seconds", "%.2f".format(java.util.Locale.ROOT, clip.durationUs / 1_000_000.0), "Set",
+            if (clip.isColor) "Colour clip duration" else "Photo duration", "Seconds", "%.2f".format(java.util.Locale.ROOT, clip.durationUs / 1_000_000.0), "Set",
             onConfirm = { text -> photoDuration = null; vm.actions.setPhotoDuration(id, (text.replace(',', '.').toDouble() * 1_000_000).toLong()) },
             onDismiss = { photoDuration = null },
             validate = { text ->

@@ -35,6 +35,7 @@ import com.vedit.core.model.Fingerprint
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.MediaMetadata
 import com.vedit.core.model.MediaType
+import com.vedit.core.model.timeline.ClipKind
 import com.vedit.core.model.timeline.TrackKind
 import com.vedit.core.project.BackupManager
 import com.vedit.core.project.LoadResult
@@ -68,7 +69,7 @@ import java.util.UUID
 /**
  * The new project (PRJ-01, MED-01, PRJ-22) on the real projects screen: New project shows the sheet (shape and canvas
  * colour); its Add videos and photos opens the system photo picker; cancelling creates nothing; Add creates the project
- * with the picks in order on the main track and opens the editor; Start with just the colour makes an empty project. The picker is replaced by a recording registry, and the
+ * with the picks in order on the main track and opens the editor; Start with this colour makes a project with a colour clip. The picker is replaced by a recording registry, and the
  * prober by a description of each file, since Robolectric can't decode media.
  */
 @RunWith(AndroidJUnit4::class)
@@ -124,7 +125,7 @@ class NewProjectFlowTest {
         newProject()
         compose.waitForIdle()
         compose.onNodeWithTag(NEW_PROJECT_SHEET_TAG).assertExists()
-        compose.onNodeWithText("Background colour").assertExists()
+        compose.onNodeWithText("Or start with a colour").assertExists()
         assertTrue("nothing launched before the sheet's choice", registry.launches.isEmpty())
         pickMedia()
         val launch = registry.launches.single()
@@ -151,21 +152,30 @@ class NewProjectFlowTest {
         assertTrue(opened.isEmpty())
     }
 
-    /** PRJ-22: 9:16, a hex colour, Start with just the colour: an empty 1080 × 1920 project on that colour opens. */
-    @Test fun startingWithJustAColourMakesAnEmptyPortraitProjectOnThatColour() {
+    /**
+     * PRJ-22, PRJ-23: 9:16, a hex colour, Start with this colour: a 1080 × 1920 project opens with a 5 s colour clip of that
+     * colour on its main track, on a black canvas.
+     */
+    @Test fun startingWithAColourMakesAPortraitProjectWithAColourClip() {
         newProject()
         compose.waitForIdle()
         compose.onNodeWithText("9:16 portrait").performScrollTo().performClick()
-        compose.onNode(hasContentDescription("Background hex colour") and hasSetTextAction()).performScrollTo().performTextReplacement("#FF5500")
+        compose.onNode(hasContentDescription("Colour clip hex colour") and hasSetTextAction()).performScrollTo().performTextReplacement("#FF5500")
         compose.waitForIdle()
-        compose.onNodeWithText("Start with just the colour").performScrollTo().performClick()
+        compose.onNodeWithText("Start with this colour").performScrollTo().performClick()
         waitFor { opened.isNotEmpty() }
         val m = (offMain { repo.load(opened.single()) } as LoadResult.Loaded).manifest
         assertEquals(1080, m.settings.resolution.width)
         assertEquals(1920, m.settings.resolution.height)
         assertEquals(false, m.settings.originalAspect)
-        assertEquals(CanvasColor.rgb(255, 85, 0), m.settings.backgroundColor)
-        assertTrue(m.timeline.isEmpty)
+        assertEquals("the canvas stays black", CanvasColor.BLACK, m.settings.backgroundColor)
+        val main = m.timeline.tracksOf(TrackKind.VIDEO).last()
+        val colour = main.clips.single()
+        assertEquals(ClipKind.COLOR, colour.kind)
+        assertEquals(CanvasColor.rgb(255, 85, 0), colour.color)
+        assertEquals(0L, colour.startUs)
+        assertEquals(5_000_000L, colour.endUs)
+        assertEquals(1, m.timeline.clipCount)
         assertTrue(registry.launches.isEmpty())
         // The next new project starts from this choice.
         val s = offMain { settings.current() }
@@ -180,7 +190,7 @@ class NewProjectFlowTest {
         val first = describe("c-first.mp4", MediaType.VIDEO, 1080, 1920, 29.97, 4_000_000)
         newProject()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Background Teal").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Colour clip Teal").performScrollTo().performClick()
         pickMedia()
         // The order the picker returns is the order on the timeline (not alphabetical).
         compose.runOnIdle { registry.dispatchResult(registry.launches.single().requestCode, listOf(first, second, photo)) }
@@ -203,8 +213,9 @@ class NewProjectFlowTest {
         assertEquals(1920, m.settings.resolution.height)
         assertTrue(m.settings.frameRate.isEquivalentTo(FrameRate(30000, 1001)))
         assertTrue(m.settings.originalAspect)
-        // The sheet's colour (PRJ-22).
-        assertEquals(CanvasColor.SWATCHES.first { it.name == "Teal" }.argb, m.settings.backgroundColor)
+        // PRJ-23: with videos and photos the colour is not used: no colour clip, and the canvas stays black.
+        assertEquals(CanvasColor.BLACK, m.settings.backgroundColor)
+        assertTrue(m.timeline.allClips().none { it.second.kind == ClipKind.COLOR })
     }
 
     private fun pickMedia() {

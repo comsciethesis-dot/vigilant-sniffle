@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vedit.core.model.AspectRatio
-import com.vedit.core.model.CanvasColor
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.Resolution
@@ -70,13 +69,6 @@ fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings)
                 )
             }
         }
-        Label("Background colour")
-        Text(
-            "Shows wherever the canvas is empty (no clip, or a clip made smaller), in the preview and the export.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        CanvasColourPicker(settings.backgroundColor, { onChange(settings.copy(backgroundColor = CanvasColor.opaque(it))) })
     }
 }
 

@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, app icon Iso Stack, 0.12.1-icon, on `claude/project-thread-id204l` (built on `main` with PR #40)._
+_Last updated: 2026-12-13, colour clips (PRJ-23), 0.12.4-colourclip, on `claude/project-thread-2n1gzu` (built on `main` with PR #41)._
 
 ## Where milestone work stopped
+
+## Colour clips (PRJ-23), 0.12.4-colourclip
+
+Owner report 2026-12-13: the colour picked for a new project had no item on the timeline and showed behind photos and videos that were moved or made smaller. Now the colour is a colour clip (CapCut-style) and the canvas is black. Design: DECISIONS.md 2026-12-13 "Colour clips replace the canvas colour (PRJ-23)". What builds: `:core:model` and `:core:project` compile and all their tests pass locally (495 and 129, JVM, through a side settings file; no Android SDK here), including `ColorClipsTest` 6/6 and `ManifestV24Test` 6/6. Android modules build only on CI: run pending. Exact next step: PR, emulator job, merge when fully green, then the phone checks below.
+
+Phone checks for the owner (GT 50 Pro):
+1. New project › 9:16 portrait › under **Or start with a colour** pick a colour (or type a hex) › **Start with this colour**: the editor opens with a 5-second block of that colour on the main track, and the preview shows the colour.
+2. Tap the colour block: it is selected; drag its ends to make it longer or shorter; **Duration** sets an exact length; **Colour** changes it (try a few swatches); **Delete** removes it and the preview goes black.
+3. With the playhead on the colour clip, **Add media** › pick a photo or video: it goes on the main track right after the colour, not on top of it. Move or shrink that photo or video: black shows around it, not the colour.
+4. **Overlay** a photo while the playhead is on the colour clip: the photo sits on a track above the colour clip; shrink it: the colour shows around it. Export: the video matches the preview.
+5. **Colour clip** on the main bar adds a new colour block at the playhead in the last colour you chose.
+6. New project › **Add videos and photos**: no colour clip is made and the canvas is black.
+7. Open a project you made on a coloured canvas (0.11.3 to 0.12.3): it looks the same as before; its colour is now a block on a new bottom track under everything; delete it if you don't want the colour.
 
 ## App icon (Iso Stack), 0.12.1-icon
 

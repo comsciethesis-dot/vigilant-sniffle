@@ -65,9 +65,9 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
     /** The one selected effect clip, or null. */
     fun selectedEffect(): Clip? = view.selection.singleOrNull()?.let { timeline?.clip(it) }?.takeIf { it.isEffect && it.videoEffect != null }
 
-    /** The one selected video or photo clip, or null (its Effects button). */
+    /** The one selected video, photo or colour clip, or null (its Effects button). */
     private fun selectedPicture(): Clip? =
-        view.selection.singleOrNull()?.let { timeline?.clip(it) }?.takeIf { it.kind == ClipKind.VIDEO || it.kind == ClipKind.IMAGE }
+        view.selection.singleOrNull()?.let { timeline?.clip(it) }?.takeIf { it.kind == ClipKind.VIDEO || it.kind == ClipKind.IMAGE || it.kind == ClipKind.COLOR }
 
     /** The open effect panel, if it can show: Adjust and Apply to need a selected effect clip. */
     fun panelShown(v: EditorView): EffectPanel? = when (v.effectPanel) {

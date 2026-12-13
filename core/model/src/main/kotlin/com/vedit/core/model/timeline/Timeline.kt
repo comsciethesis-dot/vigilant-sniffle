@@ -44,6 +44,11 @@ enum class ClipKind(val trackKind: TrackKind) {
     SUBTITLE(TrackKind.SUBTITLE),
     /** A video effect over a span of time (FX-01): no media, a [Clip.videoEffect]. Schema v10. */
     EFFECT(TrackKind.EFFECT),
+    /**
+     * A solid colour (PRJ-23): no media, a [Clip.color], drawn like a photo that fills the canvas, so it can be moved,
+     * scaled, masked, keyed and given effects like one. Schema v24.
+     */
+    COLOR(TrackKind.VIDEO),
 }
 
 /**
@@ -120,6 +125,8 @@ data class Clip(
      * other clip ends, kept so after every edit by [LastingText.settle]. Only text clips. Schema v22.
      */
     val lasting: Boolean = false,
+    /** A colour clip's colour (PRJ-23), opaque ARGB; null for every other clip. Schema v24. */
+    val color: Int? = null,
     /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
@@ -191,6 +198,9 @@ data class Clip(
 
     /** An effect clip (FX-01). */
     val isEffect: Boolean get() = kind == ClipKind.EFFECT
+
+    /** A colour clip (PRJ-23): no media file. */
+    val isColor: Boolean get() = kind == ClipKind.COLOR
 
     /** True if the clip covers [timeUs] (start inclusive, end exclusive). */
     fun covers(timeUs: Long): Boolean = timeUs >= startUs && timeUs < endUs

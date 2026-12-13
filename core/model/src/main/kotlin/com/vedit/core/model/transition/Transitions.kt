@@ -40,7 +40,7 @@ object Transitions {
     /** How far apart (µs of source) the two sides of a cut may be and still count as one continuous piece. */
     const val CONTINUOUS_TOLERANCE_US = 1_000L
 
-    private fun isPicture(c: Clip) = c.kind == ClipKind.VIDEO || c.kind == ClipKind.IMAGE
+    private fun isPicture(c: Clip) = c.kind == ClipKind.VIDEO || c.kind == ClipKind.IMAGE || c.kind == ClipKind.COLOR
 
     /** The longest transition between [a] and [b]: an even number of microseconds within half of each, at most 5 s. */
     fun maxDurationUs(a: Clip, b: Clip): Long =

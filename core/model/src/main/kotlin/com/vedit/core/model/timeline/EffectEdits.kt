@@ -50,7 +50,7 @@ object EffectEdits {
     fun addOnClip(t: Timeline, clipId: String, effectId: String, aboveTrackId: String? = null): EditResult {
         val def = EffectRegistry.byId(effectId) ?: return rejected("Unknown effect.")
         val under = t.clip(clipId) ?: return rejected("That clip no longer exists.")
-        if (under.kind != ClipKind.VIDEO && under.kind != ClipKind.IMAGE) return rejected("Select a video or photo clip first.")
+        if (under.kind != ClipKind.VIDEO && under.kind != ClipKind.IMAGE && under.kind != ClipKind.COLOR) return rejected("Select a video, photo or colour clip first.")
         val track = t.trackOf(clipId)!!
         val gen = t.ids()
         val id = gen.clip()

@@ -5,7 +5,7 @@ Everything VEDIT Studio does, by task. Each link goes to the section that explai
 ## Getting started
 
 - Install and update without losing projects, and what each permission is for: [INSTALL.md](INSTALL.md).
-- Projects screen: create, open, rename, duplicate, delete, export and import `.vedit` files: [EDITOR.md › Opening a project](EDITOR.md#opening-a-project) and [EDITOR.md › New project](EDITOR.md#new-project-part-d) (shape, background colour, or start from just a colour).
+- Projects screen: create, open, rename, duplicate, delete, export and import `.vedit` files: [EDITOR.md › Opening a project](EDITOR.md#opening-a-project) and [EDITOR.md › New project](EDITOR.md#new-project-part-d) (shape, or start with a colour clip).
 
 ## Editing
 

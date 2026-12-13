@@ -48,8 +48,8 @@ fun CanvasColourPicker(color: Int, onChange: (Int) -> Unit, modifier: Modifier =
             for (sw in CanvasColor.SWATCHES) {
                 val selected = (sw.argb and 0xFFFFFF) == (color and 0xFFFFFF)
                 Box(
-                    Modifier.size(48.dp).clickable(onClickLabel = "Background ${sw.name}") { onChange(sw.argb) }
-                        .semantics { contentDescription = "Background ${sw.name}"; if (selected) stateDescription = "selected" },
+                    Modifier.size(48.dp).clickable(onClickLabel = "Colour clip ${sw.name}") { onChange(sw.argb) }
+                        .semantics { contentDescription = "Colour clip ${sw.name}"; if (selected) stateDescription = "selected" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -89,7 +89,7 @@ private fun HexField(color: Int, onChange: (Int) -> Unit, modifier: Modifier) {
         isError = bad,
         supportingText = if (bad) ({ Text("Six digits 0–9 or A–F") }) else null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-        modifier = modifier.semantics { contentDescription = "Background hex colour" },
+        modifier = modifier.semantics { contentDescription = "Colour clip hex colour" },
     )
 }
 
@@ -108,6 +108,6 @@ private fun ChannelField(label: String, name: String, value: Int, with: (Int) ->
         singleLine = true,
         isError = bad,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        modifier = modifier.semantics { contentDescription = "Background $name, 0 to 255" },
+        modifier = modifier.semantics { contentDescription = "Colour clip $name, 0 to 255" },
     )
 }

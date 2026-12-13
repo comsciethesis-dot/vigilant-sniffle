@@ -98,6 +98,7 @@ import com.vedit.core.model.AspectRatio
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.timeline.TrackKind
+import androidx.compose.material.icons.outlined.Palette
 
 /** The bar's height at the normal font size; it grows with the phone's font size ([toolbarHeight]). */
 val BOTTOM_TOOLBAR_HEIGHT: Dp = 60.dp
@@ -195,6 +196,8 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     Tool(Icons.Outlined.AddPhotoAlternate, "Add media", onClick = h.onAddMedia)
                     Tool(Icons.Outlined.LibraryMusic, "Audio") { open(ToolLevel.AUDIO) }
                     Tool(Icons.Outlined.PictureInPicture, "Overlay", onClick = h.onOverlay)
+                    // PRJ-23: a colour clip at the playhead, in the last colour chosen.
+                    Tool(Icons.Outlined.Palette, COLOUR_CLIP_TOOL, onClick = vm.visual::addColourClip)
                     Tool(Icons.Outlined.TextFields, "Text", onClick = vm.text::addText)
                     Tool(Icons.Outlined.AutoAwesome, EFFECTS_TOOL) { vm.effects.open(EffectPanel.BROWSE) }
                     // COL-07, COL-01: an Adjust clip over everything below, on the Filters or Adjust tab.
@@ -277,7 +280,7 @@ fun BottomToolbar(vm: EditorViewModel, view: EditorView, timeline: Timeline, set
                     val linked = view.selection.any { timeline.clip(it)?.linkId != null }
                     when {
                         linked -> Tool(Icons.Outlined.LinkOff, "Unlink", onClick = a::toggleLink)
-                        photo != null -> Tool(Icons.Outlined.Timer, "Duration") { h.onPhotoDuration(photo) }
+                        a.selectedStill() != null -> Tool(Icons.Outlined.Timer, "Duration") { h.onPhotoDuration(a.selectedStill()!!) }
                     }
                     Tool(Icons.Outlined.ContentCopy, "Copy", onClick = a::copy)
                     if (hasClipboard) Tool(Icons.Outlined.ContentPaste, "Paste", onClick = a::paste)

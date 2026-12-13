@@ -31,7 +31,7 @@ class ManifestV23Test {
         }
         val v23Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v23 fields are added", v22Json, stripV23(v23Json))
-        assertEquals("the migration writes exactly what the v23 code writes", v23Json, Migrations.v22ToV23(v22Json))
+        assertEquals("the migration writes exactly what the v23 code writes", stripV24(v23Json), Migrations.v22ToV23(v22Json))
     }
 
     @Test fun aV22FileWithV23FieldsIsRefused() {
