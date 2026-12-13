@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.vedit.core.model.timeline.Timeline
 import com.vedit.core.model.keyframe.BezierCurve
 import com.vedit.core.model.keyframe.Easing
 import kotlin.math.hypot
@@ -78,12 +79,15 @@ const val ALL_PROPERTIES = "All properties"
 
 /** The toolbar level of a selected keyframe (KF-06, KF-07, KF-08): easing, curve, delete, copy and paste. */
 @Composable
-internal fun KeyframeTools(vm: EditorViewModel) {
+internal fun KeyframeTools(vm: EditorViewModel, view: EditorView, timeline: Timeline) {
+    // view and timeline are parameters so a picked property or a changed keyframe recomposes these tools;
+    // with only vm (which never changes) Compose would skip them and keep stale labels.
     val k = vm.keyframes
-    val kf = k.selected() ?: return
+    val ref = view.selectedKeyframe ?: return
+    val kf = timeline.clip(ref.clipId)?.keyframes?.firstOrNull { it.offsetUs == ref.offsetUs } ?: return
     // KF-11: a keyframe keying several properties lets its tools work on one of them (Alight Motion-style).
     val channels = k.selectedChannels()
-    val picked = k.channel?.takeIf { it in channels && channels.size > 1 }
+    val picked = view.keyframeChannel?.takeIf { it in channels && channels.size > 1 }
     if (channels.size > 1) {
         Tool(KeyframeIcons.On, ALL_PROPERTIES, selected = picked == null) { k.pickChannel(null) }
         for (c in channels) Tool(KeyframeIcons.On, c.label, selected = picked == c) { k.pickChannel(c) }
