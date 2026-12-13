@@ -13,6 +13,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.CanvasColor
 import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
@@ -58,9 +66,9 @@ import java.time.Duration
 import java.util.UUID
 
 /**
- * The CapCut-style new project (PRJ-01, MED-01) on the real projects screen: New project goes straight
- * to the system photo picker; cancelling creates nothing; Add creates the project with the picks in
- * order on the main track and opens the editor. The picker is replaced by a recording registry, and the
+ * The new project (PRJ-01, MED-01, PRJ-22) on the real projects screen: New project shows the sheet (shape and canvas
+ * colour); its Add videos and photos opens the system photo picker; cancelling creates nothing; Add creates the project
+ * with the picks in order on the main track and opens the editor; Start with just the colour makes an empty project. The picker is replaced by a recording registry, and the
  * prober by a description of each file, since Robolectric can't decode media.
  */
 @RunWith(AndroidJUnit4::class)
@@ -111,22 +119,59 @@ class NewProjectFlowTest {
         }
     }
 
-    @Test fun newProjectOpensThePhotoPickerStraightAway() {
+    /** New project shows the sheet (shape and colour, PRJ-22); its Add videos and photos opens the system photo picker. */
+    @Test fun newProjectShowsTheSheetThenThePhotoPicker() {
         newProject()
         compose.waitForIdle()
+        compose.onNodeWithTag(NEW_PROJECT_SHEET_TAG).assertExists()
+        compose.onNodeWithText("Background colour").assertExists()
+        assertTrue("nothing launched before the sheet's choice", registry.launches.isEmpty())
+        pickMedia()
         val launch = registry.launches.single()
-        assertTrue("the system photo picker, not a setup dialog: ${launch.contract}", launch.contract is PickVideosAndPhotos)
-        compose.onNodeWithText("Create").assertDoesNotExist()
-        compose.onNodeWithText("Resolution").assertDoesNotExist()
+        assertTrue("the system photo picker: ${launch.contract}", launch.contract is PickVideosAndPhotos)
+        compose.onNodeWithTag(NEW_PROJECT_SHEET_TAG).assertDoesNotExist()
+    }
+
+    @Test fun closingTheSheetCreatesNothing() {
+        newProject()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Close new project").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(NEW_PROJECT_SHEET_TAG).assertDoesNotExist()
+        assertTrue(registry.launches.isEmpty())
+        assertEquals(0, offMain { repo.search("").first().size })
     }
 
     @Test fun cancellingThePickerCreatesNothing() {
         newProject()
-        compose.waitForIdle()
+        pickMedia()
         compose.runOnIdle { registry.dispatchResult(registry.launches.single().requestCode, emptyList<Uri>()) }
         compose.waitForIdle()
         assertEquals(0, offMain { repo.search("").first().size })
         assertTrue(opened.isEmpty())
+    }
+
+    /** PRJ-22: 9:16, a hex colour, Start with just the colour: an empty 1080 × 1920 project on that colour opens. */
+    @Test fun startingWithJustAColourMakesAnEmptyPortraitProjectOnThatColour() {
+        newProject()
+        compose.waitForIdle()
+        compose.onNodeWithText("9:16 portrait").performScrollTo().performClick()
+        compose.onNode(hasContentDescription("Background hex colour") and hasSetTextAction()).performScrollTo().performTextReplacement("#FF5500")
+        compose.waitForIdle()
+        compose.onNodeWithText("Start with just the colour").performScrollTo().performClick()
+        waitFor { opened.isNotEmpty() }
+        val m = (offMain { repo.load(opened.single()) } as LoadResult.Loaded).manifest
+        assertEquals(1080, m.settings.resolution.width)
+        assertEquals(1920, m.settings.resolution.height)
+        assertEquals(false, m.settings.originalAspect)
+        assertEquals(CanvasColor.rgb(255, 85, 0), m.settings.backgroundColor)
+        assertTrue(m.timeline.isEmpty)
+        assertTrue(registry.launches.isEmpty())
+        // The next new project starts from this choice.
+        val s = offMain { settings.current() }
+        assertEquals(CanvasColor.rgb(255, 85, 0), s.defaultBackground)
+        assertEquals(AspectRatio.PORTRAIT_9_16, s.defaultAspect)
+        assertEquals(false, s.defaultOriginal)
     }
 
     @Test fun addingCreatesTheProjectWithThePicksInOrderAndOpensTheEditor() {
@@ -135,6 +180,8 @@ class NewProjectFlowTest {
         val first = describe("c-first.mp4", MediaType.VIDEO, 1080, 1920, 29.97, 4_000_000)
         newProject()
         compose.waitForIdle()
+        compose.onNodeWithContentDescription("Background Teal").performScrollTo().performClick()
+        pickMedia()
         // The order the picker returns is the order on the timeline (not alphabetical).
         compose.runOnIdle { registry.dispatchResult(registry.launches.single().requestCode, listOf(first, second, photo)) }
         waitFor { opened.isNotEmpty() }
@@ -156,6 +203,13 @@ class NewProjectFlowTest {
         assertEquals(1920, m.settings.resolution.height)
         assertTrue(m.settings.frameRate.isEquivalentTo(FrameRate(30000, 1001)))
         assertTrue(m.settings.originalAspect)
+        // The sheet's colour (PRJ-22).
+        assertEquals(CanvasColor.SWATCHES.first { it.name == "Teal" }.argb, m.settings.backgroundColor)
+    }
+
+    private fun pickMedia() {
+        compose.onNodeWithText("Add videos and photos").performScrollTo().performClick()
+        compose.waitForIdle()
     }
 
     private fun describe(name: String, type: MediaType, w: Int, h: Int, fps: Double?, durationUs: Long?): Uri {

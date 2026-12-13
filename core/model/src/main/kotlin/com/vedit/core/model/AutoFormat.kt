@@ -46,6 +46,6 @@ object AutoFormat {
         } else {
             base.aspectRatio
         }
-        return Choice(ProjectSettings.of(aspect, shortSide, rate, base.originalAspect), video?.id, reported != null)
+        return Choice(ProjectSettings.of(aspect, shortSide, rate, base.originalAspect, base.backgroundColor), video?.id, reported != null)
     }
 }

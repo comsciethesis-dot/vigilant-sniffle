@@ -120,6 +120,12 @@ class ProjectsAccessibilityTest {
         show()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("No projects yet").fetchSemanticsNodes().isNotEmpty() }
         audit("empty $scale")
+        // PRJ-22: the new-project sheet (shape, colour swatches, hex and RGB fields).
+        compose.onAllNodesWithText("New project").onFirst().performClick()
+        compose.waitForIdle()
+        audit("new project sheet $scale")
+        compose.onNodeWithContentDescription("Close new project").performClick()
+        compose.waitForIdle()
         offMain {
             repo.create("Holiday in the mountains with a long name that needs more than one line", ProjectSettings.DEFAULT, null)
             repo.create("Short", ProjectSettings.DEFAULT, "Trips")

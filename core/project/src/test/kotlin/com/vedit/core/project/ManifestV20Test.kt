@@ -31,7 +31,7 @@ class ManifestV20Test {
         assertEquals(Easing.OVERSHOOT, m.timeline.clip("c17")!!.keyframes.first().easing)
         val v20Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v20 fields are added", v19Json, stripV20(v20Json))
-        assertEquals("the migration writes exactly what the v20 code writes", v20Json, Migrations.v19ToV20(v19Json))
+        assertEquals("the migration writes exactly what the v20 code writes", stripV21(v20Json), Migrations.v19ToV20(v19Json))
     }
 
     @Test fun aV19FileWithPerPropertyKeyframesIsRefused() {

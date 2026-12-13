@@ -25,7 +25,7 @@ class ManifestV18Test {
         assertEquals("the v17 groups survive", 2, m.timeline.tracks.count { it.groupId == "g7" })
         val v18Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v18 field is added", v17Json, stripV18(v18Json))
-        assertEquals("the migration writes exactly what the v18 code wrote", v18Json, Migrations.v19ToV20(Migrations.v18ToV19(Migrations.v17ToV18(v17Json))))
+        assertEquals("the migration writes exactly what the v18 code wrote", v18Json, Migrations.v20ToV21(Migrations.v19ToV20(Migrations.v18ToV19(Migrations.v17ToV18(v17Json)))))
     }
 
     @Test fun aV17FileWithStabilizationIsRefused() {

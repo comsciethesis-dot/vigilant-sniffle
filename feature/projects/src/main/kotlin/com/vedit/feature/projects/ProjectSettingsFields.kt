@@ -12,11 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vedit.core.model.AspectRatio
+import com.vedit.core.model.CanvasColor
 import com.vedit.core.model.FrameRate
 import com.vedit.core.model.ProjectSettings
 import com.vedit.core.model.Resolution
 
-/** Aspect ratio, resolution and frame rate pickers (PRJ-01, PRJ-11, SET-01). */
+/** Aspect ratio, resolution, frame rate and canvas colour pickers (PRJ-01, PRJ-11, SET-01, PRJ-22). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings) -> Unit, modifier: Modifier = Modifier) {
@@ -32,7 +33,7 @@ fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings)
             AspectRatio.PRESETS.forEach { a ->
                 FilterChip(
                     selected = !settings.originalAspect && settings.aspectRatio == a,
-                    onClick = { onChange(ProjectSettings.of(a, shortSide, settings.frameRate)) },
+                    onClick = { onChange(ProjectSettings.of(a, shortSide, settings.frameRate, backgroundColor = settings.backgroundColor)) },
                     label = { Text(aspectLabel(a)) },
                 )
             }
@@ -49,7 +50,7 @@ fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings)
             Resolution.SHORT_SIDE_PRESETS.forEach { s ->
                 FilterChip(
                     selected = shortSide == s,
-                    onClick = { onChange(ProjectSettings.of(settings.aspectRatio, s, settings.frameRate, settings.originalAspect)) },
+                    onClick = { onChange(ProjectSettings.of(settings.aspectRatio, s, settings.frameRate, settings.originalAspect, settings.backgroundColor)) },
                     label = { Text(Resolution.shortSideLabel(s)) },
                 )
             }
@@ -69,6 +70,13 @@ fun ProjectSettingsFields(settings: ProjectSettings, onChange: (ProjectSettings)
                 )
             }
         }
+        Label("Background colour")
+        Text(
+            "Shows wherever the canvas is empty (no clip, or a clip made smaller), in the preview and the export.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        CanvasColourPicker(settings.backgroundColor, { onChange(settings.copy(backgroundColor = CanvasColor.opaque(it))) })
     }
 }
 
