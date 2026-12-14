@@ -90,8 +90,7 @@ class ModelImport(
                 val kind = when {
                     lower.endsWith(".tflite") -> File(staging, st.path).inputStream().buffered().use { VisionModels.sniff(it) }
                     // FX-16: a MediaPipe .task bundle is a zip that MediaPipe reads whole; only its entry names are looked at.
-                    lower.endsWith(".task") -> runCatching { java.util.zip.ZipFile(File(staging, st.path)).use { z -> VisionModels.sniffTask(z.entries().asSequence().map { it.name }.toList()) } }
-                        .getOrDefault(com.vedit.core.model.ai.TfliteKind.UNKNOWN)
+                    lower.endsWith(".task") -> VisionModels.sniffTask(VisionModels.zipEntryNames(tailOf(File(staging, st.path))))
                     else -> null
                 }
                 ImportedFile(st.path, st.bytes, kind)
@@ -138,6 +137,12 @@ class ModelImport(
     }
 
     /** Unpacks one picked file into [staging]; returns how many entries were skipped as not needed. */
+
+    /** The last bytes of [file] (up to 1 MB): enough for a `.task` bundle's zip directory (FX-16). */
+    private fun tailOf(file: File): ByteArray = java.io.RandomAccessFile(file, "r").use { f ->
+        val n = minOf(f.length(), TAIL_BYTES.toLong()).toInt()
+        ByteArray(n).also { f.seek(f.length() - n); f.readFully(it) }
+    }
     private fun unpack(name: String, input: BufferedInputStream, staging: File, staged: MutableMap<String, Staged>, cancelled: () -> Boolean, report: (String) -> Unit): Int {
         input.mark(HEAD)
         val head = ByteArray(HEAD)
@@ -238,6 +243,7 @@ class ModelImport(
 
     companion object {
         private const val HEAD = 512
+        private const val TAIL_BYTES = 1 shl 20
         /** Free space kept beyond what an import writes. */
         const val MARGIN = 64L * 1024 * 1024
         /** Share of the progress bar for unpacking; the rest is recognising and moving files into place. */

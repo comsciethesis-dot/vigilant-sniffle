@@ -50,6 +50,34 @@ object VisionModels {
         return if ("pose_detector.tflite" in names && "pose_landmarks_detector.tflite" in names) TfliteKind.POSE_BUNDLE else TfliteKind.UNKNOWN
     }
 
+    /**
+     * FX-16: the entry names in a zip's central directory, read from [tail], the last bytes of the file (at least the
+     * end record and the directory). Read from the end because MediaPipe's own `.task` files start with two zero bytes
+     * before the first entry, which Android's `ZipFile` refuses ("Not a zip archive"). Empty if no directory is found.
+     */
+    fun zipEntryNames(tail: ByteArray): List<String> {
+        fun u16(i: Int) = (tail[i].toInt() and 0xFF) or ((tail[i + 1].toInt() and 0xFF) shl 8)
+        fun u32(i: Int) = u16(i).toLong() or (u16(i + 2).toLong() shl 16)
+        var end = tail.size - 22
+        while (end >= 0 && u32(end) != 0x06054b50L) end--
+        if (end < 0) return emptyList()
+        val count = u16(end + 10)
+        val size = u32(end + 12)
+        var at = end - size
+        if (at < 0) return emptyList()
+        val names = ArrayList<String>(count)
+        repeat(count) {
+            if (at + 46 > end || u32(at.toInt()) != 0x02014b50L) return names
+            val i = at.toInt()
+            val n = u16(i + 28)
+            val skip = n + u16(i + 30) + u16(i + 32)
+            if (i + 46 + n > end) return names
+            names += String(tail, i + 46, n, Charsets.UTF_8)
+            at += 46 + skip
+        }
+        return names
+    }
+
     /** FX-16: a Pose Landmarker bundle in [tasks] (the `.task` files of an import), or why it can't be used. */
     fun detectTask(all: List<ImportedFile>, tasks: List<ImportedFile>, sourceName: String): Detection {
         val pose = tasks.filter { it.kind == TfliteKind.POSE_BUNDLE }

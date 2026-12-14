@@ -66,7 +66,12 @@ vec4 shine(vec4 p, vec3 light) {
 float bolt(vec2 c, vec2 a, vec2 b, float w, int k) {
     vec2 p = toH(c - a);
     vec2 d = toH(b - a);
-    float len = max(length(d), 1e-4);
+    float len = length(d);
+    // Both ends on one point (hands together): just the spark there. Without this, n is zero and every pixel lights.
+    if (len < 1e-4) {
+        float d0 = length(p);
+        return core(d0, w) * 1.5 + halo(d0, w * 3.0) * 0.8;
+    }
     vec2 n = d / len;
     float t = dot(p, n) / len;
     float tc = clamp(t, 0.0, 1.0);
