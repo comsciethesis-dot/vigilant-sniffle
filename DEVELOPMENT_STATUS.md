@@ -6,7 +6,7 @@ _Last updated: 2026-12-14, Advanced on the clip bar (KF-11 follow-up), 0.15.1-ad
 
 ## Advanced on the clip bar (KF-11 follow-up), 0.15.1-advanced
 
-Owner report 2026-12-14: no Advanced button after tapping a clip. It was only inside Transform; now it is also on the clip bar itself, right after Transform (video, photo and text clips). Same panel, no render change. Next step: CI, merge.
+Owner report 2026-12-14: no Advanced button after tapping a clip. It was only inside Transform; now it is also on the clip bar itself, right after Transform (video, photo and text clips). Same panel, no render change. CI run 49218566019 (commit 01b666e): unit 1027 tests, 1023 passed, 0 failed, 4 skipped; emulator 89 tests, 87 passed, 0 failed, 2 skipped (the first emulator attempt never started a test: Maven Central answered 429 Too Many Requests; the re-run passed). Next step: merge PR #48.
 
 Phone checks for the owner (GT 50 Pro):
 1. Tap a video or photo clip, scroll the bottom bar a little: **Advanced** is right after **Transform**. Tap it: Position, Zoom and Rotate tabs, each with its own diamond.
