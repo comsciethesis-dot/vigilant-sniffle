@@ -1,8 +1,17 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, Style tab part 3 (FX-16 arm and leg effects), 0.15.0-pose, on `claude/project-thread-90d1oh` (on top of part 2, FX-15, with `main` up to PR #45)._
+_Last updated: 2026-12-14, Advanced on the clip bar (KF-11 follow-up), 0.15.1-advanced, on `claude/project-thread-qfy2j2` (on top of `main` through PR #47)._
 
 ## Where milestone work stopped
+
+## Advanced on the clip bar (KF-11 follow-up), 0.15.1-advanced
+
+Owner report 2026-12-14: no Advanced button after tapping a clip. It was only inside Transform; now it is also on the clip bar itself, right after Transform (video, photo and text clips). Same panel, no render change. Next step: CI, merge.
+
+Phone checks for the owner (GT 50 Pro):
+1. Tap a video or photo clip, scroll the bottom bar a little: **Advanced** is right after **Transform**. Tap it: Position, Zoom and Rotate tabs, each with its own diamond.
+2. Tap a text clip: **Advanced** is there too, after Transform.
+3. Add two keyframes, then tap a diamond on the clip in the timeline › **Custom curve**: the curve editor opens.
 
 ## Style tab, part 3: Arm and leg effects (FX-16), 0.15.0-pose
 

@@ -141,6 +141,7 @@ Select a video or photo clip (Transform, Stretch, Layer, Opacity and Blend also 
 
 | Tool | Row |
 |---|---|
+| **Advanced** | Opens the Advanced panel (below) straight from the clip tools, the same as Transform › Advanced |
 | **Transform** | **Rotate** adds 90° per tap (four taps make 360°, "1x 0°", not 0). **Mirror** flips the clip left-right; tap again to flip back. **Advanced** opens the Advanced panel (below) |
 | **Stretch** | **Scale X %** and **Scale Y %** fields (type, then Done): stretch the width or height on top of the zoom; **Reset stretch** |
 | **Crop** | Shows the whole picture with a crop frame: drag a corner or the middle. **Free**, **9:16**, **16:9**, **1:1**, **4:5** keep their shape while you drag. **Auto-crop** finds black bars in the clip and crops them. **Reset crop** |

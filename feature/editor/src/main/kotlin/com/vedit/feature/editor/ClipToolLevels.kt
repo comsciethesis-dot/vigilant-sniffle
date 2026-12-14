@@ -113,6 +113,9 @@ internal fun VisualClipTools(vm: EditorViewModel, view: EditorView, timeline: Ti
     if (colour) Tool(Icons.Outlined.Palette, COLOUR_TOOL) { open(ClipLevel.CLIP_COLOUR) }
     if (visual != null) {
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        // KF-11: Advanced (Position, Zoom, Rotate, each with its own keyframe diamond) right on the clip bar too,
+        // so it isn't hidden one level down inside Transform (owner, 2026-12-14: "there's no advanced tab button").
+        Tool(Icons.Outlined.Tune, "Advanced", onClick = v::openAdvanced)
         Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.Crop, "Crop") { open(ClipLevel.CROP) }
         if (!colour) Tool(Icons.Outlined.Flip, "Flip") { open(ClipLevel.FLIP) }

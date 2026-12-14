@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
@@ -48,6 +49,7 @@ internal fun TextClipTools(vm: EditorViewModel, h: ToolbarHandlers) {
         // TXT-14: shows the text for the whole video, start to end, and keeps it so when the video changes.
         Toggle(Icons.Outlined.AllInclusive, LASTING_TEXT, clip.lasting) { t.setLasting(!clip.lasting) }
         Tool(Icons.Outlined.OpenWith, "Transform") { open(ClipLevel.TRANSFORM) }
+        Tool(Icons.Outlined.Tune, "Advanced", onClick = vm.visual::openAdvanced) // KF-11, as on video and photo clips
         Tool(Icons.Outlined.OpenInFull, "Stretch") { open(ClipLevel.STRETCH) }
         Tool(Icons.Outlined.FlipToFront, "Layer") { open(ClipLevel.LAYER) }
         Tool(Icons.Outlined.Opacity, "Opacity") { open(ClipLevel.OPACITY) }
