@@ -87,7 +87,7 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
     var groupIndex by rememberSaveable { mutableIntStateOf(0) }
     var modeIndex by rememberSaveable { mutableIntStateOf(FxMode.GROUP.ordinal) }
     var query by rememberSaveable { mutableStateOf("") }
-    val group = EffectGroup.entries[groupIndex]
+    val group = EffectGroup.LIBRARY[groupIndex]
     val mode = FxMode.entries[modeIndex]
     val bookmarks by vm.effects.bookmarks.collectAsStateWithLifecycle()
     val saved by vm.transitions.presets.presets.collectAsStateWithLifecycle()
@@ -109,7 +109,7 @@ internal fun EffectsPanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 modeIndex = if (mode == FxMode.MINE) FxMode.GROUP.ordinal else FxMode.MINE.ordinal
             }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                for (g in EffectGroup.entries) {
+                for (g in EffectGroup.LIBRARY) {
                     val on = mode == FxMode.GROUP && g == group
                     Box(
                         Modifier.height(TOUCH).combinedClickable(onClickLabel = "${g.label} effects") { groupIndex = g.ordinal; modeIndex = FxMode.GROUP.ordinal }

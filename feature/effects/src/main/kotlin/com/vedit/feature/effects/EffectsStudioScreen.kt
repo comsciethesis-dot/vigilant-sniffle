@@ -104,7 +104,7 @@ fun EffectsStudioScreen(onOpenEditor: () -> Unit, viewModel: EffectsStudioViewMo
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val mode = StudioMode.entries[modeIndex]
-    val group = EffectGroup.entries[groupIndex]
+    val group = EffectGroup.LIBRARY[groupIndex]
     val open = EffectRegistry.byId(openId)
     LaunchedEffect(message) { if (message != null) { delay(5_000); viewModel.dismissMessage() } }
     Scaffold(
@@ -132,7 +132,7 @@ fun EffectsStudioScreen(onOpenEditor: () -> Unit, viewModel: EffectsStudioViewMo
                 EffectDetail(viewModel, open, open.id in bookmarks, picker, onOpenEditor)
             } else Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    for (g in EffectGroup.entries) {
+                    for (g in EffectGroup.LIBRARY) {
                         val on = mode == StudioMode.GROUP && g == group
                         Box(
                             Modifier.heightIn(min = 48.dp).combinedClickableCompat { groupIndex = g.ordinal; modeIndex = StudioMode.GROUP.ordinal }

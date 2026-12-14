@@ -145,7 +145,7 @@ class EffectsStudioTest {
             compose.waitForIdle()
             for (r in compose.onAllNodes(isRoot()).fetchSemanticsNodes()) A11yAudit.problems(r, compose.density).forEach { problems += "$where $scale — $it" }
         }
-        for (g in EffectGroup.entries) { group(g); audit(g.name) }
+        for (g in EffectGroup.LIBRARY) { group(g); audit(g.name) }
         compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); audit("search")
         compose.onNodeWithContentDescription(STUDIO_SEARCH).performClick(); compose.waitForIdle()
         group(EffectGroup.BASIC); row("Blur").performClick(); audit("Blur page")
@@ -158,7 +158,7 @@ class EffectsStudioTest {
     fun studioPassesTheAccessibilityAuditAtTheLargestFontSize() = auditStudio("200%")
 
     @Test fun everyGroupListsItsEffectsWithLargeTilesDescriptionsAndSettings() {
-        for (g in EffectGroup.entries) {
+        for (g in EffectGroup.LIBRARY) {
             group(g)
             for (d in EffectRegistry.inGroup(g)) {
                 row(d.name).assertExists()

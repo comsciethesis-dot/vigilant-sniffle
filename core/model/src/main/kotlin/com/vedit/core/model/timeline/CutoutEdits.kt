@@ -33,13 +33,23 @@ object CutoutEdits {
         val lateUs = firstFrameUs - clip.sourceInUs
         val inUs = if (lateUs in 1 until frameUs) 0L else clip.sourceInUs - firstFrameUs
         if (inUs < 0) return rejected("The cut-out starts after the clip does (at ${seconds(firstFrameUs)} of the source).")
-        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null)
+        val shown = clip.copy(mediaId = mediaId, sourceInUs = inUs, sourceDurationUs = durationUs, stabilization = null, bodyMatte = false)
         fm.maxFramesFrom(shown)?.let { max ->
             if (fm.frames(shown) > max) {
                 return rejected("The cut-out is too short: the clip needs ${seconds(inUs + clip.sourceNeedFor(clip.durationUs))} of it, it has ${seconds(durationUs)}.")
             }
         }
         return applied(ClipEdits.mapClips(t, setOf(clipId)) { shown }, setOf(clipId))
+    }
+
+    /**
+     * Body effects (FX-15): like [show], but the clip keeps drawing its whole picture; the cut-out's alpha only tells body
+     * effects where the person is (`Clip.bodyMatte`).
+     */
+    fun showForBody(t: Timeline, fm: FrameMath, clipId: String, mediaId: String, firstFrameUs: Long, durationUs: Long, frameUs: Long = 0): EditResult {
+        val r = show(t, fm, clipId, mediaId, firstFrameUs, durationUs, frameUs)
+        if (r !is EditResult.Applied) return r
+        return applied(ClipEdits.mapClips(r.timeline, setOf(clipId)) { it.copy(bodyMatte = true) }, setOf(clipId))
     }
 
     private fun seconds(us: Long): String = String.format(java.util.Locale.ROOT, "%.2f s", us / 1e6)

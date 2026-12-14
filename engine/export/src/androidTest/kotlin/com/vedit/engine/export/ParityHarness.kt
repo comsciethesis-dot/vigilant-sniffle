@@ -36,6 +36,8 @@ object ParityHarness {
         proxies: Map<String, ProxyRef> = emptyMap(),
         /** The project's canvas colour (PRJ-22). Before the two lambdas, so a trailing lambda is still [after]. */
         background: Int = 0xFF000000.toInt(),
+        /** True when a test expects the frame to report problems (it then checks them itself, through [after]). */
+        allowProblems: Boolean = false,
         /** Set up the compositor before drawing (for example its render scale, PRV-07). */
         configure: (Compositor) -> Unit = {},
         /** Runs after each frame is read back (for example a memory trim, QA-04); receives that frame's report. */
@@ -57,7 +59,7 @@ object ParityHarness {
         try {
             return times.map { t ->
                 val report = c.renderFrame(timeline, t, target, 1f)
-                assertTrue("${report.problems}", report.problems.isEmpty())
+                if (!allowProblems) assertTrue("${report.problems}", report.problems.isEmpty())
                 val buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
                 GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
                 val px = IntArray(w * h)

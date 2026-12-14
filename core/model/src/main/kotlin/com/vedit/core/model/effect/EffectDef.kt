@@ -8,6 +8,17 @@ enum class EffectGroup(val label: String) {
     DISTORT("Distort"), SPLIT("Split"), LIGHT("Light"), PARTY("Party"),
     /** FX-14: the twenty looks of a clip's Style › Video effects tab ([EffectCatalogE]). */
     STYLE("Style"),
+    /**
+     * FX-15: effects that follow the person in a video clip ([EffectCatalogF]). They need the clip's person matte, so they
+     * are offered only in a video clip's Style › Body effects tab, never in the Effects library.
+     */
+    BODY("Body"),
+    ;
+
+    companion object {
+        /** The groups of the Effects library (editor panel and Effects Studio), in order: every group but Body. */
+        val LIBRARY: List<EffectGroup> = entries.filter { it != BODY }
+    }
 }
 
 /** Particle looks drawn by the shared particle system ([Particles]). */
@@ -104,6 +115,9 @@ class EffectDef(
     }
 
     fun setting(id: String): EffectSetting? = settings.firstOrNull { it.id == id }
+
+    /** A body effect (FX-15): draws only with the person matte of the clip it is on. */
+    val needsBody: Boolean get() = group == EffectGroup.BODY
 
     /** Every storage key of every setting with its default. */
     val defaults: Map<String, Double> by lazy { settings.fold(emptyMap()) { m, s -> m + s.defaults } }

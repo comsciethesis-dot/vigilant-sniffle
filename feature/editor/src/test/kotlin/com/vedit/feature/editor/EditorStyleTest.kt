@@ -153,4 +153,34 @@ class EditorStyleTest {
         vm.actions.select(video().id); compose.waitForIdle()
         compose.onNode(hasText(STYLE_TOOL) and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG))).assertExists()
     }
+
+    /** FX-15: the Body effects tab is there for a moving video, not for a photo; without a person model it says so. */
+    @Test fun bodyEffectsTabIsOnVideoClipsAndNeedsTheSegmentationModel() {
+        val video = video()
+        vm.actions.select(video.id); compose.waitForIdle()
+        tool(STYLE_TOOL)
+        compose.onNodeWithTag(styleTabTag(ClipStyleTab.BODY)).assertExists().performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText(BODY_HINT)).assertExists()
+        val body = EffectRegistry.inGroup(EffectGroup.BODY)
+        assertEquals(12, body.size)
+        for (d in body) tile(d.name).assertExists()
+        compose.capture("fx15-body-tab")
+        // No segmentation model imported in the test graph: a real message, and nothing changes.
+        val steps = undoSteps()
+        tile("Neon Outline").performClick()
+        waitFor { vm.message.value != null }
+        assertTrue(vm.message.value!!.text, vm.message.value!!.text.contains("image segmentation model"))
+        assertTrue(effectClips().isEmpty())
+        assertEquals(steps, undoSteps())
+        assertEquals(false, video().bodyMatte)
+        node(STYLE_DONE).performClick(); compose.waitForIdle()
+        // A photo has only the Video effects tab.
+        val photo = timeline.allClips().map { it.second }.single { it.kind == ClipKind.IMAGE }
+        vm.actions.select(photo.id); compose.waitForIdle()
+        tool(STYLE_TOOL)
+        compose.onNodeWithTag(styleTabTag(ClipStyleTab.VIDEO)).assertExists()
+        compose.onNodeWithTag(styleTabTag(ClipStyleTab.BODY)).assertDoesNotExist()
+        assertEquals(listOf(ClipStyleTab.VIDEO), vm.style.tabs())
+    }
 }

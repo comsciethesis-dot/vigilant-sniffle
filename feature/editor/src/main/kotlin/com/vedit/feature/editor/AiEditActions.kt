@@ -226,12 +226,27 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
      * that the clip then shows (same place, timing, speed and look; its linked sound stays the original's).
      */
     private fun removeVideoBackground() = vm.launch {
-        val m = vm.session?.manifest?.value ?: return@launch
         val clip = selectedVideo() ?: return@launch
-        val item = m.media.firstOrNull { it.id == clip.mediaId } ?: return@launch
-        if (item.id in vm.missing.value) return@launch vm.showMessage("\"${item.displayName}\" is offline. Relink it first.")
-        val model = modelFor(AiTask.IMAGE_SEGMENTATION) ?: return@launch vm.showMessage("Import a MediaPipe image segmentation model (for example selfie_segmenter.tflite) in AI Studio first.")
-        val dir = vm.recordingsDir() ?: return@launch
+        val (added, cut, end) = cutOut(clip) ?: return@launch
+        if (vm.edit { t, fm -> CutoutEdits.show(t, fm, clip.id, added.id, cut.firstFrameUs, added.metadata.durationUs ?: cut.durationUs, cut.frameUs) }) {
+            vm.showInfo("${end.message ?: "Background removed."} The original video is unchanged and its sound keeps playing; Undo brings it back.")
+        }
+    }
+
+    /** A finished video cut-out: the packed-alpha copy in the media library, its details, and the job's end. */
+    internal data class Cutout(val media: MediaItem, val cut: VideoCutout, val end: AiJobState)
+
+    /**
+     * AI-06, FX-15: [clip]'s part of its source through the segmenter into a packed-alpha copy, added to the project's
+     * media (the original is never changed). Null, with the reason shown, when it can't be made or was cancelled.
+     */
+    internal suspend fun cutOut(clip: Clip): Cutout? {
+        val m = vm.session?.manifest?.value ?: return null
+        val item = m.media.firstOrNull { it.id == clip.mediaId } ?: return null
+        if (item.id in vm.missing.value) return null.also { vm.showMessage("\"${item.displayName}\" is offline. Relink it first.") }
+        val model = modelFor(AiTask.IMAGE_SEGMENTATION)
+            ?: return null.also { vm.showMessage("Import a MediaPipe image segmentation model (for example selfie_segmenter.tflite) in AI Studio first.") }
+        val dir = vm.recordingsDir() ?: return null
         val stamp = stamp()
         val out = File(dir, "cutout-$stamp.mp4")
         val result = File(dir, ".cutout-$stamp.json")
@@ -239,23 +254,21 @@ class AiEditActions internal constructor(internal val vm: EditorViewModel, inter
         val end = run(AiJob.RemoveVideoBackground(client.newId(), AiImageInput(item.uri, item.displayName), model.id, out.path, result.path, from, until))
         if (end == null) {
             result.delete()
-            return@launch
+            return null
         }
         val cut = readAndDelete(result) { AiWire.json.decodeFromString(VideoCutout.serializer(), it) }
         if (cut == null) {
             out.delete()
-            return@launch vm.showMessage("The cut-out's details could not be read; nothing was changed.")
+            return null.also { vm.showMessage("The cut-out's details could not be read; nothing was changed.") }
         }
-        val session = vm.session ?: return@launch
+        val session = vm.session ?: return null
         val added = library.addGenerated(session, out) { meta ->
             meta.copy(packedAlpha = cut.layout, width = cut.pictureWidth, height = cut.pictureHeight, rotationDegrees = cut.rotationDegrees)
         }.getOrElse { e ->
             out.delete()
-            return@launch vm.showMessage("The cut-out could not be added: ${e.message}")
+            return null.also { vm.showMessage("The cut-out could not be added: ${e.message}") }
         }
-        if (vm.edit { t, fm -> CutoutEdits.show(t, fm, clip.id, added.id, cut.firstFrameUs, added.metadata.durationUs ?: cut.durationUs, cut.durationUs / cut.frames.coerceAtLeast(1)) }) {
-            vm.showInfo("${end.message ?: "Background removed."} The original video is unchanged and its sound keeps playing; Undo brings it back.")
-        }
+        return Cutout(added, cut, end)
     }
 
     private fun removePhotoBackground() = vm.launch {

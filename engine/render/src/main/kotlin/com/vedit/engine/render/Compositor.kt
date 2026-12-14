@@ -271,10 +271,15 @@ class Compositor(
         return LayerProblem(fx.clipId, fx.def.name, e.message ?: "The effect could not be drawn.")
     }
 
+    /** FX-15: while true, a picture layer draws only its person matte (no background), for body effects. */
+    internal var matteOnly = false
+
     /** Background (colour or blur), then the picture with its transform, opacity and blend mode. */
-    private fun drawLayer(layer: VisualLayer, src: LayerSource, canvas: Resolution) {
+    private fun drawLayer(layer: VisualLayer, src0: LayerSource, canvas: Resolution) {
         val v = layer.visual
-        when (v.background) {
+        val src = if (matteOnly) LayerSource(src0.matteProgram ?: src0.program, src0.texture, src0.uprightToTexture, src0.pictureWidth, src0.pictureHeight,
+            src0.transfer, src0.fullRange, src0.proxy, src0.uprightToMatte) else src0
+        if (!matteOnly) when (v.background) {
             BackgroundKind.COLOR -> {
                 val argb = v.backgroundColor
                 GLES30.glClearColor(((argb shr 16) and 0xFF) / 255f, ((argb shr 8) and 0xFF) / 255f, (argb and 0xFF) / 255f, 1f)
@@ -286,7 +291,8 @@ class Compositor(
         val g = VisualGeometry.layer(src.pictureWidth, src.pictureHeight, canvas.width, canvas.height, v)
         val picture = g.pictureMatrix()
         val texMatrix = TexCoords.multiply(src.uprightToTexture, picture)
-        val matte = src.uprightToMatte?.let { TexCoords.multiply(it, picture) }
+        // A body matte (FX-15) is read only when the matte itself is drawn.
+        val matte = src.uprightToMatte?.takeIf { !layer.bodyMatte || matteOnly }?.let { TexCoords.multiply(it, picture) }
         // VID-12: the clip's shape mask, in its own box, applied by the layer shader itself (no extra pass).
         val mask = MaskUniforms.of(v.mask, g)
         val opacity = v.opacity.toFloat()

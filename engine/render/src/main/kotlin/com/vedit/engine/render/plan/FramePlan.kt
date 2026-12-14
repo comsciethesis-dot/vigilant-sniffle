@@ -41,6 +41,10 @@ data class VisualLayer(
     val transition: TransitionSide? = null,
     /** A colour clip's colour (PRJ-23), opaque ARGB; null for media. */
     val color: Int? = null,
+    /** FX-15: the media's packed alpha is the person matte for body effects; the whole picture is drawn. */
+    val bodyMatte: Boolean = false,
+    /** The media has a packed alpha (AI-06 cut-out or FX-15 body matte), which body effects read. */
+    val hasMatte: Boolean = false,
 ) {
     /**
      * True if nothing below this layer can show: a background fills the canvas, or the picture is opaque,
@@ -206,13 +210,15 @@ object FramePlanner {
             clipStartUs = clip.startUs,
             clipEndUs = clip.endUs,
             placement = placement,
-            // A mask (VID-12) or a packed alpha (AI-06) lets what is below show through.
-            // A colour clip is always opaque (PRJ-23).
-            opaque = look.mask == null && ((item.type == MediaType.VIDEO && m.packedAlpha == null) || m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS ||
-                clip.kind == ClipKind.COLOR),
+            // A mask (VID-12) or a packed alpha (AI-06) lets what is below show through; a body matte (FX-15) is not
+            // transparency: the whole picture is drawn. A colour clip is always opaque (PRJ-23).
+            opaque = look.mask == null && ((item.type == MediaType.VIDEO && (m.packedAlpha == null || clip.bodyMatte)) ||
+                m.container.uppercase() in OPAQUE_IMAGE_CONTAINERS || clip.kind == ClipKind.COLOR),
             visual = look,
             geometry = geometry,
             color = clip.color,
+            bodyMatte = clip.bodyMatte && m.packedAlpha != null,
+            hasMatte = m.packedAlpha != null,
         )
     }
 

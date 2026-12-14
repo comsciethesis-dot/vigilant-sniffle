@@ -61,4 +61,16 @@ class CutoutEditsTest {
         val trimmed = CutoutEdits.show(t, fm25, tv.id, "cut", f(50) + 20_000, 4_600_000, f(1)).ok().valid().clip(tv.id)!!
         assertEquals(0L, trimmed.sourceInUs)
     }
+
+    @Test fun forBodyEffectsTheClipKeepsItsWholePictureAndOnlyGainsTheMatte() {
+        val (t, v) = trimmedVideo()
+        val body = CutoutEdits.showForBody(t, fm25, v.id, "cut", 1_980_000, 4_600_000).ok().valid().clip(v.id)!!
+        val plain = CutoutEdits.show(t, fm25, v.id, "cut", 1_980_000, 4_600_000).ok().valid().clip(v.id)!!
+        assertTrue(body.bodyMatte)
+        assertEquals(plain.copy(bodyMatte = true), body)
+        // Removing the background afterwards shows the cut-out itself again.
+        val t2 = CutoutEdits.showForBody(t, fm25, v.id, "cut", 1_980_000, 4_600_000).ok().valid()
+        assertEquals(false, CutoutEdits.show(t2, fm25, v.id, "cut2", 0, 4_600_000).ok().valid().clip(v.id)!!.bodyMatte)
+        assertTrue(CutoutEdits.showForBody(t, fm25, v.id, "cut", f(50), 1_000_000).refusal().startsWith("The cut-out is too short"))
+    }
 }

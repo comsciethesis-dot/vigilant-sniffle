@@ -69,12 +69,14 @@ internal fun Compositor.drawWithEffects(item: DrawItem, chain: List<ActiveEffect
     GLES30.glClearColor(0f, 0f, 0f, 1f)
     home = buf
     val ok = try { drawItem(item, p, scale, problems, neutral = true) } finally { home = null }
+    // FX-15: body effects read the layer's person matte, drawn the same way into a buffer of its own.
+    val mask = if (ok && chain.any { it.def.needsBody }) matteOf(item, p, scale, problems) else null
     if (ok) {
         for (fx in chain) {
             var out: RenderTexture? = null
             try {
                 out = pool.acquire(c.width, c.height)
-                effects.apply(fx, buf, out, aspect, opaqueEdge = false)
+                effects.apply(fx, buf, out, aspect, opaqueEdge = false, mask = mask)
             } catch (e: RuntimeException) {
                 problems += effectProblem(fx, e)
                 out?.let(pool::release)
@@ -90,6 +92,7 @@ internal fun Compositor.drawWithEffects(item: DrawItem, chain: List<ActiveEffect
         }
         composite(buf.texture, Compositor.FULL_QUAD, Compositor.FBO_TEX, visual)
     }
+    mask?.let(pool::release)
     pool.release(buf)
     buffers.current.bind()
     return ok
@@ -147,4 +150,32 @@ internal fun Compositor.drawTransition(side: TransitionSide, from: DrawItem.Pict
     pool.release(out)
     buffers.current.bind()
     return n
+}
+
+/**
+ * FX-15: [item]'s person matte, drawn like the item (same place, size and turn) into a transparent buffer, or null when
+ * the item has none (body effects then report why) or there is no memory for it.
+ */
+private fun Compositor.matteOf(item: DrawItem, p: RenderProject, scale: Float, problems: MutableList<LayerProblem>): RenderTexture? {
+    val picture = item as? DrawItem.Picture ?: return null
+    if (!picture.layer.hasMatte) return null
+    val c = buffers.current
+    val buf = try {
+        pool.acquire(c.width, c.height)
+    } catch (e: EffectMemoryException) {
+        problems += LayerProblem(picture.layer.clipId, "Body effects", e.message ?: "Not enough memory for body effects.")
+        return null
+    }
+    buf.bind()
+    GLES30.glClearColor(0f, 0f, 0f, 0f)
+    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+    GLES30.glClearColor(0f, 0f, 0f, 1f)
+    home = buf
+    matteOnly = true
+    val ok = try { drawItem(picture, p, scale, problems, neutral = true) } finally { home = null; matteOnly = false }
+    if (!ok) {
+        pool.release(buf)
+        return null
+    }
+    return buf
 }

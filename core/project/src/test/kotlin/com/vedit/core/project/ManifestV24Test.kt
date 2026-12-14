@@ -53,7 +53,7 @@ class ManifestV24Test {
         assertTrue(m.timeline.allClips().none { it.second.kind == ClipKind.COLOR })
         val v24Json = ManifestCodec.json.parseToJsonElement(codec.encode(m)).jsonObject
         assertEquals("only the v24 field is added", v23, stripV24(v24Json))
-        assertEquals("the migration writes exactly what the v24 code writes", v24Json, Migrations.v23ToV24(v23))
+        assertEquals("the migration writes exactly what the v24 code writes", stripV25(v24Json), Migrations.v23ToV24(v23))
     }
 
     @Test fun anEmptyProjectOnAColourGetsAFiveSecondColourClipOnItsMainTrack() {

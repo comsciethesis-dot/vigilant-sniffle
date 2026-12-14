@@ -38,6 +38,9 @@ internal class EffectTileScene(width: Int, height: Int) {
     private val uAspect = GLES30.glGetUniformLocation(program, "uAspect")
     private val aspect = width.toFloat() / height
 
+    /** FX-15: the sample figure's matte, so body effect tiles show them on the figure. */
+    private val figure = RenderTexture(width, height)
+    private val figureProgram = LayerProgram.link(EffectGlsl.VERTEX, FIGURE)
     private val transitions = TransitionRenderer()
     private val second = RenderTexture(width, height)
 
@@ -82,11 +85,27 @@ internal class EffectTileScene(width: Int, height: Int) {
         GLES30.glDisableVertexAttribArray(aPos)
         val drive = def.drive(DriveInput(def, def.defaults, timeUs, durationUs, seed, aspect.toDouble()))
         val fx = ActiveEffect("tile", "tile", 0, def, drive, EffectTarget.ALL_BELOW, null, seed, timeUs / 1_000_000.0)
-        effects.apply(fx, scene, target, aspect, opaqueEdge = true)
+        val mask = if (def.needsBody) figure.also { drawFigure(it, timeUs) } else null
+        effects.apply(fx, scene, target, aspect, opaqueEdge = true, mask = mask)
         target.bind()
     }
 
+    private fun drawFigure(into: RenderTexture, timeUs: Long) {
+        into.bind()
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glUseProgram(figureProgram)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(figureProgram, "uTime"), timeUs / 1_000_000f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(figureProgram, "uAspect"), aspect)
+        val pos = GLES30.glGetAttribLocation(figureProgram, "aPos")
+        GLES30.glEnableVertexAttribArray(pos)
+        GLES30.glVertexAttribPointer(pos, 2, GLES30.GL_FLOAT, false, 0, QUAD)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(pos)
+    }
+
     fun release() {
+        figure.release()
+        GLES30.glDeleteProgram(figureProgram)
         transitions.release()
         second.release()
         effects.release()
@@ -101,6 +120,24 @@ internal class EffectTileScene(width: Int, height: Int) {
         private const val SECOND_LOOK = "neon_edges"
         private val QUAD: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)); position(0) }
+
+        /** The matte of the scene's figure (FX-15 tiles): the same head and shoulders as [SCENE], premultiplied white. */
+        const val FIGURE = """#version 300 es
+precision highp float;
+uniform float uTime;
+uniform float uAspect;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+    vec2 c = vec2(vUv.x, 1.0 - vUv.y);
+    vec2 p = vec2(c.x * uAspect, c.y);
+    vec2 f = p - vec2(uAspect * 0.42 + 0.02 * sin(uTime * 1.7), 0.0);
+    float head = length(f - vec2(0.0, 0.5)) - 0.085;
+    float body = length((f - vec2(0.0, 0.83)) / vec2(1.0, 1.25)) - 0.2;
+    float a = max(smoothstep(0.012, -0.004, head), smoothstep(0.012, -0.004, body) * step(0.585, f.y));
+    outColor = vec4(a);
+}
+"""
 
         /** The sample scene, in canvas coordinates (y down) and canvas heights. */
         const val SCENE = """#version 300 es

@@ -75,7 +75,8 @@ class EffectsRenderTest {
         val times = (0 until 12).map { fm.timeOf(fm.frameOf(40_000L + it * 160_000L)) }
         val plain = ParityHarness.render(context, media, settings.resolution, base, listOf(times[0])).single()
         val frames = HashMap<String, List<Bitmap>>()
-        for (def in EffectRegistry.ALL) {
+        // Body effects (FX-15) need a person matte: BodyEffectsRenderTest.
+        for (def in EffectRegistry.LIBRARY) {
             val t = base.applied(EffectEdits.add(base, fm, 0, def.id))
             val got = ParityHarness.render(context, media, settings.resolution, t, times)
             val change = got.minOf { ParityHarness.psnr(plain, it) }
@@ -84,7 +85,7 @@ class EffectsRenderTest {
             // Pairs are compared at a quarter of the size: 1,326 pairs at full size would take too long.
             frames[def.id] = got.map { Bitmap.createScaledBitmap(it, 160, 90, true) }
         }
-        val ids = EffectRegistry.ALL.map { it.id }
+        val ids = EffectRegistry.LIBRARY.map { it.id }
         var closest = Triple("", "", 0.0)
         for (i in ids.indices) for (j in i + 1 until ids.size) {
             val a = frames.getValue(ids[i])
@@ -111,7 +112,7 @@ class EffectsRenderTest {
             clips += t.clip(r.selection!!.single())!!
         }
         assertTrue("all on one effects track", clips.map { t.trackOf(it.id)!!.id }.toSet().size == 1)
-        assertEquals("every group", com.vedit.core.model.effect.EffectGroup.entries.toSet(), PARITY.map { EffectRegistry.byId(it)!!.group }.toSet())
+        assertEquals("every group", com.vedit.core.model.effect.EffectGroup.LIBRARY.toSet(), PARITY.map { EffectRegistry.byId(it)!!.group }.toSet())
         // Vignette: Strength keyframed from 0 at its start to 100 at its last frame.
         val vig = clips[PARITY.indexOf("vignette")]
         t = t.applied(KeyframeEdits.add(t, fm, vig.id, vig.startUs))

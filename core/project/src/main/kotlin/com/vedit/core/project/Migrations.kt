@@ -35,7 +35,26 @@ object Migrations {
         Migration(21, ::v21ToV22),
         Migration(22, ::v22ToV23),
         Migration(23, ::v23ToV24),
+        Migration(24, ::v24ToV25),
     )
+
+    /**
+     * FX-15: v24 → v25 adds `bodyMatte` to every clip, false: no clip of a v24 project is set up for body effects, so it
+     * opens exactly as it was. A v24 file whose clips already have the field is refused.
+     */
+    fun v24ToV25(v24: JsonObject): JsonObject {
+        val tl = v24["timeline"] as? JsonObject ?: error("a format 24 project has no timeline")
+        val tracks = (tl["tracks"] as? JsonArray ?: JsonArray(emptyList())).map { tr ->
+            val t = tr as JsonObject
+            val clips = (t["clips"] as? JsonArray ?: JsonArray(emptyList())).map { clip ->
+                val c = clip as JsonObject
+                require("bodyMatte" !in c) { "a format 24 clip already has bodyMatte" }
+                JsonObject(c + ("bodyMatte" to JsonPrimitive(false)))
+            }
+            JsonObject(t + ("clips" to JsonArray(clips)))
+        }
+        return JsonObject(v24 + ("schemaVersion" to JsonPrimitive(25)) + ("timeline" to JsonObject(tl + ("tracks" to JsonArray(tracks)))))
+    }
 
     /**
      * PRJ-23: v23 → v24 turns the project's canvas colour (`settings.backgroundColor`, PRJ-22) into a colour clip, so it

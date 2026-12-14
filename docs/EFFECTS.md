@@ -1,6 +1,6 @@
 # Video effects (Milestone 5 Part A)
 
-VEDIT Studio has 83 video effects in 10 groups (the owner's 52, then 11 more in the second set, listed last in their groups, then the 20 Style effects). Every effect is drawn inside `Compositor.renderFrame`, the one function
+VEDIT Studio has 95 video effects: 83 in 10 groups in the Effects library (the owner's 52, then 11 more in the second set, listed last in their groups, then the 20 Style effects), and 12 Body effects that are only in a video clip's Style tab, because they need the person found first. Every effect is drawn inside `Compositor.renderFrame`, the one function
 that draws both the preview and the export, so an effect always looks the same in both.
 
 ## Using effects in the editor
@@ -29,6 +29,12 @@ that draws both the preview and the export, so an effect always looks the same i
   the clip has a Style effect, a slider for each of its numbers (Strength and so on) sits above the tiles; each
   slider is one undo step. Opening Style again on the clip finds its effect. The Style effects are also the **Style**
   group of the Effects panel and Effects Studio.
+- **Selected video clip › Style › Body effects** (FX-15): 12 effects around the person (Neon Outline, Glow Aura,
+  Shadow Clone, Colour Pop, Background Blur, Spotlight, Fire Edge, Sparkle Edge, Electric Edge, Hologram, Rainbow
+  Body, Background Colour). The first one finds the person in the clip with the image segmentation model imported in
+  AI Studio (a progress card while it runs); the clip keeps its whole picture, and the original file is not changed.
+  A clip has at most one body effect and one video effect; None on each tab removes that one. Undo takes the effect
+  and the person matte off together. Photos and freeze frames have no Body tab.
 - **Settings › Preview › Show preview speed** shows the preview's frames per second in its top-right corner while
   playing ("Paused" otherwise). It is off by default and is never drawn into an export.
 
@@ -191,6 +197,23 @@ Generated from the app's registry; `EffectsDocFileTest` fails if this table and 
 | Film Burn | Orange and white light burns slowly in from the edge of the film. | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 30%) |
 | Bokeh | Soft out-of-focus circles of coloured light drift over the picture. | Amount: 0 to 100% (default 50%) · Size: 0 to 100% (default 50%) |
 | Light Rays | Beams of light stream out from the bright parts, like sun through trees. | Strength: 0 to 100% (default 60%) · Direction: 0 to 360° (default 270°) |
+
+### Body
+
+| Effect | What it does | Settings |
+|---|---|---|
+| Neon Outline | A bright neon line traced round the person, with a soft glow. | Colour: any colour (default #00E5FF) · Width: 0 to 100% (default 40%) · Glow: 0 to 100% (default 60%) |
+| Glow Aura | A soft glowing aura surrounds the person and breathes slowly. | Colour: any colour (default #FFD54F) · Size: 0 to 100% (default 50%) · Strength: 0 to 100% (default 70%) |
+| Shadow Clone | Fading copies of the person stand beside them on both sides. | Distance: 0 to 100% (default 40%) · Opacity: 0 to 100% (default 60%) |
+| Color Pop | The person stays in full colour while everything around turns black and white. | Strength: 0 to 100% (default 100%) |
+| Background Blur | The background melts into a soft blur and the person stays sharp. | Strength: 0 to 100% (default 60%) |
+| Spotlight | The background goes dark as if a stage spotlight falls on the person. | Strength: 0 to 100% (default 75%) |
+| Fire Edge | Flames flicker upwards from the person's outline. | Strength: 0 to 100% (default 70%) · Height: 0 to 100% (default 50%) |
+| Sparkle Edge | Little stars twinkle all along the person's outline. | Amount: 0 to 100% (default 60%) · Size: 0 to 100% (default 40%) |
+| Electric Edge | Crackling lightning runs round the person's outline. | Colour: any colour (default #7FB2FF) · Strength: 0 to 100% (default 70%) |
+| Hologram | The person turns into a flickering see-through hologram with scan lines. | Colour: any colour (default #40E0FF) · Strength: 0 to 100% (default 80%) |
+| Rainbow Body | Rainbow colours flow over the person while the background stays as it is. | Strength: 0 to 100% (default 70%) · Speed: 0 to 100% (default 40%) |
+| Background Colour | The background is replaced by one flat colour behind the person. | Colour: any colour (default #1E88E5) · Strength: 0 to 100% (default 100%) |
 
 ## Memory and speed
 

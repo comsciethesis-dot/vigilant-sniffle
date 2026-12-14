@@ -53,32 +53,34 @@ const val STYLE_TOOL = "Style"
 const val STYLE_DONE = "Close Style"
 const val STYLE_NONE = "No style effect"
 const val STYLE_GRID = "Style effects"
+const val BODY_HINT = "The first body effect finds the person in this clip with the segmentation model from AI Studio. It takes a moment; the original video is not changed."
 
 fun styleTabTag(t: ClipStyleTab) = "style-tab-${t.name}"
 
 /**
- * A clip's Style panel (FX-14), in place of the timeline and the toolbar like the Effects panel: the tabs (Video
- * effects), the check mark, a None tile and the twenty moving tiles, and while the clip has a Style effect, a slider
+ * A clip's Style panel (FX-14, FX-15), in place of the timeline and the toolbar like the Effects panel: the tabs (Video
+ * effects; Body effects on a moving video clip), the check mark, a None tile and the twenty moving tiles, and while the clip has a Style effect, a slider
  * for each of its numbers (one undo step when the finger lifts).
  */
 @Composable
 internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val tab = ClipStyleTab.entries[tabIndex]
     // Read as state, so the chosen tile and the sliders follow edits, undo and the selection.
-    vm.session?.manifest?.collectAsStateWithLifecycle()?.value
+    val media = vm.session?.manifest?.collectAsStateWithLifecycle()?.value?.media.orEmpty()
     vm.view.collectAsStateWithLifecycle().value
     vm.effects.live.collectAsStateWithLifecycle().value
     val style = vm.style
-    val current = style.currentId()
+    val tabs = style.tabs()
+    val tab = tabs.getOrNull(tabIndex) ?: ClipStyleTab.VIDEO
+    val current = style.currentId(tab)
     BackHandler { style.close() }
     Column(modifier.testTag(STYLE_PANEL_TAG).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().height(TOUCH), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                for (t in ClipStyleTab.entries) {
+                for ((i, t) in tabs.withIndex()) {
                     val on = t == tab
                     Box(
-                        Modifier.height(TOUCH).clickable(onClickLabel = t.label) { tabIndex = t.ordinal }
+                        Modifier.height(TOUCH).clickable(onClickLabel = t.label) { tabIndex = i; style.showTab(t) }
                             .testTag(styleTabTag(t)).semantics { contentDescription = t.label; if (on) stateDescription = "selected" }
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
@@ -92,7 +94,7 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 Icon(Icons.Outlined.Check, contentDescription = STYLE_DONE, tint = RULER_TEAL)
             }
         }
-        val sliders = style.sliders()
+        val sliders = style.sliders().takeIf { style.selectedStyle()?.let(StyleActions::groupOf) == tab.group }.orEmpty()
         if (sliders.isNotEmpty()) {
             val values = style.values()
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -108,16 +110,24 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (tab == ClipStyleTab.BODY) {
+            // FX-15: say before the first tap that the person is found first, and what that needs.
+            val found = style.picture()?.let { c -> media.firstOrNull { it.id == c.mediaId }?.metadata?.packedAlpha != null } == true
+            if (!found) {
+                Text(
+                    BODY_HINT, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+        }
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            when (tab) {
-                ClipStyleTab.VIDEO -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(4), modifier = Modifier.fillMaxSize().semantics { contentDescription = STYLE_GRID },
-                    contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item(key = "none") { StyleNoneTile(selected = current == null, onClick = style::clear) }
-                    items(StyleActions.EFFECTS, key = { it.id }) { def ->
-                        EffectTile(vm, def, selected = def.id == current, bookmarked = false, showGroup = false, onChoose = { style.choose(def) })
-                    }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4), modifier = Modifier.fillMaxSize().semantics { contentDescription = STYLE_GRID },
+                contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item(key = "none-${tab.name}") { StyleNoneTile(selected = current == null, onClick = { style.clear(tab) }) }
+                items(StyleActions.effects(tab), key = { it.id }) { def ->
+                    EffectTile(vm, def, selected = def.id == current, bookmarked = false, showGroup = false, onChoose = { style.choose(def) })
                 }
             }
         }

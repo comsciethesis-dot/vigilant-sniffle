@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, Style tab part 1 (FX-14), 0.13.0-style, on `claude/project-thread-90d1oh` (built on `main` with PRs #44 and #45)._
+_Last updated: 2026-12-13, Style tab part 2 (FX-15 body effects), 0.14.0-body, on `claude/project-thread-90d1oh` (built on the Style tab branch, PR #43, with `main` up to PR #45)._
 
 ## Where milestone work stopped
+
+## Style tab, part 2: Body effects (FX-15), 0.14.0-body
+
+Owner request 2026-12-13 (body effects built in, not AI-generated). A moving video clip's Style panel has a second tab, **Body effects**, with 12 effects drawn around the person. The person is found once per clip by the image segmentation model imported in AI Studio (the same job as video background removal); the clip keeps its whole picture (`Clip.bodyMatte`, schema 25). Design: DECISIONS.md 2026-12-13 "Body effects (FX-15)". Local JVM tests pass (`:core:model` 492, `:core:project` 126); the 12 shader passes compile with glslangValidator. No Android SDK here, so the build and Android tests come from CI. Next step: CI, merge, then FX-16 (arm and leg tracking with the Pose Landmarker Heavy model).
+
+Phone checks for the owner (GT 50 Pro; import a segmentation model such as selfie_segmenter.tflite in AI Studio first):
+1. Tap a video of a person › Style: the panel has two tabs, **Video effects** and **Body effects**. A photo shows only Video effects.
+2. Body effects › Neon Outline: a progress card while the person is found, then a neon line around the person plays on that clip. The background is still there (not removed).
+3. Try Glow Aura, Colour Pop, Background Blur and Background Colour: each follows the person as they move; hair and hands look clean enough.
+4. Tap another body tile: it replaces the first without finding the person again (no second progress card).
+5. Put a Video effect and a Body effect on the same clip: both show. Undo once takes the body effect and the matte off together.
+6. Export a short clip with Fire Edge or Electric Edge: the export matches the preview.
+7. Play a 1080p clip with Background Blur: playback stays smooth.
 
 ## Style tab, part 1: Video effects (FX-14), 0.13.0-style
 

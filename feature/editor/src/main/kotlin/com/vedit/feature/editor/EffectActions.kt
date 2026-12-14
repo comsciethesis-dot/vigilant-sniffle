@@ -113,7 +113,7 @@ class EffectActions internal constructor(private val vm: EditorViewModel) {
     }
 
     /** Plays the selected effect clip once, then puts the playhead back where it was. */
-    private fun playSelected() {
+    internal fun playSelected() {
         val clip = selectedEffect() ?: return
         val back = view.playheadUs
         lastPlayed = clip.startUs to clip.endUs
