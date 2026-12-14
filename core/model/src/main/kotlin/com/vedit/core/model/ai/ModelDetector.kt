@@ -43,9 +43,10 @@ object ModelDetector {
         if (onnx.isEmpty()) {
             val tflite = usable.filter { ext(it.path) == "tflite" }
             if (tflite.isNotEmpty()) return VisionModels.detect(files, tflite, sourceName)
+            val tasks = usable.filter { ext(it.path) == "task" }
+            if (tasks.isNotEmpty()) return VisionModels.detectTask(files, tasks, sourceName)
             return Detection.NotRecognised(
                 when {
-                    usable.any { ext(it.path) == "task" } -> "This is a MediaPipe .task bundle. Import the model's .tflite file instead (MediaPipe's model pages offer it)."
                     usable.isEmpty() -> "Nothing usable was found in what you picked (only recordings, scripts or read-me files)."
                     else -> "No .onnx model file was found in what you picked. Speech models are imported as their sherpa-onnx archive (.tar.bz2) or as all their files together."
                 },

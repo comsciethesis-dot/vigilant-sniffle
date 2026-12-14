@@ -132,6 +132,8 @@ data class Clip(
      * segmenter, but draws its whole picture; the alpha only tells body effects where the person is. Schema v24.
      */
     val bodyMatte: Boolean = false,
+    /** Pose effects (FX-16): the person's tracked body points for this clip's video, or null when not tracked. Schema v25. */
+    val pose: PoseRef? = null,
     /**
      * A transition's sound crossfade on this clip (FX-09). Never saved: [com.vedit.core.model.transition.TransitionAudio]
      * sets it on the copy of the timeline the mixer plays.
@@ -356,3 +358,11 @@ data class Timeline(
     /** Ids of every clip that uses media [mediaId]. */
     fun clipsUsing(mediaId: String): List<Clip> = allClips().filter { it.second.mediaId == mediaId }.map { it.second }.toList()
 }
+
+/**
+ * Where a clip's tracked pose is (FX-16): [uri] is the [com.vedit.core.model.ai.PoseTrack] file, whose times are those
+ * of the video it was tracked on; the clip's own source time plus [offsetUs] is the time in that file. The offset
+ * changes when the clip switches to a copy of its video that starts elsewhere (a cut-out, AI-06 and FX-15).
+ */
+@Serializable
+data class PoseRef(val uri: String, val offsetUs: Long = 0)

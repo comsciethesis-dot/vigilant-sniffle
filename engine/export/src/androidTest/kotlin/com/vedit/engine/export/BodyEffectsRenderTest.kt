@@ -137,7 +137,8 @@ class BodyEffectsRenderTest {
 
     /** Every body effect, one after another on a 6 s body-matte clip, exports what renderFrame draws (YUV PSNR ≥ 30 dB). */
     @Test fun everyBodyEffectExportsWhatRenderFrameDraws() {
-        val body = EffectRegistry.inGroup(EffectGroup.BODY)
+        // The matte effects (FX-15); the pose effects (FX-16) have their own test.
+        val body = EffectRegistry.inGroup(EffectGroup.BODY).filter { it.needsBody }
         assertEquals(12, body.size)
         val each = fm.timeOf(15)
         val media = packedMedia()

@@ -3,7 +3,7 @@ package com.vedit.core.model.ai
 import java.io.InputStream
 
 /** What a TensorFlow Lite file says it is, from the metadata MediaPipe's model makers write into it. */
-enum class TfliteKind { SEGMENTER, OBJECT_DETECTOR, FACE_DETECTOR, UNKNOWN }
+enum class TfliteKind { SEGMENTER, OBJECT_DETECTOR, FACE_DETECTOR, POSE_BUNDLE, UNKNOWN }
 
 /**
  * Picture models (Milestone 7 Part C, AI-05, AI-07): MediaPipe Tasks `.tflite` files. Unlike sherpa-onnx archives,
@@ -39,6 +39,61 @@ object VisionModels {
             TfliteKind.FACE_DETECTOR in found -> TfliteKind.FACE_DETECTOR
             else -> TfliteKind.UNKNOWN
         }
+    }
+
+    /**
+     * FX-16: what a MediaPipe `.task` bundle (a zip of `.tflite` files) holds, from its entry names. The Pose Landmarker
+     * bundles hold `pose_detector.tflite` and `pose_landmarks_detector.tflite`; MediaPipe needs the bundle whole.
+     */
+    fun sniffTask(entries: List<String>): TfliteKind {
+        val names = entries.map { it.substringAfterLast('/').lowercase() }.toSet()
+        return if ("pose_detector.tflite" in names && "pose_landmarks_detector.tflite" in names) TfliteKind.POSE_BUNDLE else TfliteKind.UNKNOWN
+    }
+
+    /**
+     * FX-16: the entry names in a zip's central directory, read from [tail], the last bytes of the file (at least the
+     * end record and the directory). Read from the end because MediaPipe's own `.task` files start with two zero bytes
+     * before the first entry, which Android's `ZipFile` refuses ("Not a zip archive"). Empty if no directory is found.
+     */
+    fun zipEntryNames(tail: ByteArray): List<String> {
+        fun u16(i: Int) = (tail[i].toInt() and 0xFF) or ((tail[i + 1].toInt() and 0xFF) shl 8)
+        fun u32(i: Int) = u16(i).toLong() or (u16(i + 2).toLong() shl 16)
+        var end = tail.size - 22
+        while (end >= 0 && u32(end) != 0x06054b50L) end--
+        if (end < 0) return emptyList()
+        val count = u16(end + 10)
+        val size = u32(end + 12)
+        var at = end - size
+        if (at < 0) return emptyList()
+        val names = ArrayList<String>(count)
+        repeat(count) {
+            if (at + 46 > end || u32(at.toInt()) != 0x02014b50L) return names
+            val i = at.toInt()
+            val n = u16(i + 28)
+            val skip = n + u16(i + 30) + u16(i + 32)
+            if (i + 46 + n > end) return names
+            names += String(tail, i + 46, n, Charsets.UTF_8)
+            at += 46 + skip
+        }
+        return names
+    }
+
+    /** FX-16: a Pose Landmarker bundle in [tasks] (the `.task` files of an import), or why it can't be used. */
+    fun detectTask(all: List<ImportedFile>, tasks: List<ImportedFile>, sourceName: String): Detection {
+        val pose = tasks.filter { it.kind == TfliteKind.POSE_BUNDLE }
+        if (pose.size > 1) return Detection.NotRecognised("There are several pose models (${pose.joinToString { it.path.substringAfterLast('/') }}); import one at a time.")
+        val f = pose.singleOrNull() ?: return Detection.NotRecognised(
+            "This MediaPipe .task bundle isn't one this app runs. Supported bundles: Pose Landmarker (pose_landmarker_lite, _full or _heavy.task). " +
+                "For other picture models, import the model's .tflite file (MediaPipe's model pages offer it).",
+        )
+        val hay = (sourceName + "\n" + f.path).lowercase()
+        val arch = when {
+            "heavy" in hay -> "pose_heavy"
+            "full" in hay -> "pose_full"
+            "lite" in hay -> "pose_lite"
+            else -> "pose_landmarker"
+        }
+        return Detection.Found(AiTask.POSE_LANDMARKS, arch, listOf(ModelRoles.MODEL to f.path), all.map { it.path }.filter { it != f.path }.sorted())
     }
 
     private fun indexOf(buf: ByteArray, len: Int, m: ByteArray): Boolean {

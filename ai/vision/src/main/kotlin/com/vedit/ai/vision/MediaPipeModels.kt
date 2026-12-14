@@ -10,6 +10,7 @@ import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facedetector.FaceDetector
 import com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.vedit.core.model.ai.Accelerator
 import com.vedit.core.model.ai.AiModelManifest
 import com.vedit.core.model.ai.AiRuntime
@@ -33,6 +34,27 @@ sealed class LoadedVision(val manifest: AiModelManifest, val accelerator: Accele
     }
     class Objects(manifest: AiModelManifest, accelerator: Accelerator, val detector: ObjectDetector) : LoadedVision(manifest, accelerator) {
         override fun close() = detector.close()
+    }
+
+    /**
+     * FX-16: a Pose Landmarker in video mode, which follows the person from frame to frame (steadier and more accurate
+     * than looking at each frame alone). Video mode needs ever-growing timestamps, so [restart] makes a fresh one for
+     * each video: tracking never carries over from another clip.
+     */
+    class Pose(manifest: AiModelManifest, accelerator: Accelerator, private val make: () -> PoseLandmarker) : LoadedVision(manifest, accelerator) {
+        var landmarker: PoseLandmarker = make(); private set
+        private var lastMs = -1L
+
+        fun restart() {
+            landmarker.close()
+            landmarker = make()
+            lastMs = -1L
+        }
+
+        /** A timestamp for the next frame, [elapsedMs] after the first of this video, always after the last one. */
+        fun stamp(elapsedMs: Long): Long = maxOf(lastMs + 1, elapsedMs).also { lastMs = it }
+
+        override fun close() = landmarker.close()
     }
 }
 
@@ -58,6 +80,12 @@ object MediaPipeModels {
                 FaceDetector.FaceDetectorOptions.builder().setBaseOptions(base).setRunningMode(RunningMode.IMAGE).setMinDetectionConfidence(0.5f).build()))
             AiTask.OBJECT_DETECTION -> LoadedVision.Objects(m, m.accelerator, ObjectDetector.createFromOptions(context,
                 ObjectDetector.ObjectDetectorOptions.builder().setBaseOptions(base).setRunningMode(RunningMode.IMAGE).setScoreThreshold(0.3f).setMaxResults(25).build()))
+            AiTask.POSE_LANDMARKS -> LoadedVision.Pose(m, m.accelerator) {
+                PoseLandmarker.createFromOptions(context,
+                    PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(base).setRunningMode(RunningMode.VIDEO).setNumPoses(1)
+                        .setMinPoseDetectionConfidence(0.5f).setMinPosePresenceConfidence(0.5f).setMinTrackingConfidence(0.5f)
+                        .setOutputSegmentationMasks(false).build())
+            }
             else -> throw IllegalArgumentException("${m.task.label} is not a picture task")
         }
         try {
@@ -75,6 +103,7 @@ object MediaPipeModels {
         try {
             when (model) {
                 is LoadedVision.Segmenter -> subjectAlpha(model, b)
+                is LoadedVision.Pose -> { pose(model, b, 0); model.restart() }
                 else -> detect(model, b)
             }
         } finally {
@@ -115,6 +144,7 @@ object MediaPipeModels {
             is LoadedVision.Faces -> model.detector.detect(image).detections()
             is LoadedVision.Objects -> model.detector.detect(image).detections()
             is LoadedVision.Segmenter -> throw IllegalArgumentException("A segmentation model doesn't detect boxes.")
+            is LoadedVision.Pose -> throw IllegalArgumentException("A pose model doesn't detect boxes.")
         }
         val w = picture.width.toFloat()
         val h = picture.height.toFloat()
@@ -124,5 +154,23 @@ object MediaPipeModels {
             val label = c?.displayName()?.takeIf { it.isNotBlank() } ?: c?.categoryName()?.takeIf { it.isNotBlank() } ?: if (model is LoadedVision.Faces) "face" else "object"
             DetectedBox((r.left / w).coerceIn(0f, 1f), (r.top / h).coerceIn(0f, 1f), (r.right / w).coerceIn(0f, 1f), (r.bottom / h).coerceIn(0f, 1f), label, c?.score() ?: 0f)
         }.sortedByDescending { it.score }
+    }
+
+    /**
+     * FX-16: the person's 33 body points in [picture], a frame [elapsedMs] into the video: `33 × (x, y, visibility)`, x and
+     * y as fractions of the picture, or null when nobody is found.
+     */
+    fun pose(model: LoadedVision.Pose, picture: Bitmap, elapsedMs: Long): FloatArray? {
+        val result = model.landmarker.detectForVideo(BitmapImageBuilder(picture).build(), model.stamp(elapsedMs))
+        val person = result.landmarks().firstOrNull() ?: return null
+        if (person.size < 33) return null
+        val out = FloatArray(33 * 3)
+        for (k in 0 until 33) {
+            val p = person[k]
+            out[k * 3] = p.x()
+            out[k * 3 + 1] = p.y()
+            out[k * 3 + 2] = p.visibility().orElse(1f)
+        }
+        return out
     }
 }

@@ -346,6 +346,12 @@ The full list of the 52 effects, their settings and the rules they keep is in [E
   AI Studio (a progress card while it runs); the clip keeps its whole picture, and the original file is not changed.
   A clip has at most one body effect and one video effect; None on each tab removes that one. Undo takes the effect
   and the person matte off together. Photos and freeze frames have no Body tab.
+- **Arm and leg effects** (FX-16), the last eight tiles of **Body effects**: Lightning Hands, Fire Hands, Neon
+  Skeleton, Light Trails, Energy Orb, Power Fists, Sparkle Steps and Laser Eyes. The first one on a clip tracks the
+  person's 33 body points in every frame of the clip (up to 30 a second) with the MediaPipe Pose Landmarker imported
+  in AI Studio (Heavy is the most accurate); a progress card shows while it runs, and the points are kept in a small
+  file beside the project, so later arm and leg effects on that clip start at once. Frames where nobody is found get
+  no effect. The tracking runs once: a clip made longer later has no effect where it wasn't tracked.
 - **Effects** in the bottom navigation: Effects Studio, with Try on my video and Add to project.
 - **Settings › Preview › Show preview speed:** frames per second in the preview's top-right corner.
 

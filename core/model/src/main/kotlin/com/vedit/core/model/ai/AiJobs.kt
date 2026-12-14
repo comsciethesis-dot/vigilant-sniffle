@@ -147,6 +147,25 @@ sealed interface AiJob {
         override val label: String get() = "Finding the subject in ${input.name}"
     }
 
+    /**
+     * The person's 33 body points (FX-16) in every frame of [fromUs]..[untilUs] of video [input], by pose model
+     * [modelId]: a [PoseTrack] file at [outPath] (times are [input]'s source times) and a [PoseTracked] to [resultPath].
+     * [packed] says the video is a packed-alpha cut-out (AI-06), whose picture part alone is looked at. The video is only read.
+     */
+    @Serializable @SerialName("track_pose")
+    data class TrackPose(
+        override val id: String,
+        val input: AiImageInput,
+        val fromUs: Long,
+        val untilUs: Long,
+        val modelId: String,
+        val outPath: String,
+        val resultPath: String,
+        val packed: com.vedit.core.model.PackedAlpha? = null,
+    ) : AiJob {
+        override val label: String get() = "Tracking arms and legs in ${input.name}"
+    }
+
     /** Sound level and motion in half-second windows of [fromUs]..[untilUs] of video [input] (AI-13, [Highlights]); writes [HighlightMeasures] to [resultPath]. Uses no model. */
     @Serializable @SerialName("find_highlights")
     data class FindHighlights(override val id: String, val input: AiImageInput, val fromUs: Long, val untilUs: Long, val resultPath: String) : AiJob {
@@ -295,3 +314,7 @@ data class SpotPath(val timesUs: List<Long>, val xs: List<Int>, val ys: List<Int
 /** Pixels sampled for auto enhance (AI-14), as packed 0xRRGGBB, from [frames] pictures. */
 @Serializable
 data class ColorSamples(val rgb: List<Int>, val frames: Int)
+
+/** What [AiJob.TrackPose] found (FX-16): in how many of the frames it looked at a person was tracked. */
+@Serializable
+data class PoseTracked(val found: Int, val looked: Int)

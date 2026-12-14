@@ -53,7 +53,7 @@ const val STYLE_TOOL = "Style"
 const val STYLE_DONE = "Close Style"
 const val STYLE_NONE = "No style effect"
 const val STYLE_GRID = "Style effects"
-const val BODY_HINT = "The first body effect finds the person in this clip with the segmentation model from AI Studio. It takes a moment; the original video is not changed."
+const val BODY_HINT = "Outline effects first find the person with the segmentation model from AI Studio; arm and leg effects (from Lightning Hands on) first track the body with the Pose Landmarker. Each runs once per clip and takes a moment; the original video is not changed."
 
 fun styleTabTag(t: ClipStyleTab) = "style-tab-${t.name}"
 
@@ -112,8 +112,9 @@ internal fun StylePanel(vm: EditorViewModel, modifier: Modifier = Modifier) {
         }
         if (tab == ClipStyleTab.BODY) {
             // FX-15: say before the first tap that the person is found first, and what that needs.
-            val found = style.picture()?.let { c -> media.firstOrNull { it.id == c.mediaId }?.metadata?.packedAlpha != null } == true
-            if (!found) {
+            val clip = style.picture()
+            val found = clip?.let { c -> media.firstOrNull { it.id == c.mediaId }?.metadata?.packedAlpha != null } == true
+            if (!found || clip?.pose == null) {
                 Text(
                     BODY_HINT, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),

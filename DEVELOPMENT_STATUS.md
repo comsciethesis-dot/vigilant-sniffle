@@ -1,8 +1,21 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13, Style tab part 2 (FX-15 body effects), 0.14.0-body, on `claude/project-thread-90d1oh` (built on the Style tab branch, PR #43, with `main` up to PR #45)._
+_Last updated: 2026-12-13, Style tab part 3 (FX-16 arm and leg effects), 0.15.0-pose, on `claude/project-thread-90d1oh` (on top of part 2, FX-15, with `main` up to PR #45)._
 
 ## Where milestone work stopped
+
+## Style tab, part 3: Arm and leg effects (FX-16), 0.15.0-pose
+
+Owner request 2026-12-13 (effects that follow the arms and legs, with an accurate model; the owner chose Pose Landmarker Heavy). Eight effects at the end of Style › Body effects. The owner imports `pose_landmarker_heavy.task` in AI Studio (a copy is in the project files, `ai-models/pose_landmarker_heavy.task`, 30.7 MB, SHA-256 64437af8…cbc7b, from MediaPipe's model storage); the app never downloads it. Design: DECISIONS.md 2026-12-13 "Arm and leg effects (FX-16)". Local JVM tests pass (`:core:model`, `:core:project`, `PoseUniformsTest`); the 8 shader passes compile with glslangValidator. Android build and tests come from CI. Next step: CI, merge.
+
+Phone checks for the owner (GT 50 Pro):
+1. AI Studio › Import model › pick `pose_landmarker_heavy.task`: it is listed under **Body pose** and its card shows the load time and memory. Try GPU on its card: it either switches or says why it stays on the CPU.
+2. Tap a video of a person moving their arms › Style › Body effects › **Lightning Hands**: a progress card ("Tracking arms and legs…"), then bolts run along both forearms and follow the hands as they move. Note how long tracking took for how many seconds of video.
+3. Try Fire Hands, Neon Skeleton, Light Trails and Energy Orb: each stays on the right body parts during fast moves; nothing is drawn in frames where the person is out of view.
+4. Tap another arm and leg tile: it replaces the first at once (no second tracking).
+5. Undo once: the effect and the tracking are both gone; Redo brings them back.
+6. Export a short clip with Light Trails or Power Fists: the exported video matches the preview.
+7. Play a 1080p clip with Neon Skeleton: playback stays smooth.
 
 ## Style tab, part 2: Body effects (FX-15), 0.14.0-body
 

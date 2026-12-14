@@ -12,6 +12,7 @@ import com.vedit.core.model.timeline.CutoutEdits
 import com.vedit.core.model.timeline.DropEdits
 import com.vedit.core.model.timeline.EditResult
 import com.vedit.core.model.timeline.EffectEdits
+import com.vedit.core.model.timeline.PoseEdits
 import com.vedit.core.model.timeline.Timeline
 
 /** The tabs of a clip's Style panel: Video effects (FX-14), and Body effects on video clips (FX-15). */
@@ -80,6 +81,7 @@ class StyleActions internal constructor(private val vm: EditorViewModel) {
     fun choose(def: EffectDef) {
         val clip = picture() ?: return vm.showMessage("Select a video or photo clip first.")
         if (def.needsBody) return chooseBody(clip, def)
+        if (def.needsPose) return choosePose(clip, def)
         place(clip, def)
     }
 
@@ -110,6 +112,25 @@ class StyleActions internal constructor(private val vm: EditorViewModel) {
             }
             if (ok) {
                 vm.showInfo("Found the person in the clip. The original video is unchanged; Undo takes the effect off.")
+                vm.effects.playSelected()
+            }
+        }
+    }
+
+    /** FX-16: a clip without tracked body points gets them first (the pose model's pass over the clip), then the effect. */
+    private fun choosePose(clip: Clip, def: EffectDef) {
+        if (clip.kind != ClipKind.VIDEO || clip.frozen) return vm.showMessage("Arm and leg effects work on moving video clips.")
+        if (clip.pose != null) return place(clip, def)
+        vm.launch {
+            val tracked = vm.ai.trackPose(clip) ?: return@launch
+            val ok = vm.edit { now, _ ->
+                val withPose = PoseEdits.attach(now, clip.id, tracked.ref)
+                if (withPose !is EditResult.Applied) return@edit withPose
+                EffectEdits.addOnClip(withPose.timeline, clip.id, def.id)
+            }
+            if (ok) {
+                val f = tracked.found
+                vm.showInfo("Tracked arms and legs in ${f.found} of ${f.looked} frames. The original video is unchanged; Undo takes the effect off.")
                 vm.effects.playSelected()
             }
         }

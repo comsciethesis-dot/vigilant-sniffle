@@ -178,8 +178,9 @@ fun stripV24(newer0: kotlinx.serialization.json.JsonObject): kotlinx.serializati
         ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
 }
 /** A v25 manifest as v24 wrote it: clips without `bodyMatte`, format 24 (FX-15). */
-fun stripV25(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+fun stripV25(newer0: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
     fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val newer = if ((newer0["schemaVersion"] as kotlinx.serialization.json.JsonPrimitive).content.toInt() > 25) stripV26(newer0) else newer0
     val tl = obj(newer.getValue("timeline"))
     val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
         val t = obj(tr)
@@ -187,6 +188,18 @@ fun stripV25(newer: kotlinx.serialization.json.JsonObject): kotlinx.serializatio
         kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
     }
     return kotlinx.serialization.json.JsonObject(newer + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(24)) +
+        ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
+}
+/** A v26 manifest as v25 wrote it: clips without `pose`, format 25 (FX-16). */
+fun stripV26(newer: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+    fun obj(e: kotlinx.serialization.json.JsonElement) = e as kotlinx.serialization.json.JsonObject
+    val tl = obj(newer.getValue("timeline"))
+    val tracks = (tl.getValue("tracks") as kotlinx.serialization.json.JsonArray).map { tr ->
+        val t = obj(tr)
+        val clips = (t.getValue("clips") as kotlinx.serialization.json.JsonArray).map { c -> kotlinx.serialization.json.JsonObject(obj(c) - "pose") }
+        kotlinx.serialization.json.JsonObject(t + ("clips" to kotlinx.serialization.json.JsonArray(clips)))
+    }
+    return kotlinx.serialization.json.JsonObject(newer + ("schemaVersion" to kotlinx.serialization.json.JsonPrimitive(25)) +
         ("timeline" to kotlinx.serialization.json.JsonObject(tl + ("tracks" to kotlinx.serialization.json.JsonArray(tracks)))))
 }
 

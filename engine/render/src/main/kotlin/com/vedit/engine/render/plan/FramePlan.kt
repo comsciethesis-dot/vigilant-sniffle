@@ -45,6 +45,8 @@ data class VisualLayer(
     val bodyMatte: Boolean = false,
     /** The media has a packed alpha (AI-06 cut-out or FX-15 body matte), which body effects read. */
     val hasMatte: Boolean = false,
+    /** FX-16: the clip's tracked pose, which pose effects read ([PoseUniforms]); null when not tracked. */
+    val pose: com.vedit.core.model.timeline.PoseRef? = null,
 ) {
     /**
      * True if nothing below this layer can show: a background fills the canvas, or the picture is opaque,
@@ -219,6 +221,7 @@ object FramePlanner {
             color = clip.color,
             bodyMatte = clip.bodyMatte && m.packedAlpha != null,
             hasMatte = m.packedAlpha != null,
+            pose = clip.pose,
         )
     }
 

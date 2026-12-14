@@ -19,7 +19,7 @@ Everything VEDIT Studio does, by task. Each link goes to the section that explai
 
 - Text, subtitles and the text sheet: [EDITOR.md › Text and subtitles](EDITOR.md#text-and-subtitles-milestone-3-part-b-sheet-in-part-b2).
 - Text animations: [TEXT_ANIMATIONS.md](TEXT_ANIMATIONS.md).
-- Video effects and Effects Studio: [EFFECTS.md](EFFECTS.md).
+- Video effects and Effects Studio, and a clip's Style tab (video effects, body effects, arm and leg effects): [EFFECTS.md](EFFECTS.md).
 - Transitions: [TRANSITIONS.md](TRANSITIONS.md).
 - Filters, Adjust, LUTs and chroma key: [COLOR.md](COLOR.md).
 

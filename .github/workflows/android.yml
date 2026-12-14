@@ -249,12 +249,15 @@ jobs:
           curl -fsSL --retry 4 -o selfie_segmenter.tflite "$mp/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite"
           curl -fsSL --retry 4 -o blaze_face_short_range.tflite "$mp/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite"
           curl -fsSL --retry 4 -o efficientdet_lite0.tflite "$mp/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite"
+          # FX-16: the Lite pose bundle stands in for the owner's Heavy one (same task, a sixth of the size).
+          curl -fsSL --retry 4 -o pose_landmarker_lite.task "$mp/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
           curl -fsSL --retry 4 -o portrait.jpg https://storage.googleapis.com/mediapipe-assets/portrait.jpg
           curl -fsSL --retry 4 -o cats_and_dogs.jpg https://storage.googleapis.com/mediapipe-assets/cats_and_dogs.jpg
           sha256sum -c - <<'SUMS'
           191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b  selfie_segmenter.tflite
           b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f  blaze_face_short_range.tflite
           0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb  efficientdet_lite0.tflite
+          59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a  pose_landmarker_lite.task
           a6f11efaa834706db23f275b6115058fa87fc7f14362681e6abe14e82749de3e  portrait.jpg
           a2eaa7ad3a1aae4e623dd362a5f737e8a88d122597ecd1a02b3e1444db56df9c  cats_and_dogs.jpg
           SUMS

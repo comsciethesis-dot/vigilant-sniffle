@@ -154,7 +154,7 @@ class EditorStyleTest {
         compose.onNode(hasText(STYLE_TOOL) and hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG))).assertExists()
     }
 
-    /** FX-15: the Body effects tab is there for a moving video, not for a photo; without a person model it says so. */
+    /** FX-15, FX-16: the Body effects tab is there for a moving video, not for a photo; without a model it says which. */
     @Test fun bodyEffectsTabIsOnVideoClipsAndNeedsTheSegmentationModel() {
         val video = video()
         vm.actions.select(video.id); compose.waitForIdle()
@@ -163,7 +163,7 @@ class EditorStyleTest {
         compose.waitForIdle()
         compose.onNode(hasText(BODY_HINT)).assertExists()
         val body = EffectRegistry.inGroup(EffectGroup.BODY)
-        assertEquals(12, body.size)
+        assertEquals(20, body.size)
         for (d in body) tile(d.name).assertExists()
         compose.capture("fx15-body-tab")
         // No segmentation model imported in the test graph: a real message, and nothing changes.
@@ -174,6 +174,14 @@ class EditorStyleTest {
         assertTrue(effectClips().isEmpty())
         assertEquals(steps, undoSteps())
         assertEquals(false, video().bodyMatte)
+        // FX-16: an arm and leg effect without the pose model says which model to import; nothing changes.
+        vm.dismissMessage()
+        tile("Lightning Hands").performClick()
+        waitFor { vm.message.value != null }
+        assertEquals(NO_POSE_MODEL, vm.message.value!!.text)
+        assertTrue(effectClips().isEmpty())
+        assertEquals(steps, undoSteps())
+        assertEquals(null, video().pose)
         node(STYLE_DONE).performClick(); compose.waitForIdle()
         // A photo has only the Video effects tab.
         val photo = timeline.allClips().map { it.second }.single { it.kind == ClipKind.IMAGE }

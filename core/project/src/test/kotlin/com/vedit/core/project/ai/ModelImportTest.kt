@@ -189,4 +189,28 @@ class ModelImportTest {
         assertEquals(0, store.root.list()!!.size)
         assertFalse(store.remove(m.id))
     }
+
+    /** FX-16: a Pose Landmarker bundle is a zip, but it is kept whole (MediaPipe reads the bundle), with its checksum. */
+    @Test
+    fun aPoseBundleIsKeptWholeNotUnpacked() {
+        val store = ModelStore(tmp.newFolder("models"))
+        val bundle = zip(listOf("pose_detector.tflite" to data("det"), "pose_landmarks_detector.tflite" to data("lmk", 9000)))
+        val m = ModelImport(store, clock = { 7L }).run(listOf(source("pose_landmarker_heavy.task", bundle)), ModelPrecision.SMALLER) { _, _ -> }.manifest
+        assertEquals(AiTask.POSE_LANDMARKS, m.task)
+        assertEquals("pose_heavy", m.architecture)
+        assertEquals(listOf("pose_landmarker_heavy.task"), m.files.map { it.path })
+        assertEquals(sha(bundle), m.files.single().sha256)
+        assertEquals(bundle.size.toLong(), m.files.single().bytes)
+    }
+
+    /** MediaPipe's own `.task` files start with two zero bytes before the first entry (Android's ZipFile refuses them). */
+    @Test
+    fun aPoseBundleWithBytesBeforeItsFirstEntryIsFound() {
+        val store = ModelStore(tmp.newFolder("models"))
+        val bundle = byteArrayOf(0, 0) + zip(listOf("pose_detector.tflite" to data("det"), "pose_landmarks_detector.tflite" to data("lmk", 9000)))
+        val m = ModelImport(store, clock = { 7L }).run(listOf(source("pose_landmarker_lite.task", bundle)), ModelPrecision.SMALLER) { _, _ -> }.manifest
+        assertEquals(AiTask.POSE_LANDMARKS, m.task)
+        assertEquals("pose_lite", m.architecture)
+        assertEquals(sha(bundle), m.files.single().sha256)
+    }
 }

@@ -41,6 +41,7 @@ internal class EffectTileScene(width: Int, height: Int) {
     /** FX-15: the sample figure's matte, so body effect tiles show them on the figure. */
     private val figure = RenderTexture(width, height)
     private val figureProgram = LayerProgram.link(EffectGlsl.VERTEX, FIGURE)
+    private val samplePose = FloatArray(3 * com.vedit.engine.render.plan.PoseUniforms.FLOATS)
     private val transitions = TransitionRenderer()
     private val second = RenderTexture(width, height)
 
@@ -86,7 +87,9 @@ internal class EffectTileScene(width: Int, height: Int) {
         val drive = def.drive(DriveInput(def, def.defaults, timeUs, durationUs, seed, aspect.toDouble()))
         val fx = ActiveEffect("tile", "tile", 0, def, drive, EffectTarget.ALL_BELOW, null, seed, timeUs / 1_000_000.0)
         val mask = if (def.needsBody) figure.also { drawFigure(it, timeUs) } else null
-        effects.apply(fx, scene, target, aspect, opaqueEdge = true, mask = mask)
+        // FX-16: pose tiles follow a sample person waving and stepping.
+        val pose = if (def.needsPose) samplePose.also { com.vedit.engine.render.plan.PoseUniforms.sample(timeUs / 1e6, aspect, it) } else null
+        effects.apply(fx, scene, target, aspect, opaqueEdge = true, mask = mask, pose = pose)
         target.bind()
     }
 

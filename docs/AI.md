@@ -22,8 +22,9 @@ Supported:
 | Subject segmentation (background removal) | MediaPipe image segmenters (`.tflite`): Selfie segmenter, Selfie multiclass, DeepLab v3, Hair segmenter |
 | Face detection | MediaPipe BlazeFace (`.tflite`) |
 | Object detection | MediaPipe object detectors (`.tflite`), for example EfficientDet-Lite |
+| Body pose (arm and leg effects) | MediaPipe Pose Landmarker bundle (`.task`): `pose_landmarker_lite`, `_full` or `_heavy` (Heavy is the most accurate, about 30 MB) |
 
-Picture models are single MediaPipe `.tflite` files from MediaPipe's model pages. The app recognises them by what is inside the file (MediaPipe writes its own metadata into them), so a renamed file still works. A `.task` bundle is refused with a note to import its `.tflite` instead.
+Picture models are single MediaPipe `.tflite` files from MediaPipe's model pages. The app recognises them by what is inside the file (MediaPipe writes its own metadata into them), so a renamed file still works. The Pose Landmarker is the one model imported as its `.task` bundle (MediaPipe needs it whole): the app recognises it by the two models inside it and keeps the file as it is. Any other `.task` bundle is refused with a note to import its `.tflite` instead.
 
 Settings › AI › **When a model comes in two sizes** picks between the small (int8) files and full-precision ones for future imports.
 
