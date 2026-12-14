@@ -171,7 +171,7 @@ class EditorLayoutTest {
         val video = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.first()
         vm.actions.select(video.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate", "Style") + LOOK + listOf("Speed", "Freeze", "Reverse", "Scenes", "Stabilize", "Highlights", "Auto enhance", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Beats", "Unlink", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate", "Style") + LOOK_BAR + listOf("Speed", "Freeze", "Reverse", "Scenes", "Stabilize", "Highlights", "Auto enhance", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Volume", "Fade", "Channels", "Voice effects", "Audio effects", "Extract audio", "Beats", "Unlink", "Copy", "Ripple delete"), tools())
         described(TOOLBAR_BACK)
         assertTrue(vm.view.value.selection.isEmpty())
         assertEquals(MAIN, tools())
@@ -180,7 +180,7 @@ class EditorLayoutTest {
         val photo = session.manifest.value.timeline.tracksOf(TrackKind.VIDEO).single().clips.last()
         vm.actions.select(photo.id)
         compose.waitForIdle()
-        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate", "Style") + LOOK + listOf("Auto enhance", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Duration", "Copy", "Ripple delete"), tools())
+        assertEquals(listOf(TOOLBAR_BACK, "Split", "Delete", "Duplicate", "Style") + LOOK_BAR + listOf("Auto enhance", "Layer", "Blend", "Mask", "Replace", "Effects", "Filters", "Adjust", "Chroma key", "Duration", "Copy", "Ripple delete"), tools())
 
         // The control row: play/pause, time, undo, redo, full screen, and nothing else.
         for (c in listOf("Play", "Undo", "Redo", "Full screen")) compose.onNodeWithContentDescription(c).assertExists()
@@ -235,6 +235,8 @@ class EditorLayoutTest {
         val MAIN = listOf("Add media", "Audio", "Overlay", "Colour clip", "Text", "Effects", "Filters", "Adjust", "Subtitles", "Add track", "Aspect ratio", "Split all", "Playhead", "Markers", "In/Out", "Edit options")
         /** The look sub-levels of a selected video or photo clip (M3 Part A). */
         val LOOK = listOf("Transform", "Stretch", "Crop", "Flip", "Opacity", "Canvas")
+        /** The look tools as the clip bar lists them: Advanced (KF-11) right after Transform. */
+        val LOOK_BAR = listOf("Transform", "Advanced") + LOOK.drop(1)
         val GROUPS = listOf("Audio", "Subtitles", "Add track", "Aspect ratio", "Playhead", "Markers", "In/Out", "Edit options")
     }
 }

@@ -170,6 +170,17 @@ class EditorTransformTest {
         assertEquals(360.0, kf().rotation, 0.0)
     }
 
+    /** KF-11: Advanced is on the clip bar itself, not only inside Transform, and opens the same panel. */
+    @Test fun advancedIsOnTheClipBarAndOpensThePanel() {
+        compose.onNode(hasAnyAncestor(hasTestTag(BOTTOM_TOOLBAR_TAG)) and hasText("Advanced")).performScrollTo().assertExistsAndIs()
+        tool("Advanced")
+        compose.onNodeWithTag(TRANSFORM_PANEL_TAG).assertExistsAndIs()
+        for (tab in TransformTab.entries) compose.onNode(hasText(tab.label) and hasAnyAncestor(hasTestTag(TRANSFORM_PANEL_TAG))).assertExistsAndIs()
+        compose.onNodeWithContentDescription(ADVANCED_DONE).performClick(); compose.waitForIdle()
+        assertEquals(0, compose.onAllNodes(hasTestTag(TRANSFORM_PANEL_TAG)).fetchSemanticsNodes().size)
+        assertEquals(setOf(videoId), vm.view.value.selection)
+    }
+
     @Test fun advancedHasThreeTabsAndEachRulerDragsLiveIntoTheKeyframe() {
         tool("Transform"); tool("Advanced")
         compose.onNodeWithTag(TRANSFORM_PANEL_TAG).assertExistsAndIs()
