@@ -129,7 +129,7 @@ class BodyEffectsRenderTest {
         val fx = ParityHarness.render(context, media, settings.resolution, withEffect(timeline(false), "background_colour"), at, allowProblems = true) { _, report ->
             reasons += report.problems.map { it.reason }
         }.single()
-        assertEquals(listOf(com.vedit.engine.render.effects.EffectRenderer.NO_MATTE), reasons)
+        assertEquals(listOf("Body effects need the person found first: apply them from the video clip's Style › Body effects."), reasons)
         val psnr = ParityHarness.psnr(plain, fx)
         Log.i(TAG, "Body effect without a matte: %.2f dB from the plain frame".format(psnr))
         assertTrue("nothing drawn without a matte ($psnr dB)", psnr > 45.0)
